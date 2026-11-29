@@ -5,7 +5,7 @@ use crate::api::NotificationManagerState;
 use crate::config::AppConfig;
 use crate::metadata::{
     Contact, Language, NotificationDeliveryStatus, NotificationLogParams, NotificationMethod,
-    TransactionNotification, WalletMetadata,
+    TransactionNotification, WalletMetadata, WalletStatus,
 };
 use crate::notification_failure_tracker::NotificationFailureTracker;
 use crate::notifications::{
@@ -16,7 +16,7 @@ use crate::wallet::WalletManager;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use tokio::sync::broadcast::{self, error::RecvError};
-use tracing::{error, info, warn};
+use tracing::{debug, error, info, warn};
 
 /// Consumes notification events and fans them out to every registered
 /// provider, logging each delivery and alerting admins when a paid provider
@@ -84,6 +84,13 @@ impl NotificationDispatcher {
         else {
             return;
         };
+        // A sync that was already running when the owner deleted the wallet
+        // still publishes its events. The owner deleted the wallet to stop its
+        // alerts, so drop them before any contact is notified.
+        if wallet.status == WalletStatus::Deleted {
+            debug!("Skipped a notification for a deleted wallet");
+            return;
+        }
         let Ok(contacts) = metadata_db
             .get_contacts_with_notification_methods(wallet_checksum)
             .await
@@ -313,4 +320,205 @@ fn log_summary(
         notification_log_type(notification),
         providers.join(", ")
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::{NetworkConfig, OperatingMode};
+    use crate::metadata::{
+        BalanceAlertNotification, BalanceAlertType, EventType, ProviderType, Transaction,
+        TransactionStatus,
+    };
+    use crate::notifications::{NotificationManager, ProviderInfo};
+    use async_trait::async_trait;
+    use bdk_wallet::bitcoin::Network;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use tempfile::TempDir;
+
+    /// Reports every contact method it is given as sent, and counts them.
+    #[derive(Default)]
+    struct CountingProvider {
+        deliveries: AtomicUsize,
+    }
+
+    #[async_trait]
+    impl NotificationProvider for CountingProvider {
+        async fn send_notification(
+            &self,
+            _notification: &TransactionNotification,
+            _wallet_name: &str,
+            contacts: &[Contact],
+            _user_language: &Language,
+            _wallet_balance_sats: Option<i64>,
+        ) -> Vec<(NotificationMethod, NotificationResult, String)> {
+            contacts
+                .iter()
+                .flat_map(|contact| &contact.notification_methods)
+                .map(|method| {
+                    self.deliveries.fetch_add(1, Ordering::SeqCst);
+                    let result = NotificationResult {
+                        success: true,
+                        provider_id: None,
+                        error_message: None,
+                    };
+                    (method.clone(), result, "message".to_string())
+                })
+                .collect()
+        }
+
+        fn provider_info(&self) -> ProviderInfo {
+            ProviderInfo {
+                name: "counting".to_string(),
+                display_name: "Counting".to_string(),
+                config_schema: serde_json::json!({}),
+            }
+        }
+
+        fn name(&self) -> &'static str {
+            "counting"
+        }
+    }
+
+    struct Fixture {
+        dispatcher: NotificationDispatcher,
+        provider: Arc<CountingProvider>,
+        checksum: String,
+        _directory: TempDir,
+    }
+
+    /// A self-hosted wallet with one contact that has an enabled webhook.
+    async fn fixture() -> Fixture {
+        let directory = tempfile::tempdir().unwrap();
+        let config = AppConfig::new_for_test(
+            NetworkConfig::Regtest,
+            Some("tcp://127.0.0.1:1".to_string()),
+            "127.0.0.1:3000".to_string(),
+            directory.path().to_string_lossy().to_string(),
+            OperatingMode::SelfHosted,
+            None,
+            None,
+        );
+        let (event_tx, _event_rx) = broadcast::channel(8);
+        let wallet_manager = Arc::new(
+            WalletManager::new(
+                event_tx,
+                directory.path().join("wallets"),
+                directory.path().join("metadata.sqlite").to_str().unwrap(),
+                Network::Regtest,
+                "tcp://127.0.0.1:1",
+                &config,
+            )
+            .await,
+        );
+        let checksum = wallet_manager
+            .metadata_db
+            .insert_wallet("Cold storage", "descriptor-cold-storage", "foss-user")
+            .await
+            .unwrap();
+        wallet_manager
+            .metadata_db
+            .insert_contact_with_notification_methods(
+                &checksum,
+                "Owner",
+                vec![(
+                    ProviderType::Webhook,
+                    "https://hooks.example.invalid/canary".to_string(),
+                )],
+            )
+            .await
+            .unwrap();
+
+        let provider = Arc::new(CountingProvider::default());
+        let mut manager = NotificationManager::new();
+        manager.register_provider(provider.clone());
+        Fixture {
+            dispatcher: NotificationDispatcher::new(Arc::new(manager), wallet_manager, config),
+            provider,
+            checksum,
+            _directory: directory,
+        }
+    }
+
+    fn incoming_transaction(checksum: &str) -> TransactionNotification {
+        TransactionNotification::Pending(Transaction {
+            txid: "a".repeat(64),
+            wallet_checksum: checksum.to_string(),
+            transaction_type: EventType::Receive,
+            amount_sats: 50_000,
+            fee_sats: None,
+            block_height: None,
+            first_seen_at: 1_700_000_000,
+            confirmed_at: None,
+            transaction_status: TransactionStatus::Pending,
+            replaced_by_txid: None,
+            replaced_at: None,
+            parent_txid: None,
+            notification_status: vec![],
+        })
+    }
+
+    fn balance_alert(checksum: &str) -> TransactionNotification {
+        TransactionNotification::BalanceAlert(BalanceAlertNotification {
+            id: "alert-notification".to_string(),
+            balance_alert_id: "alert".to_string(),
+            wallet_checksum: checksum.to_string(),
+            contact_id: None,
+            threshold_sats: 100_000,
+            current_balance_sats: 150_000,
+            alert_type: BalanceAlertType::Above,
+            notification_sent_at: 1_700_000_000,
+            created_at: "2026-01-01T00:00:00Z".to_string(),
+            threshold_currency: None,
+            threshold_fiat_amount: None,
+            exchange_rate_snapshot: None,
+        })
+    }
+
+    fn notification_log_rows(dispatcher: &NotificationDispatcher) -> i64 {
+        let conn = dispatcher.wallet_manager.metadata_db.pool.get().unwrap();
+        conn.query_row(
+            "SELECT (SELECT COUNT(*) FROM notification_logs)
+                  + (SELECT COUNT(*) FROM balance_alert_notification_logs)",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
+    #[tokio::test]
+    async fn notifies_contacts_of_a_live_wallet() {
+        let fixture = fixture().await;
+
+        for event in [
+            incoming_transaction(&fixture.checksum),
+            balance_alert(&fixture.checksum),
+        ] {
+            fixture.dispatcher.dispatch(&event).await;
+        }
+
+        assert_eq!(fixture.provider.deliveries.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn skips_events_for_a_soft_deleted_wallet() {
+        let fixture = fixture().await;
+        fixture
+            .dispatcher
+            .wallet_manager
+            .metadata_db
+            .mark_wallet_as_deleted(&fixture.checksum)
+            .await
+            .unwrap();
+
+        for event in [
+            incoming_transaction(&fixture.checksum),
+            balance_alert(&fixture.checksum),
+        ] {
+            fixture.dispatcher.dispatch(&event).await;
+        }
+
+        assert_eq!(fixture.provider.deliveries.load(Ordering::SeqCst), 0);
+        assert_eq!(notification_log_rows(&fixture.dispatcher), 0);
+    }
 }
