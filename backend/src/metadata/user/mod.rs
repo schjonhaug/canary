@@ -1,7 +1,7 @@
 //! User-scoped `MetadataDb` methods, split by responsibility.
 //!
-//! Every submodule adds an `impl MetadataDb` block; none of them define public
-//! types, so nothing is re-exported from here.
+//! Every submodule adds an `impl MetadataDb` block. Only `preferences` also
+//! defines public types, re-exported below.
 
 mod accounts;
 mod btcpay;
@@ -14,3 +14,5 @@ mod sessions;
 mod stripe_webhooks;
 mod subscription;
 mod tokens;
+
+pub use preferences::{NtfyCredentials, PreferenceChanges};

@@ -616,3 +616,108 @@ async fn cloud_rejects_custom_servers_and_test_delivery() {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 }
+
+#[tokio::test]
+async fn changing_the_ntfy_server_without_credentials_clears_them() {
+    let (url, mut rx, task) = receiver(StatusCode::OK).await;
+    let (app, _dir, db) = create_test_app(|c| c).await;
+    let conn = bdk_wallet::rusqlite::Connection::open(db).unwrap();
+    conn.execute("UPDATE users SET ntfy_server_url = 'http://192.168.1.2', ntfy_access_token = 'old-server-token' WHERE id = 'foss-user'", []).unwrap();
+
+    let (status, body) = request(
+        &app,
+        "PUT",
+        "/api/user/preferences",
+        json!({"ntfy_server_url": url}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["ntfy_has_access_token"], false, "{body}");
+    assert_eq!(body["ntfy_has_credentials"], false, "{body}");
+    let stored: (Option<String>, Option<String>, Option<String>) = conn
+        .query_row(
+            "SELECT ntfy_access_token, ntfy_username, ntfy_password FROM users WHERE id = 'foss-user'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(stored, (None, None, None));
+
+    let (_, body) = request(
+        &app,
+        "POST",
+        "/api/ntfy/test",
+        json!({"topic":"private-topic"}),
+    )
+    .await;
+    assert_eq!(body["success"], true, "{body}");
+    let (headers, _) = tokio::time::timeout(std::time::Duration::from_secs(2), rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(headers.get("authorization").is_none());
+    task.abort();
+}
+
+#[tokio::test]
+async fn resaving_the_same_ntfy_server_keeps_its_credentials() {
+    let (url, mut rx, task) = receiver(StatusCode::OK).await;
+    let (app, _dir, db) = create_test_app(|c| c).await;
+    let conn = bdk_wallet::rusqlite::Connection::open(db).unwrap();
+    conn.execute("UPDATE users SET ntfy_server_url = ?1, ntfy_access_token = 'private-token' WHERE id = 'foss-user'", [&url]).unwrap();
+
+    // The settings page sends the server URL with every save, here with a
+    // trailing slash.
+    let (status, body) = request(
+        &app,
+        "PUT",
+        "/api/user/preferences",
+        json!({"ntfy_server_url": format!("{url}/"), "preferred_fiat_currency": "EUR"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["ntfy_has_access_token"], true, "{body}");
+
+    let (_, body) = request(
+        &app,
+        "POST",
+        "/api/ntfy/test",
+        json!({"topic":"private-topic"}),
+    )
+    .await;
+    assert_eq!(body["success"], true, "{body}");
+    let (headers, _) = tokio::time::timeout(std::time::Duration::from_secs(2), rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(headers["authorization"], "Bearer private-token");
+    task.abort();
+}
+
+#[tokio::test]
+async fn an_invalid_field_leaves_every_preference_unchanged() {
+    let (app, _dir, _) = create_test_app(|c| c).await;
+    let (status, before) = request(&app, "GET", "/api/user/preferences", json!({})).await;
+    assert_eq!(status, StatusCode::OK, "{before}");
+    let currency = if before["preferred_fiat_currency"] == "EUR" {
+        "NOK"
+    } else {
+        "EUR"
+    };
+
+    let (status, body) = request(
+        &app,
+        "PUT",
+        "/api/user/preferences",
+        json!({
+            "preferred_fiat_currency": currency,
+            "ntfy_server_url": "http://192.168.1.2",
+            "preferred_language": "xx-XX",
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+
+    let (_, after) = request(&app, "GET", "/api/user/preferences", json!({})).await;
+    assert_eq!(after, before);
+}
