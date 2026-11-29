@@ -34,6 +34,7 @@ RUN apt-get update && apt-get install -y \
     libpam-runtime \
     libpam0g \
     libpcre2-8-0 \
+    libzstd1 \
     perl-base \
     && rm -rf /var/lib/apt/lists/*
 
