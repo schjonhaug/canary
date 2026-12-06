@@ -202,6 +202,7 @@ Frontend polling: 60 seconds (configurable via `NEXT_PUBLIC_SYNC_INTERVAL`).
 - **Language Selection**: User preference stored in database and cookie, configurable in Settings page
 - **Browser Detection**: Auto-detects browser locale on first visit, falls back to English (US)
 - **Localized Dates**: date-fns locales for relative time formatting (e.g., "hace 5 horas" in Spanish)
+- **Regional Formatting**: Dates and numbers use the browser's regional variant of the UI language when `Accept-Language` has one (e.g. `en-GB` → day-first dates with English UI), resolved server-side in `src/i18n/format-locale.ts`. Use `useFormatLocale()` / `useFormatters()` for `Intl` formatting and `useLocale()` only for language-based output
 - **Translation Pattern**: Components use `useTranslations('namespace')` hook from next-intl
 
 **Locale Code Choices:**

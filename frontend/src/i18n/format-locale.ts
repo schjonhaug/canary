@@ -17,19 +17,23 @@ function languageOf(tag: string): string {
  * such as `en-GB` while the UI is in `en-US`, format with that variant.
  * Otherwise fall back to the UI locale.
  *
- * Bare language tags (`en`, `es`) are skipped: they carry no region, and
- * `Intl` would resolve them to a default region that may differ from the one
+ * Tags without a region subtag (`en`, `es`, `es-Latn`) are skipped: `Intl`
+ * would resolve them to a default region that may differ from the one
  * our translations target (for example `es` formats as Spain, not `es-419`).
  */
 export function resolveFormatLocale(uiLocale: string, preferredLocales: readonly string[]): string {
   const uiLanguage = languageOf(uiLocale)
 
   for (const candidate of preferredLocales) {
-    if (!candidate.includes('-') || languageOf(candidate) !== uiLanguage) continue
+    if (languageOf(candidate) !== uiLanguage) continue
 
     try {
       const [canonical] = Intl.getCanonicalLocales(candidate)
-      if (canonical && Intl.DateTimeFormat.supportedLocalesOf(canonical).length > 0) {
+      if (
+        canonical &&
+        new Intl.Locale(canonical).region &&
+        Intl.DateTimeFormat.supportedLocalesOf(canonical).length > 0
+      ) {
         return canonical
       }
     } catch {

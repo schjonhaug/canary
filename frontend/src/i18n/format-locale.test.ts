@@ -24,9 +24,11 @@ describe('resolveFormatLocale', () => {
     expect(resolveFormatLocale('ja', ['en-GB'])).toBe('ja')
   })
 
-  it('skips bare language tags so the UI locale region is kept', () => {
+  it('skips tags without a region so the UI locale region is kept', () => {
     expect(resolveFormatLocale('es-419', ['es'])).toBe('es-419')
     expect(resolveFormatLocale('en-US', ['en'])).toBe('en-US')
+    expect(resolveFormatLocale('es-419', ['es-Latn'])).toBe('es-419')
+    expect(resolveFormatLocale('es-419', ['es-Latn', 'es-MX'])).toBe('es-MX')
   })
 
   it('canonicalizes casing and ignores malformed tags', () => {
