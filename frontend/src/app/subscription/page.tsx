@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { useTranslations } from "next-intl"
+import { useFormatLocale } from "@/hooks/useFormatLocale"
 import { notFound, useSearchParams } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { api } from "@/lib/api"
@@ -20,6 +21,7 @@ export default function SubscriptionPage() {
   const isCancelled = searchParams.get('cancelled') === 'true'
 
   const t = useTranslations('subscriptionPage')
+  const formatLocale = useFormatLocale()
   const tBilling = useTranslations('billing')
   const { user, billingStatus, isLoading, refreshBillingStatus, isSelfHostedMode } = useAuth()
   const [isPortalLoading, setIsPortalLoading] = useState(false)
@@ -179,7 +181,7 @@ export default function SubscriptionPage() {
                 <div className="font-medium text-yellow-700">{t('alerts.cancelled.title')}</div>
               </div>
               <div className="text-sm text-yellow-600 mb-3">
-                {t('alerts.cancelled.description', { date: new Date(billingStatus?.subscription_ends_at || '').toLocaleDateString(), daysRemaining: subscriptionDaysRemaining })}
+                {t('alerts.cancelled.description', { date: new Date(billingStatus?.subscription_ends_at || '').toLocaleDateString(formatLocale), daysRemaining: subscriptionDaysRemaining })}
               </div>
               <Button
                 onClick={handleManageBilling}

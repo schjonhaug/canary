@@ -9,6 +9,8 @@ import { getThemeInitializationScript } from "@/lib/theme";
 import { CSP_NONCE_HEADER } from "@/lib/content-security-policy";
 import { ThemeProvider } from "@/hooks/useTheme";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { FormatLocaleProvider } from "@/hooks/useFormatLocale";
+import { parseAcceptLanguage, resolveFormatLocale } from "@/i18n/format-locale";
 import { staticErrorBoundaryMessages } from "@/components/error-boundary-messages";
 
 const geistSans = Geist({
@@ -74,7 +76,9 @@ export default async function RootLayout({
 }>) {
   const locale = await getLocale();
   const messages = await getMessages();
-  const nonce = (await headers()).get(CSP_NONCE_HEADER) ?? undefined;
+  const headerStore = await headers();
+  const nonce = headerStore.get(CSP_NONCE_HEADER) ?? undefined;
+  const formatLocale = resolveFormatLocale(locale, parseAcceptLanguage(headerStore.get('accept-language')));
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -117,11 +121,13 @@ export default async function RootLayout({
           <ThemeProvider>
             <NextIntlClientProvider locale={locale} messages={messages}>
               {/* The outer boundary stays static because it must also catch provider setup failures before i18n is usable. */}
-              <ErrorBoundary>
-                <AuthProvider>
-                  {children}
-                </AuthProvider>
-              </ErrorBoundary>
+              <FormatLocaleProvider formatLocale={formatLocale}>
+                <ErrorBoundary>
+                  <AuthProvider>
+                    {children}
+                  </AuthProvider>
+                </ErrorBoundary>
+              </FormatLocaleProvider>
             </NextIntlClientProvider>
           </ThemeProvider>
         </ErrorBoundary>
