@@ -36,6 +36,7 @@ RUN apt-get update && apt-get install -y \
     libpcre2-8-0 \
     libzstd1 \
     perl-base \
+    zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy the Rust binary from builder stage
