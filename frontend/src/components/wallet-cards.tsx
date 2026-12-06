@@ -13,6 +13,7 @@ import { isRecoverableWallet, isStalePendingWallet } from "@/lib/wallet-status"
 import { api, ApiError } from "@/lib/api"
 import { useLocale, useTranslations } from "next-intl"
 import { useFormatters } from "@/hooks/useFormatters"
+import { useFormatLocale } from "@/hooks/useFormatLocale"
 
 import { Wallet } from "../types"
 
@@ -58,18 +59,19 @@ const LastSyncedText = memo(function LastSyncedText({
 }) {
   const t = useTranslations('wallets')
   const locale = useLocale()
+  const formatLocale = useFormatLocale()
 
   if (!wallet.last_synced_at) {
     return null
   }
 
   const lastSyncedUnix = parseWalletTimestampToUnix(wallet.last_synced_at)
-  const fallbackTime = formatDateTime(wallet.last_synced_at, locale)
+  const fallbackTime = formatDateTime(wallet.last_synced_at, formatLocale)
   const lastSyncedTime = lastSyncedUnix !== undefined
     ? formatRelativeTime(lastSyncedUnix, locale, now)
     : fallbackTime
   const lastSyncedTitle = lastSyncedUnix !== undefined
-    ? formatDateTime(lastSyncedUnix, locale)
+    ? formatDateTime(lastSyncedUnix, formatLocale)
     : fallbackTime
 
   const hasValidFallback = fallbackTime !== 'Invalid date'

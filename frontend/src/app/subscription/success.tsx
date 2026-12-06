@@ -13,7 +13,8 @@ import { CheckCircle2, Loader2, ArrowRight } from "lucide-react"
 import { getTierDisplayName } from "@/lib/pricing-data"
 import { formatPrice, usePricing } from "@/hooks/usePricing"
 import { SUPPORT_EMAIL } from "@/lib/constants"
-import { useTranslations, useLocale } from "next-intl"
+import { useTranslations } from "next-intl"
+import { useFormatLocale } from "@/hooks/useFormatLocale"
 
 export const BILLING_FAST_POLL_LIMIT = 30
 export const BILLING_FAST_POLL_DELAY_MS = 2_000
@@ -36,7 +37,7 @@ export default function BillingSuccessPage() {
   const { refreshBillingStatus } = useAuth()
   const { pricing } = usePricing()
   const discountPercent = pricing?.yearly_discount_percent || 20
-  const locale = useLocale()
+  const locale = useFormatLocale()
   const t = useTranslations('subscriptionSuccess')
 
   const [sessionDetails, setSessionDetails] = useState<{
