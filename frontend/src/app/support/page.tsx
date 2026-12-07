@@ -13,7 +13,8 @@ import { Label } from "@/components/ui/label"
 import { ErrorDisplay } from "@/components/ui/error-display"
 import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { getTranslatedApiError } from "@/lib/utils"
-import { useLocale, useTranslations } from "next-intl"
+import { useTranslations } from "next-intl"
+import { useFormatLocale } from "@/hooks/useFormatLocale"
 
 const MIN_REASON_CHARS = 8
 const MAX_REASON_CHARS = 280
@@ -29,7 +30,7 @@ export default function SupportPage() {
   const t = useTranslations("supportPage")
   const tCommon = useTranslations("common")
   const tErrors = useTranslations("errors.api")
-  const locale = useLocale()
+  const locale = useFormatLocale()
   const router = useRouter()
   const { isAuthenticated, isLoading: authLoading, user, isCloudMode } = useAuth()
   const [email, setEmail] = useState("")

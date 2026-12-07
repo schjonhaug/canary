@@ -10,7 +10,7 @@ import { allFeatures } from "@/lib/pricing-data"
 import { installOptions, sourceOption } from "@/lib/install-options"
 import { usePricing, formatPrice, sortTiers, type PricingData } from "@/hooks/usePricing"
 import { useTranslations } from "next-intl"
-import { useLocale } from "next-intl"
+import { useFormatLocale } from "@/hooks/useFormatLocale"
 
 // Map tier slug to translation key (handles selfhosted -> selfHosted)
 function getTierTranslationKey(tier: string): string {
@@ -176,7 +176,7 @@ function PlanComparisonContent({
   hasPaidSubscription
 }: PlanComparisonContentProps) {
   const t = useTranslations('billing')
-  const locale = useLocale()
+  const locale = useFormatLocale()
 
   // Separate paid tiers from self-hosted for different layout
   const paidTiers = tiersToShow.filter(tier => tier.tier !== 'selfhosted')

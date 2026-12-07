@@ -1174,8 +1174,8 @@
         "addWallet": "Add Your First Wallet"
       },
       "cancelled": {
-        "title": "Subscription Cancelled",
-        "description": "Your subscription has been cancelled. You have access until {date} ({daysRemaining} days remaining).",
+        "title": "Subscription Canceled",
+        "description": "Your subscription has been canceled. You have access until {date} ({daysRemaining} days remaining).",
         "reactivate": "Reactivate Subscription"
       },
       "expired": {
@@ -1355,8 +1355,8 @@
     "unknownPlan": "Unknown"
   },
   "subscriptionCancel": {
-    "title": "Payment Cancelled",
-    "description": "You cancelled the payment process. No charges have been made to your account.",
+    "title": "Payment Canceled",
+    "description": "You canceled the payment process. No charges have been made to your account.",
     "whatHappenedTitle": "What happened?",
     "whatHappenedDescription": "You closed the payment window or clicked the back button during checkout. Your subscription remains unchanged, and no payment was processed.",
     "optionsTitle": "What would you like to do?",
@@ -1364,7 +1364,7 @@
     "continueCurrent": "Continue with Current Plan",
     "contactSupport": "Contact Support",
     "mailtoSubject": "Billing Question",
-    "mailtoBody": "Hi, I was trying to upgrade my plan but cancelled the payment. Can you help me with...",
+    "mailtoBody": "Hi, I was trying to upgrade my plan but canceled the payment. Can you help me with...",
     "helpTitle": "Need help choosing a plan?",
     "personalDescription": "<strong>{planName}:</strong> Perfect for individual users managing their own Bitcoin",
     "teamDescription": "<strong>{planName}:</strong> Great for family guardians managing multiple wallets",
