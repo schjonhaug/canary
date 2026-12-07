@@ -1,14 +1,14 @@
-import { useLocale } from 'next-intl'
+import { useFormatLocale } from '@/hooks/useFormatLocale'
 import { formatBitcoinAmount, formatTransactionAmount, formatDateTime, formatBtcAmount } from '@/lib/utils'
 import { formatFiatAmount } from '@/lib/currencies'
 
 /**
  * Hook that provides locale-aware formatting functions.
- * Uses the user's preferred locale from next-intl for consistent formatting
- * across the application, matching the backend's ICU4X-based formatting.
+ * Uses the regional formatting locale (see `useFormatLocale`), so dates and
+ * numbers follow the visitor's region within the selected UI language.
  */
 export function useFormatters() {
-  const locale = useLocale()
+  const locale = useFormatLocale()
 
   return {
     formatBitcoinAmount: (sats: number | null | undefined) =>

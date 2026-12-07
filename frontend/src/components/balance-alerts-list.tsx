@@ -62,7 +62,7 @@ export function BalanceAlertsList({
   const t = useTranslations('balanceAlerts')
   const tCommon = useTranslations('common')
   const tApiErrors = useTranslations('errors.api')
-  const { formatFiatAmount, formatBtcAmount } = useFormatters()
+  const { formatFiatAmount, formatBtcAmount, locale } = useFormatters()
 
   // Use local state for optimistic updates
   const [localAlerts, setLocalAlerts] = useState<BalanceAlert[]>(balanceAlerts)
@@ -268,7 +268,7 @@ export function BalanceAlertsList({
                         </div>
                         {alert.last_triggered_at && (
                           <div className="text-xs text-muted-foreground">
-                            {t('lastFired', { date: new Date(alert.last_triggered_at * 1000).toLocaleDateString() })}
+                            {t('lastFired', { date: new Date(alert.last_triggered_at * 1000).toLocaleDateString(locale) })}
                           </div>
                         )}
                       </div>

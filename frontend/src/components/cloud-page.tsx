@@ -5,7 +5,8 @@ import Image from 'next/image'
 import { PrivatePromotion, PrivateLink } from '@/components/private-promotion'
 import Link from 'next/link'
 import { ArrowLeft, ArrowRight, Cloud, Code2, Mail, MessageSquare } from 'lucide-react'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
+import { useFormatLocale } from '@/hooks/useFormatLocale'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PlanComparison } from '@/components/plan-comparison'
@@ -55,7 +56,7 @@ function serializeJsonLd(data: unknown): string {
 export default function CloudPageContent({ nonce }: { nonce?: string }) {
   const t = useTranslations('cloudPage')
   const tBilling = useTranslations('billing')
-  const locale = useLocale()
+  const locale = useFormatLocale()
   const [pricing, setPricing] = useState<PricingData | null>(null)
 
   const tiers = pricing ? sortTiers(pricing.tiers).filter((tier) => paidTiers.includes(tier.tier)) : []
