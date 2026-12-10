@@ -7,6 +7,7 @@ mod accounts;
 mod btcpay;
 mod checkout;
 mod lockout;
+mod ntfy;
 mod preferences;
 mod rate_limit;
 mod seed;
