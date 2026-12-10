@@ -721,3 +721,91 @@ async fn an_invalid_field_leaves_every_preference_unchanged() {
     let (_, after) = request(&app, "GET", "/api/user/preferences", json!({})).await;
     assert_eq!(after, before);
 }
+
+#[tokio::test]
+async fn changing_the_ntfy_server_clears_basic_credentials() {
+    let (url, mut rx, task) = receiver(StatusCode::OK).await;
+    let (app, _dir, db) = create_test_app(|c| c).await;
+    let conn = bdk_wallet::rusqlite::Connection::open(db).unwrap();
+    conn.execute("UPDATE users SET ntfy_server_url = 'http://192.168.1.2', ntfy_username = 'old-user', ntfy_password = 'old-password' WHERE id = 'foss-user'", []).unwrap();
+
+    let (status, body) = request(
+        &app,
+        "PUT",
+        "/api/user/preferences",
+        json!({"ntfy_server_url": url}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["ntfy_has_credentials"], false);
+    assert_eq!(body["ntfy_username"], Value::Null);
+    let stored: (Option<String>, Option<String>) = conn
+        .query_row(
+            "SELECT ntfy_username, ntfy_password FROM users WHERE id = 'foss-user'",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(stored, (None, None));
+
+    let (status, body) = request(
+        &app,
+        "POST",
+        "/api/ntfy/test",
+        json!({"topic":"private-topic"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["success"], true);
+    let (headers, _) = tokio::time::timeout(std::time::Duration::from_secs(2), rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(headers.get("authorization").is_none());
+    task.abort();
+}
+
+#[tokio::test]
+async fn changing_the_ntfy_server_uses_explicit_new_credentials() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+
+    for (credentials, expected_auth, has_token) in [
+        (
+            json!({"ntfy_access_token":"new-token"}),
+            "Bearer new-token".to_string(),
+            true,
+        ),
+        (
+            json!({"ntfy_username":"new-user", "ntfy_password":"new-password"}),
+            format!("Basic {}", STANDARD.encode("new-user:new-password")),
+            false,
+        ),
+    ] {
+        let (url, mut rx, task) = receiver(StatusCode::OK).await;
+        let (app, _dir, db) = create_test_app(|c| c).await;
+        let conn = bdk_wallet::rusqlite::Connection::open(db).unwrap();
+        // Seed the opposite authentication method to check that it is replaced.
+        conn.execute("UPDATE users SET ntfy_server_url = 'http://192.168.1.2', ntfy_access_token = 'old-token', ntfy_username = 'old-user', ntfy_password = 'old-password' WHERE id = 'foss-user'", []).unwrap();
+        let mut payload = credentials;
+        payload["ntfy_server_url"] = json!(url);
+        let (status, body) = request(&app, "PUT", "/api/user/preferences", payload).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["ntfy_has_access_token"], has_token);
+        assert_eq!(body["ntfy_has_credentials"], !has_token);
+        let (status, body) = request(
+            &app,
+            "POST",
+            "/api/ntfy/test",
+            json!({"topic":"private-topic"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(body["success"], true);
+        let (headers, _) = tokio::time::timeout(std::time::Duration::from_secs(2), rx.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(headers["authorization"], expected_auth);
+        task.abort();
+    }
+}
