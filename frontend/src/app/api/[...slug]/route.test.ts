@@ -128,6 +128,24 @@ describe('API Proxy Route', () => {
       );
     });
 
+    it('forwards the client address chain for per-client rate limiting', async () => {
+      const mock = mockFetch({ status: 200 });
+
+      const request = makeRequest('POST', 'auth/login', {
+        headers: { 'x-forwarded-for': '203.0.113.10' },
+      });
+      await callHandler('POST', request, ['auth', 'login']);
+
+      expect(mock).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            'x-forwarded-for': '203.0.113.10',
+          }),
+        })
+      );
+    });
+
     it('derives the public origin from one forwarded proto and host pair', async () => {
       const mock = mockFetch({ status: 200 });
       const request = makeRequest('POST', 'auth/login', {

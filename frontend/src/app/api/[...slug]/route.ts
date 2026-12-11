@@ -199,6 +199,14 @@ async function proxyToBackend(request: NextRequest, slug: string[]) {
       headers['sec-fetch-site'] = secFetchSite;
     }
 
+    // Forward the client address chain so the backend can rate-limit login
+    // per client. The backend honours it only from CANARY_TRUSTED_PROXY_IPS,
+    // so this changes nothing unless the deployment opts in.
+    const forwardedFor = request.headers.get('x-forwarded-for');
+    if (forwardedFor) {
+      headers['x-forwarded-for'] = forwardedFor;
+    }
+
     // Forward cookies for HttpOnly auth token
     const cookie = request.headers.get('cookie');
     if (cookie) {
