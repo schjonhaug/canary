@@ -122,7 +122,9 @@ pub async fn logout(
     let deleted = app_services.metadata_db.delete_session(&token_hash).await;
     info!("logout completed in {:?}", start_time.elapsed());
 
-    // Always clear the cookie, even if session deletion fails
+    // Always clear the session cookie, even if session deletion fails.
+    // Intentionally leave `login_device` intact so a recognized browser keeps
+    // its own login rate-limit bucket when signing back in.
     let clear_cookie = build_clear_auth_cookie(config.operating_mode);
     let body = deleted
         .map(|()| message_json("Logged out successfully"))

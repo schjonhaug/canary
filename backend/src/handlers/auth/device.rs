@@ -11,6 +11,7 @@ use sha2::Sha256;
 
 const TOKEN_VERSION: &str = "v1";
 const MAX_TOKEN_LEN: usize = 256;
+const MAX_DEVICE_COOKIES_PER_REQUEST: usize = 8;
 const DEVICE_ID_BYTES: usize = 16;
 const SIGNATURE_DOMAIN: &[u8] = b"canary:login-device:v1\0";
 const RATE_LIMIT_DOMAIN: &[u8] = b"canary:login-device-bucket:v1\0";
@@ -95,7 +96,17 @@ pub(super) fn recognized_device(
     email: &str,
 ) -> Option<DeviceId> {
     let secret = config.get_jwt_secret().ok()?;
-    extract_login_device_cookies(headers).find_map(|raw| verify_token(secret, raw, email))
+    recognized_device_with_secret(headers, secret, email)
+}
+
+fn recognized_device_with_secret(
+    headers: &HeaderMap,
+    secret: &str,
+    email: &str,
+) -> Option<DeviceId> {
+    extract_login_device_cookies(headers)
+        .take(MAX_DEVICE_COOKIES_PER_REQUEST)
+        .find_map(|raw| verify_token(secret, raw, email))
 }
 
 fn is_valid_device_id(value: &str) -> bool {
@@ -235,20 +246,35 @@ mod tests {
     }
 
     #[test]
-    fn recognized_device_skips_invalid_cookies_to_find_valid_one() {
+    fn recognized_device_skips_invalid_cookies_up_to_request_cap() {
         let device_id = DeviceId::generate();
         let valid = issue_token(SECRET, &device_id, "admin@local");
+        let wrong_secret = issue_token(OTHER_SECRET, &DeviceId::generate(), "admin@local");
+
         let mut headers = HeaderMap::new();
         headers.insert(
             axum::http::header::COOKIE,
             axum::http::HeaderValue::from_str(&format!(
-                "login_device=invalid; login_device={valid}"
+                "login_device=invalid; login_device={wrong_secret}; login_device={valid}"
             ))
             .unwrap(),
         );
+        assert_eq!(
+            recognized_device_with_secret(&headers, SECRET, "admin@local"),
+            Some(device_id)
+        );
 
-        let found = extract_login_device_cookies(&headers)
-            .find_map(|raw| verify_token(SECRET, raw, "admin@local"));
-        assert_eq!(found, Some(device_id));
+        let mut capped_headers = HeaderMap::new();
+        let mut cookies =
+            vec![format!("login_device={wrong_secret}"); MAX_DEVICE_COOKIES_PER_REQUEST];
+        cookies.push(format!("login_device={valid}"));
+        capped_headers.insert(
+            axum::http::header::COOKIE,
+            axum::http::HeaderValue::from_str(&cookies.join("; ")).unwrap(),
+        );
+        assert_eq!(
+            recognized_device_with_secret(&capped_headers, SECRET, "admin@local"),
+            None
+        );
     }
 }
