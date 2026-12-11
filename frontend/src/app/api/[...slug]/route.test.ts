@@ -128,22 +128,38 @@ describe('API Proxy Route', () => {
       );
     });
 
-    it('forwards the client address chain for per-client rate limiting', async () => {
-      const mock = mockFetch({ status: 200 });
+    describe('client address forwarding', () => {
+      const originalSetting = process.env.CANARY_FORWARD_CLIENT_IP;
 
-      const request = makeRequest('POST', 'auth/login', {
-        headers: { 'x-forwarded-for': '203.0.113.10' },
+      afterEach(() => {
+        if (originalSetting === undefined) {
+          delete process.env.CANARY_FORWARD_CLIENT_IP;
+        } else {
+          process.env.CANARY_FORWARD_CLIENT_IP = originalSetting;
+        }
       });
-      await callHandler('POST', request, ['auth', 'login']);
 
-      expect(mock).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          headers: expect.objectContaining({
-            'x-forwarded-for': '203.0.113.10',
-          }),
-        })
-      );
+      async function forwardedHeaders() {
+        const mock = mockFetch({ status: 200 });
+        const request = makeRequest('POST', 'auth/login', {
+          headers: { 'x-forwarded-for': '203.0.113.10' },
+        });
+        await callHandler('POST', request, ['auth', 'login']);
+        return mock.mock.calls[0][1].headers as Record<string, string>;
+      }
+
+      it('drops a client-supplied X-Forwarded-For by default', async () => {
+        delete process.env.CANARY_FORWARD_CLIENT_IP;
+        expect(await forwardedHeaders()).not.toHaveProperty('x-forwarded-for');
+      });
+
+      it('forwards X-Forwarded-For when the deployment opts in', async () => {
+        process.env.CANARY_FORWARD_CLIENT_IP = 'true';
+        expect(await forwardedHeaders()).toHaveProperty(
+          'x-forwarded-for',
+          '203.0.113.10'
+        );
+      });
     });
 
     it('derives the public origin from one forwarded proto and host pair', async () => {

@@ -200,11 +200,14 @@ async function proxyToBackend(request: NextRequest, slug: string[]) {
     }
 
     // Forward the client address chain so the backend can rate-limit login
-    // per client. The backend honours it only from CANARY_TRUSTED_PROXY_IPS,
-    // so this changes nothing unless the deployment opts in.
-    const forwardedFor = request.headers.get('x-forwarded-for');
-    if (forwardedFor) {
-      headers['x-forwarded-for'] = forwardedFor;
+    // per client. Next.js keeps a client-supplied X-Forwarded-For, so only a
+    // deployment whose ingress replaces that header may opt in; the backend
+    // must also list this proxy in CANARY_TRUSTED_PROXY_IPS.
+    if (process.env.CANARY_FORWARD_CLIENT_IP === 'true') {
+      const forwardedFor = request.headers.get('x-forwarded-for');
+      if (forwardedFor) {
+        headers['x-forwarded-for'] = forwardedFor;
+      }
     }
 
     // Forward cookies for HttpOnly auth token
