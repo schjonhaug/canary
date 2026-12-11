@@ -1,6 +1,8 @@
-//! Rate limits for unauthenticated endpoints, keyed by client address or
-//! email, and padding that keeps response timing from revealing accounts.
+//! Rate limits for unauthenticated endpoints, keyed by recognized login
+//! device, client address, or email, and padding that keeps response timing
+//! from revealing accounts.
 
+use super::device::DeviceId;
 use super::jwt_secret;
 use crate::api::AppServicesState;
 use crate::config::AppConfig;
@@ -21,6 +23,8 @@ use std::{
 const ENUMERATION_RESPONSE_FLOOR: Duration = Duration::from_millis(1500);
 pub(super) const MAX_AUTH_REQUESTS_PER_IP: i64 = 10;
 pub(super) const AUTH_IP_RATE_LIMIT_WINDOW_MINUTES: i64 = 15;
+pub(super) const MAX_LOGIN_ATTEMPTS_PER_DEVICE: i64 = MAX_AUTH_REQUESTS_PER_IP;
+pub(super) const LOGIN_DEVICE_RATE_LIMIT_WINDOW_MINUTES: i64 = AUTH_IP_RATE_LIMIT_WINDOW_MINUTES;
 const MAX_FAILED_LOGIN_ATTEMPTS_PER_EMAIL: i64 = 50;
 const FAILED_LOGIN_EMAIL_RATE_LIMIT_WINDOW_MINUTES: i64 = 60;
 
@@ -96,6 +100,42 @@ async fn pad_response_to_duration(start_time: Instant, target_duration: Duration
     }
 }
 
+async fn enforce_scoped_rate_limit(
+    app_services: &AppServicesState,
+    scope: &str,
+    identifier: &str,
+    max_attempts: i64,
+    window_minutes: i64,
+    record_attempt: bool,
+) -> ApiResult<()> {
+    let decision = if record_attempt {
+        app_services
+            .metadata_db
+            .check_endpoint_rate_limit(scope, identifier, max_attempts, window_minutes)
+            .await
+            .map(|decision| (!decision.allowed, decision.retry_after_seconds))
+    } else {
+        app_services
+            .metadata_db
+            .is_endpoint_rate_limited(scope, identifier)
+            .await
+            .map(|limited| (limited, None))
+    };
+    let (limited, retry_after_seconds) = decision
+        .with_context(|| format!("Failed to check {scope} rate limit"))
+        .or_internal("Failed to validate request rate limit")?;
+
+    if limited {
+        Err(rate_limited(
+            "endpoint_rate_limit",
+            "Too many requests. Please try again later.",
+            retry_after_seconds.unwrap_or(window_minutes * 60),
+        ))
+    } else {
+        Ok(())
+    }
+}
+
 pub(crate) async fn enforce_ip_rate_limit(
     app_services: &AppServicesState,
     config: &AppConfig,
@@ -111,37 +151,41 @@ pub(crate) async fn enforce_ip_rate_limit(
 
     // Only an HMAC is stored. Raw client addresses cannot be recovered without the server secret.
     let secret = jwt_secret(config)?;
-    let mut mac =
-        Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC accepts any key length");
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes())
+        .expect("invariant: HMAC accepts keys of any length");
     mac.update(address.ip().to_string().as_bytes());
     let identifier = hex::encode(mac.finalize().into_bytes());
     let scope = format!("{endpoint}_ip");
-    let decision = if record_attempt {
-        app_services
-            .metadata_db
-            .check_endpoint_rate_limit(&scope, &identifier, max_attempts, window_minutes)
-            .await
-            .map(|decision| (!decision.allowed, decision.retry_after_seconds))
-    } else {
-        app_services
-            .metadata_db
-            .is_endpoint_rate_limited(&scope, &identifier)
-            .await
-            .map(|limited| (limited, None))
-    };
-    let (limited, retry_after_seconds) = decision
-        .with_context(|| format!("Failed to check {endpoint} IP rate limit"))
-        .or_internal("Failed to validate request rate limit")?;
+    enforce_scoped_rate_limit(
+        app_services,
+        &scope,
+        &identifier,
+        max_attempts,
+        window_minutes,
+        record_attempt,
+    )
+    .await
+}
 
-    if limited {
-        Err(rate_limited(
-            "endpoint_rate_limit",
-            "Too many requests. Please try again later.",
-            retry_after_seconds.unwrap_or(window_minutes * 60),
-        ))
-    } else {
-        Ok(())
-    }
+pub(super) async fn enforce_device_rate_limit(
+    app_services: &AppServicesState,
+    config: &AppConfig,
+    device_id: &DeviceId,
+    max_attempts: i64,
+    window_minutes: i64,
+    record_attempt: bool,
+) -> ApiResult<()> {
+    let secret = jwt_secret(config)?;
+    let identifier = device_id.rate_limit_identifier(secret);
+    enforce_scoped_rate_limit(
+        app_services,
+        "login_device",
+        &identifier,
+        max_attempts,
+        window_minutes,
+        record_attempt,
+    )
+    .await
 }
 
 pub(super) async fn enforce_failed_login_email_rate_limit(

@@ -1,7 +1,10 @@
 //! Signed-in sessions: issuing a token and session at sign-in, logout, and
 //! reading or updating the signed-in user's profile.
 
-use super::cookies::{build_auth_cookie, build_clear_auth_cookie, extract_token_from_cookies};
+use super::cookies::{
+    build_auth_cookie, build_clear_auth_cookie, build_login_device_cookie,
+    extract_token_from_cookies,
+};
 use super::message_json;
 use crate::api::AppServicesState;
 use crate::auth::{
@@ -14,7 +17,7 @@ use crate::handlers::helpers::get_user_or_error;
 use crate::metadata::UserRecord;
 use axum::{
     extract::State,
-    http::{HeaderMap, StatusCode, header},
+    http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Json, Response},
 };
 use std::{sync::Arc, time::Instant};
@@ -57,18 +60,36 @@ pub(super) async fn create_session(
     Ok(token_hash)
 }
 
-/// Returns the session token both in an `HttpOnly` cookie and in the body.
+/// Returns the session token both in an `HttpOnly` cookie and in the body,
+/// optionally accompanied by a signed `login_device` cookie.
 ///
 /// Web browsers use the cookie, which scripts cannot read. CLI and mobile
 /// clients use the token from the body with an Authorization header.
-pub(super) fn signed_in_response(token: String, user: UserRecord, mode: OperatingMode) -> Response {
-    let cookie = build_auth_cookie(&token, mode);
+pub(super) fn signed_in_response(
+    token: String,
+    user: UserRecord,
+    mode: OperatingMode,
+    login_device_token: Option<&str>,
+) -> Response {
+    let mut headers = HeaderMap::new();
+    headers.append(
+        header::SET_COOKIE,
+        HeaderValue::from_str(&build_auth_cookie(&token, mode))
+            .expect("invariant: auth cookie uses ASCII token and static attributes"),
+    );
+    if let Some(device_token) = login_device_token {
+        headers.append(
+            header::SET_COOKIE,
+            HeaderValue::from_str(&build_login_device_cookie(device_token, mode))
+                .expect("invariant: login device cookie uses ASCII token and static attributes"),
+        );
+    }
     let body = AuthResponse {
         token,
         user: auth_user_response(user),
         requires_name: None,
     };
-    ([(header::SET_COOKIE, cookie)], Json(body)).into_response()
+    (headers, Json(body)).into_response()
 }
 
 /// The session token from the auth cookie, or else from a Bearer
