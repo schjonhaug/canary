@@ -26,17 +26,10 @@ FROM debian:bookworm-slim
 
 WORKDIR /app
 
-# Install runtime dependencies
-RUN apt-get update && apt-get install -y \
-    ca-certificates \
-    libpam-modules \
-    libpam-modules-bin \
-    libpam-runtime \
-    libpam0g \
-    libpcre2-8-0 \
-    libzstd1 \
-    perl-base \
-    zlib1g \
+# Install runtime dependencies and pull in Debian security fixes for the
+# base image's own packages, so a fixed CVE never waits on a new base tag.
+RUN apt-get update && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy the Rust binary from builder stage
