@@ -4,10 +4,12 @@
 //! - `login`: password login, cloud administrator MFA and demo login
 //! - `password`: forgotten and reset passwords
 //! - `session`: issuing sessions, logout and the signed-in user's profile
-//! - `cookies`: the `HttpOnly` auth cookie
-//! - `rate_limit`: per-address and per-email limits and response padding
+//! - `cookies`: the `HttpOnly` auth and login-device cookies
+//! - `device`: signed login-device tokens for per-device login rate limiting
+//! - `rate_limit`: per-device, per-address, and per-email limits and response padding
 
 mod cookies;
+mod device;
 mod login;
 mod password;
 mod rate_limit;

@@ -1,12 +1,14 @@
 //! Sign-in: password login with cloud administrator MFA, and the
 //! password-less demo login.
 
+use super::device::{DeviceId, issue_token, recognized_device};
 use super::rate_limit::{
-    AUTH_IP_RATE_LIMIT_WINDOW_MINUTES, MAX_AUTH_REQUESTS_PER_IP, client_ip,
+    AUTH_IP_RATE_LIMIT_WINDOW_MINUTES, LOGIN_DEVICE_RATE_LIMIT_WINDOW_MINUTES,
+    MAX_AUTH_REQUESTS_PER_IP, MAX_LOGIN_ATTEMPTS_PER_DEVICE, client_ip, enforce_device_rate_limit,
     enforce_failed_login_email_rate_limit, enforce_ip_rate_limit, rate_limited,
 };
 use super::session::{create_session, generate_token, signed_in_response};
-use super::shared_auth_service;
+use super::{jwt_secret, shared_auth_service};
 use crate::api::{AppServicesState, AuthServiceState};
 use crate::auth::{AuthService, LoginRequest};
 use crate::config::AppConfig;
@@ -26,31 +28,52 @@ const DEMO_EMAIL: &str = "demo@canarybitcoin.com";
 const MAX_ADMIN_MFA_ATTEMPTS: i64 = 5;
 const ADMIN_MFA_RATE_LIMIT_WINDOW_MINUTES: i64 = 5;
 
+enum LoginRateLimitKey {
+    Device(DeviceId),
+    Ip(Option<SocketAddr>),
+}
+
 /// The request details that a failed login attempt is charged against.
 struct LoginAttempt<'a> {
     app_services: &'a AppServicesState,
     config: &'a AppConfig,
-    client_address: Option<SocketAddr>,
+    rate_limit_key: LoginRateLimitKey,
     email: &'a str,
 }
 
 impl LoginAttempt<'_> {
-    async fn enforce_ip_rate_limit(&self, record_attempt: bool) -> ApiResult<()> {
-        enforce_ip_rate_limit(
-            self.app_services,
-            self.config,
-            "login",
-            self.client_address,
-            MAX_AUTH_REQUESTS_PER_IP,
-            AUTH_IP_RATE_LIMIT_WINDOW_MINUTES,
-            record_attempt,
-        )
-        .await
+    async fn enforce_rate_limit(&self, record_attempt: bool) -> ApiResult<()> {
+        match &self.rate_limit_key {
+            LoginRateLimitKey::Device(device_id) => {
+                enforce_device_rate_limit(
+                    self.app_services,
+                    self.config,
+                    device_id,
+                    MAX_LOGIN_ATTEMPTS_PER_DEVICE,
+                    LOGIN_DEVICE_RATE_LIMIT_WINDOW_MINUTES,
+                    record_attempt,
+                )
+                .await
+            }
+            LoginRateLimitKey::Ip(client_address) => {
+                enforce_ip_rate_limit(
+                    self.app_services,
+                    self.config,
+                    "login",
+                    *client_address,
+                    MAX_AUTH_REQUESTS_PER_IP,
+                    AUTH_IP_RATE_LIMIT_WINDOW_MINUTES,
+                    record_attempt,
+                )
+                .await
+            }
+        }
     }
 
-    /// Counts a failure against both the client address and the email.
+    /// Counts a failure against either the recognized device or the client
+    /// address, plus the target email.
     async fn charge_failure(&self) -> ApiResult<()> {
-        self.enforce_ip_rate_limit(true).await?;
+        self.enforce_rate_limit(true).await?;
         enforce_failed_login_email_rate_limit(self.app_services, self.email).await
     }
 
@@ -72,13 +95,18 @@ pub async fn login(
     headers: HeaderMap,
     Json(request): Json<LoginRequest>,
 ) -> ApiResult<Response> {
+    let recognized = recognized_device(&headers, &config, &request.email);
+    let rate_limit_key = match recognized.clone() {
+        Some(device_id) => LoginRateLimitKey::Device(device_id),
+        None => LoginRateLimitKey::Ip(client_ip(&headers, address, &config)),
+    };
     let attempt = LoginAttempt {
         app_services: &app_services,
         config: &config,
-        client_address: client_ip(&headers, address, &config),
+        rate_limit_key,
         email: &request.email,
     };
-    attempt.enforce_ip_rate_limit(false).await?;
+    attempt.enforce_rate_limit(false).await?;
 
     let user_record = find_login_user(&attempt, &request.password).await?;
     let auth_service = shared_auth_service(&auth_service, &config)?;
@@ -119,10 +147,19 @@ pub async fn login(
         bind_admin_session(&app_services, &user_record.id, &token_hash, &version).await?;
     }
 
+    let device_token = if user_record.is_demo {
+        None
+    } else {
+        let secret = jwt_secret(&config)?;
+        let device_id = recognized.unwrap_or_else(DeviceId::generate);
+        Some(issue_token(secret, &device_id, &user_record.email))
+    };
+
     Ok(signed_in_response(
         token,
         user_record,
         config.operating_mode,
+        device_token.as_deref(),
     ))
 }
 
@@ -316,6 +353,7 @@ pub async fn demo_login(
         token,
         user_record,
         config.operating_mode,
+        None,
     ))
 }
 
