@@ -170,12 +170,11 @@ impl NotificationDispatcher {
     /// stored preferences from becoming SSRF targets.
     async fn ntfy_provider_for(&self, user_id: &str) -> NtfyProvider {
         let metadata_db = &self.wallet_manager.metadata_db;
-        let user_server_url = metadata_db
-            .get_user_ntfy_server_url(user_id)
+        let settings = metadata_db
+            .user_ntfy_settings(user_id)
             .await
-            .ok()
-            .flatten()
-            .filter(|url| !url.is_empty());
+            .unwrap_or_default();
+        let user_server_url = settings.server_url.filter(|url| !url.is_empty());
 
         let server = if self.config.is_cloud_mode() {
             self.config.ntfy_server_url()
@@ -190,9 +189,9 @@ impl NotificationDispatcher {
             .config
             .should_use_ntfy_auth_for_url(&server, user_server_url.as_deref())
         {
-            match metadata_db.get_user_ntfy_auth(user_id).await {
-                Ok((Some(token), _, _)) => NtfyAuth::AccessToken(token),
-                Ok((None, Some(username), Some(password))) => {
+            match (settings.access_token, settings.username, settings.password) {
+                (Some(token), _, _) => NtfyAuth::AccessToken(token),
+                (None, Some(username), Some(password)) => {
                     NtfyAuth::BasicAuth { username, password }
                 }
                 _ => NtfyAuth::None,
