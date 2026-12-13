@@ -12,7 +12,6 @@ interface RegionalSettingsProps {
   currentLocale: Locale
   selectedCurrency: string
   isUpdatingCurrency: boolean
-  isDisabled: boolean
   onLanguageChange: (locale: Locale) => void
   onCurrencyChange: (currency: string) => void
 }
@@ -21,7 +20,6 @@ export function RegionalSettings({
   currentLocale,
   selectedCurrency,
   isUpdatingCurrency,
-  isDisabled,
   onLanguageChange,
   onCurrencyChange,
 }: RegionalSettingsProps) {
@@ -43,7 +41,6 @@ export function RegionalSettings({
             <Select
               value={currentLocale}
               onValueChange={(value) => onLanguageChange(value as Locale)}
-              disabled={isDisabled}
             >
               <SelectTrigger id="language" className="w-full max-w-xs">
                 <SelectValue />
@@ -64,7 +61,7 @@ export function RegionalSettings({
             <Select
               value={selectedCurrency}
               onValueChange={onCurrencyChange}
-              disabled={isUpdatingCurrency || isDisabled}
+              disabled={isUpdatingCurrency}
             >
               <SelectTrigger id="currency" className="w-full max-w-xs">
                 <SelectValue placeholder={t("regional.currencyPlaceholder")} />

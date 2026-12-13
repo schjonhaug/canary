@@ -2,12 +2,12 @@ import type {
   BalanceAlert,
   CreateBalanceAlertRequest,
   NotificationContentFields,
-  NotificationMethod,
+  NotificationProvider,
 } from "@/types"
 
 export type WizardStep = "delivery" | "alerts" | "privacy"
 export type ContentPreset = "useful" | "private" | "detailed" | "custom"
-export type NotificationProvider = NotificationMethod["provider_type"]
+export type { NotificationProvider }
 
 export type MethodDraft = {
   provider_type: NotificationProvider

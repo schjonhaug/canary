@@ -1,7 +1,5 @@
 "use client"
 
-import { useEffect } from "react"
-import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/auth-context"
 import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { useTranslations } from "next-intl"
@@ -12,19 +10,11 @@ import { TxExplorerSettings } from "@/components/settings/tx-explorer-settings"
 import { NotificationMethodSettings } from "@/components/settings/notification-method-settings"
 
 export default function SettingsPage() {
-  const router = useRouter()
   const t = useTranslations("settings")
   const tCommon = useTranslations("common")
-  const { isAuthenticated, isLoading: authLoading, isCloudMode, user } = useAuth()
+  const { isAuthenticated, isLoading: authLoading } = useAuth()
 
   const preferences = useUserPreferences({ isAuthenticated })
-
-  // Redirect unauthenticated users to sign-in when in cloud mode
-  useEffect(() => {
-    if (isCloudMode && !authLoading && !isAuthenticated) {
-      router.push("/sign-in")
-    }
-  }, [isCloudMode, isAuthenticated, authLoading, router])
 
   // Show loading state while auth is loading
   if (authLoading) {
@@ -38,13 +28,6 @@ export default function SettingsPage() {
     )
   }
 
-  // Return null while redirecting unauthenticated users in cloud mode
-  if (isCloudMode && !isAuthenticated) {
-    return null
-  }
-
-  const isDisabled = isCloudMode && user?.is_demo === true
-
   return (
     <div className="space-y-6">
       <h2 className="text-2xl font-semibold">{t("title")}</h2>
@@ -56,13 +39,11 @@ export default function SettingsPage() {
           currentLocale={preferences.currentLocale}
           selectedCurrency={preferences.selectedCurrency}
           isUpdatingCurrency={preferences.isUpdatingCurrency}
-          isDisabled={isDisabled}
           onLanguageChange={preferences.handleLanguageChange}
           onCurrencyChange={preferences.handleCurrencyChange}
         />
 
-        {!isCloudMode && (
-          <TxExplorerSettings
+        <TxExplorerSettings
             explorers={preferences.availableTxExplorers}
             selectedExplorerId={preferences.selectedTxExplorerId}
             savedExplorerId={preferences.savedTxExplorerId}
@@ -74,10 +55,8 @@ export default function SettingsPage() {
             onCustomExplorerUrlChange={preferences.setCustomTxExplorerUrl}
             onCustomExplorerSave={preferences.handleCustomTxExplorerSave}
           />
-        )}
 
-        {!isCloudMode && (
-          <NotificationMethodSettings
+        <NotificationMethodSettings
             ntfyServerUrl={preferences.ntfyServerUrl}
             onNtfyServerUrlChange={preferences.setNtfyServerUrl}
             ntfyServers={preferences.availableNtfyServers}
@@ -99,7 +78,6 @@ export default function SettingsPage() {
             onNtfySettingsSave={preferences.handleNtfySettingsSave}
             onClearNtfySettingsErrors={preferences.clearNtfySettingsErrors}
           />
-        )}
       </div>
     </div>
   )

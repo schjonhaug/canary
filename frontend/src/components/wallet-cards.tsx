@@ -92,12 +92,10 @@ interface WalletCardsProps {
   wallets: Wallet[]
   error: string | null
   lastUpdate: number | null
-  subscriptionStatus?: string
   onWalletDeleted?: () => void
-  readOnly?: boolean
 }
 
-export function WalletCards({ wallets, error, lastUpdate, subscriptionStatus, onWalletDeleted, readOnly = false }: WalletCardsProps) {
+export function WalletCards({ wallets, error, lastUpdate, onWalletDeleted }: WalletCardsProps) {
   const [hasReceivedData, setHasReceivedData] = useState(false)
   const [relativeTimeNow, setRelativeTimeNow] = useState(() => Date.now())
   const [deletingWallet, setDeletingWallet] = useState<string | null>(null)
@@ -114,9 +112,6 @@ export function WalletCards({ wallets, error, lastUpdate, subscriptionStatus, on
     () => [...wallets].sort((a, b) => a.name.localeCompare(b.name, locale)),
     [wallets, locale]
   )
-
-  // Check if subscription is expired
-  const isSubscriptionExpired = subscriptionStatus === 'expired'
 
   // Track when we've received data for the first time
   useEffect(() => {
@@ -223,7 +218,6 @@ export function WalletCards({ wallets, error, lastUpdate, subscriptionStatus, on
       {/* Individual Wallet Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {sortedWallets.map((wallet) => {
-          const isInactive = wallet.is_active === false
           const isSyncing = wallet.status === 'pending'
           const isStalePending = isStalePendingWallet(wallet, relativeTimeNow)
           const isFailed = wallet.status === 'failed'
@@ -294,7 +288,6 @@ export function WalletCards({ wallets, error, lastUpdate, subscriptionStatus, on
                         {deleteError.message}
                       </p>
                     )}
-                    {!readOnly && (
                     <Button
                       variant="destructive"
                       size="sm"
@@ -305,7 +298,6 @@ export function WalletCards({ wallets, error, lastUpdate, subscriptionStatus, on
                       <Trash2 className="h-4 w-4" />
                       {deletingWallet === wallet.checksum ? tCommon('deleting') : tCommon('delete')}
                     </Button>
-                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -315,35 +307,20 @@ export function WalletCards({ wallets, error, lastUpdate, subscriptionStatus, on
           // Render normal clickable card
           return (
             <Link key={wallet.checksum} href={`/wallets/${wallet.checksum}/transactions`} prefetch={true}>
-              <Card className={`transition-all duration-200 hover:shadow-md hover:bg-muted/50 cursor-pointer ${
-                isInactive ? 'opacity-60 border-orange-200 bg-orange-50/50' : ''
-              }`}>
+              <Card className="transition-all duration-200 hover:shadow-md hover:bg-muted/50 cursor-pointer">
                 <CardHeader className="pb-3">
                   <div className="flex items-center gap-2 min-w-0">
                     <WalletIcon wallet={wallet} />
-                    <CardTitle className={`text-lg truncate min-w-0 ${isInactive ? 'text-muted-foreground line-through' : ''}`} title={wallet.name}>
+                    <CardTitle className="text-lg truncate min-w-0" title={wallet.name}>
                       {wallet.name}
                     </CardTitle>
                   </div>
-                  {isInactive && (
-                    <Badge variant="outline" className="text-xs text-orange-600 border-orange-600 bg-orange-50 w-fit">
-                      <AlertTriangle className="h-3 w-3 mr-1" />
-                      {t('card.inactive')}
-                    </Badge>
-                  )}
-                  {isInactive && (
-                    <CardDescription className="text-xs text-orange-600 mt-1">
-                      {isSubscriptionExpired
-                        ? t('card.inactiveExpired')
-                        : t('card.inactiveTierLimit')}
-                    </CardDescription>
-                  )}
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
                     <div>
                       <div className="text-sm text-muted-foreground">{t('card.balance')}</div>
-                      <div className={`text-xl font-bold font-mono ${isInactive ? 'text-muted-foreground' : ''}`}>
+                      <div className="text-xl font-bold font-mono">
                         {formatBitcoinAmount(wallet.balance_total || 0)}
                       </div>
                       {wallet.balance_fiat !== undefined && wallet.fiat_currency && (

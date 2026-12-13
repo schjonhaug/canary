@@ -3,6 +3,7 @@ import type { NextRequest } from 'next/server'
 import Negotiator from 'negotiator'
 import { match } from '@formatjs/intl-localematcher'
 import { locales, defaultLocale, type Locale } from './i18n/config'
+import { isSelfHostedMode } from './lib/canary-mode'
 import {
   CSP_NONCE_HEADER,
   createContentSecurityPolicy,
@@ -11,7 +12,6 @@ import {
 
 // Extended locales including Norwegian variants for matching
 const matcherLocales = ['en', 'en-US', 'nb', 'nn', 'no', 'es', 'es-419', 'pt', 'pt-BR', 'de', 'de-DE', 'fr', 'fr-FR', 'ja', 'da', 'sv']
-const selfHostedMode = 'self-hosted'
 
 function detectLocale(acceptLanguage: string | null): Locale {
   if (!acceptLanguage) return defaultLocale
@@ -64,7 +64,7 @@ function addLocaleCookie(request: NextRequest, response: NextResponse): NextResp
 }
 
 function isAuthExemptPath(pathname: string): boolean {
-  return pathname === '/sign-in' || pathname === '/cloud' || pathname === '/private' || pathname.startsWith('/api/')
+  return pathname === '/sign-in' || pathname.startsWith('/api/')
 }
 
 function decodeJwtPayload(token: string): unknown {
@@ -132,7 +132,7 @@ export function proxy(request: NextRequest) {
   const nonce = createContentSecurityPolicyNonce()
   const contentSecurityPolicy = createContentSecurityPolicy(nonce)
 
-  if (process.env.NEXT_PUBLIC_CANARY_MODE === selfHostedMode && !isAuthExemptPath(request.nextUrl.pathname)) {
+  if (isSelfHostedMode() && !isAuthExemptPath(request.nextUrl.pathname)) {
     const authToken = request.cookies.get('auth_token')?.value
 
     if (!authToken) {

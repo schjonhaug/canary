@@ -15,7 +15,6 @@ interface WalletTypeSelectorProps {
   step: WizardStep
   onNavigateToChoose: () => void
   showSampleWallets: boolean
-  isFirstWallet: boolean
   onSelectWallet: (wallet: WalletGuide) => void
   onWalletCreated: (wallet: Wallet) => void
   wallets: Wallet[]
@@ -29,7 +28,6 @@ export function WalletTypeSelector({
   step,
   onNavigateToChoose,
   showSampleWallets,
-  isFirstWallet,
   onSelectWallet,
   onWalletCreated,
   wallets,
@@ -99,7 +97,6 @@ export function WalletTypeSelector({
         <Card>
           <CardContent className="pt-6">
             <AddWalletForm
-              isFirstWallet={isFirstWallet}
               onWalletCreated={onWalletCreated}
               initialName={selectedSample?.name}
               initialDescriptor={selectedSample?.descriptor}

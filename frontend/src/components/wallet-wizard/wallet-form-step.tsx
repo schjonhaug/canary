@@ -11,7 +11,6 @@ interface WalletFormStepProps {
   step: WizardStep
   onNavigateToChoose: () => void
   isSampleWallet: boolean
-  isFirstWallet: boolean
   sampleWallet: { name: string; descriptor: string } | undefined
   onWalletCreated: (wallet: Wallet) => void
   t: (key: string, params?: Record<string, string>) => string
@@ -23,7 +22,6 @@ export function WalletFormStep({
   step,
   onNavigateToChoose,
   isSampleWallet,
-  isFirstWallet,
   sampleWallet,
   onWalletCreated,
   t,
@@ -52,7 +50,6 @@ export function WalletFormStep({
         <Card>
           <CardContent className="pt-6">
             <AddWalletForm
-              isFirstWallet={isFirstWallet}
               onWalletCreated={onWalletCreated}
               autoFocusDescriptor={false}
               initialName={isSampleWallet && sampleWallet ? sampleWallet.name : undefined}

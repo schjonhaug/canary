@@ -15,8 +15,6 @@
     "back": "Atrás",
     "next": "Siguiente",
     "submit": "Enviar",
-    "verify": "Verificar",
-    "verifying": "Verificando...",
     "send": "Enviar",
     "sending": "Enviando...",
     "retry": "Reintentar",
@@ -35,13 +33,10 @@
     "info": "Info",
     "savedSuccessfully": "¡Guardado exitosamente!",
     "connectingToNetwork": "Conectando a la red...",
-    "emailPlaceholder": "tu@email.com",
-    "emailLabel": "Correo electrónico",
     "passwordLabel": "Contraseña",
     "name": "Nombre",
     "new": "Nuevo",
-    "backToWallets": "Volver a Billeteras",
-    "backToSignIn": "Volver a iniciar sesión"
+    "backToWallets": "Volver a Billeteras"
   },
   "errorBoundary": {
     "title": "Algo salió mal",
@@ -50,43 +45,11 @@
     "reload": "Recargar"
   },
   "nav": {
-    "signIn": "Iniciar sesión",
     "signOut": "Cerrar sesión",
     "settings": "Configuración",
     "wallets": "Billeteras",
     "addWallet": "Agregar Billetera",
-    "alreadyUser": "¿Ya tienes cuenta? Inicia sesión",
-    "contact": "Contacto",
-    "subscription": "Suscripción",
     "adminLabel": "Admin"
-  },
-  "contactPage": {
-    "title": "Contacto",
-    "intro": {
-      "what": "Aquí son bienvenidas las preguntas y los comentarios sobre Canary Wallet y Canary Cloud: configurar una billetera de solo lectura, notificaciones que no llegan, tu suscripción y facturación, o cualquier otra cosa sobre el servicio.",
-      "reply": "Escribe la dirección de correo electrónico a la que debe llegar la respuesta y describe lo que necesitas en el mensaje. Te respondemos por correo electrónico.",
-      "github": "Los reportes de errores y las solicitudes de funciones para la aplicación autoalojada también se pueden abrir como issues en el repositorio de Canary en GitHub.",
-      "githubLink": "Abrir un issue en GitHub"
-    },
-    "form": {
-      "title": "Contáctanos",
-      "description": "¿Tienes una pregunta o comentario? Nos encantaría saber de ti.",
-      "messageLabel": "Mensaje",
-      "messagePlaceholder": "¿Cómo podemos ayudarte?",
-      "characterCount": "{count}/{max} caracteres",
-      "submit": "Enviar Mensaje"
-    },
-    "validation": {
-      "emailRequired": "El email es obligatorio",
-      "emailInvalid": "Por favor ingresa una dirección de email válida",
-      "emailTooLong": "El email debe tener menos de {max} caracteres",
-      "messageRequired": "El mensaje es obligatorio",
-      "messageTooShort": "El mensaje debe tener al menos {min} caracteres",
-      "messageTooLong": "El mensaje debe tener menos de {max} caracteres"
-    },
-    "errors": {
-      "sendFailed": "Error al enviar el mensaje"
-    }
   },
   "landing": {
     "nav": {
@@ -94,21 +57,17 @@
       "install": "Instalar",
       "howItWorks": "Cómo funciona",
       "features": "Funciones",
-      "cloud": "Nube",
-      "signIn": "Iniciar sesión",
       "openMenu": "Abrir menú de navegación"
     },
     "hero": {
       "eyebrow": "Monitoreo privado de Bitcoin",
       "title": "Entérate cuando tus bitcoins se muevan.",
-      "description": "Canary te alerta cuando tus bitcoins se mueven, sin necesitar nunca tus claves privadas. El autoalojamiento es el camino de Bitcoin. Usa Canary Cloud si no tienes un nodo, o no quieres operarlo tú.",
-      "install": "Instalar Canary",
-      "cloud": "Usar Canary Cloud",
-      "demo": "Probar la demo"
+      "description": "Canary te alerta cuando tus bitcoins se mueven, sin necesitar nunca tus claves privadas. El autoalojamiento es el camino de Bitcoin.",
+      "install": "Instalar Canary"
     },
     "install": {
       "title": "Instala en tu nodo",
-      "description": "Canary es gratuito para autoalojar. Elige tu plataforma de nodo, usa Canary Cloud o instálalo desde el código fuente.",
+      "description": "Canary es gratuito para autoalojar. Elige tu plataforma de nodo o instálalo desde el código fuente.",
       "options": {
         "umbrel": {
           "description": "Instala desde Umbrel App Store"
@@ -119,10 +78,6 @@
         "mynode": {
           "description": "Disponible en myNode Marketplace"
         }
-      },
-      "cloud": {
-        "name": "Canary Cloud",
-        "description": "¿Sin nodo? Recibe alertas por email y SMS"
       },
       "manual": "Ver el código fuente y la información de instalación manual en GitHub"
     },
@@ -140,11 +95,7 @@
         },
         "choice": {
           "title": "Elige las notificaciones",
-          "description": "Usa ntfy, Nostr o webhooks según tu configuración y necesidades de privacidad."
-        },
-        "cloud": {
-          "title": "No se necesita un nodo",
-          "description": "Canary Cloud es para quienes no ejecutan un nodo, o no quieren operar Canary ellos mismos."
+          "description": "Usa ntfy, Telegram, Nostr o webhooks según tu configuración y necesidades de privacidad."
         }
       }
     },
@@ -155,7 +106,7 @@
       "steps": {
         "install": {
           "title": "Instala Canary",
-          "description": "Agrega Canary desde la tienda de tu plataforma de nodo o sigue la instalación manual con código disponible. Usa Canary Cloud si no lo instalas en un nodo."
+          "description": "Agrega Canary desde la tienda de tu plataforma de nodo o sigue la instalación manual con código disponible."
         },
         "wallet": {
           "title": "Agrega datos de billetera de solo lectura",
@@ -163,7 +114,7 @@
         },
         "notifications": {
           "title": "Elige las notificaciones",
-          "description": "Configura ntfy, Nostr o webhooks y decide dónde recibir las alertas."
+          "description": "Configura ntfy, Telegram, Nostr o webhooks y decide dónde recibir las alertas."
         }
       }
     },
@@ -192,11 +143,11 @@
     "privacy": {
       "eyebrow": "Comprende los límites",
       "title": "La privacidad va más allá de las claves privadas",
-      "description": "El autoalojamiento reduce lo que compartes con Canary, pero cada ruta de notificación tiene su propia exposición.",
+      "description": "Canary se ejecuta en infraestructura que controlas, pero cada ruta de notificación tiene su propia exposición.",
       "items": {
         "walletData": {
           "title": "Privacidad de los datos de la billetera",
-          "description": "Al autoalojar, Canary almacena descriptores, XPUB, direcciones, saldos e historial de transacciones en infraestructura que controlas. Una notificación configurada aún puede enviar detalles seleccionados del evento a su servicio de entrega."
+          "description": "Canary almacena descriptores, XPUB, direcciones, saldos e historial de transacciones en infraestructura que controlas. Una notificación configurada aún puede enviar detalles seleccionados del evento a su servicio de entrega."
         },
         "spendingKeys": {
           "title": "Seguridad de las claves de gasto",
@@ -204,19 +155,8 @@
         },
         "notifications": {
           "title": "La privacidad de las notificaciones varía",
-          "description": "Los servicios de notificación pueden conocer metadatos de conexión y, según la configuración, el contenido del mensaje. Los servidores ntfy, relays de Nostr y operadores de webhooks ven información diferente."
+          "description": "Los servicios de notificación pueden conocer metadatos de conexión y, según la configuración, el contenido del mensaje. Los servidores ntfy, Telegram, relays de Nostr y operadores de webhooks ven información diferente."
         }
-      }
-    },
-    "cloud": {
-      "eyebrow": "Opción alojada",
-      "title": "¿No tienes un nodo, o prefieres no ejecutar Canary tú?",
-      "description": "Canary Cloud ejecuta el mismo monitoreo de solo lectura por ti, con alertas por email y SMS que no están disponibles si autoalojas.",
-      "action": "Usar Canary Cloud",
-      "features": {
-        "email": "Alertas por email",
-        "sms": "Alertas por SMS",
-        "noNode": "Sin nodo que operar"
       }
     },
     "faq": {
@@ -224,7 +164,7 @@
       "items": {
         "operation": {
           "question": "¿Dónde se ejecuta Canary?",
-          "answer": "La edición autoalojada se ejecuta en tu nodo de Bitcoin o servidor y se conecta a la infraestructura de Bitcoin configurada en ese despliegue."
+          "answer": "Canary se ejecuta en tu nodo de Bitcoin o servidor y se conecta a la infraestructura de Bitcoin configurada en ese despliegue."
         },
         "privateKeys": {
           "question": "¿Canary necesita mis claves privadas?",
@@ -236,24 +176,18 @@
         },
         "methods": {
           "question": "¿Cómo puede notificarme Canary?",
-          "answer": "Canary autoalojado admite ntfy, Nostr y webhooks. Canary Cloud añade email y SMS, que no están disponibles al autoalojar, y también admite ntfy."
+          "answer": "Canary admite ntfy, Nostr, Telegram y webhooks."
         },
         "privacy": {
           "question": "¿Las notificaciones son completamente privadas?",
-          "answer": "Ningún canal de notificación es privado de forma automática. Los servidores ntfy, relays de Nostr y operadores de webhooks exponen distintos metadatos de conexión y pueden recibir el contenido del mensaje según tu configuración."
-        },
-        "cloud": {
-          "question": "¿En qué se diferencia Canary Cloud?",
-          "answer": "Cloud es un servicio alojado de pago para quienes no tienen un nodo o no quieren ejecutar Canary ellos mismos. Incluye alertas por email y SMS, almacena los datos de billetera de solo lectura que proporcionas y puede vincularlos con tu cuenta e identidad de facturación, pero nunca recibe claves privadas ni puede gastar fondos."
+          "answer": "Ningún canal de notificación es privado de forma automática. Los servidores ntfy, Telegram, relays de Nostr y operadores de webhooks exponen distintos metadatos de conexión y pueden recibir el contenido del mensaje según tu configuración."
         }
       }
     },
     "final": {
       "title": "Pon un canario sobre tus bitcoins.",
-      "description": "Autoalójalo en tu nodo, o usa Canary Cloud si no quieres ejecutarlo tú.",
+      "description": "Gratis para autoalojar en tu propio nodo. Tus XPUB nunca salen de él.",
       "install": "Instalar Canary",
-      "cloud": "Usar Canary Cloud",
-      "demo": "Probar la demo",
       "donate": "Donar"
     },
     "footer": {
@@ -268,60 +202,7 @@
       "passwordPlaceholder": "Ingresa tu contraseña",
       "submit": "Iniciar sesión",
       "submitting": "Iniciando sesión...",
-      "noAccount": "¿No tienes cuenta? Regístrate",
-      "forgotPassword": "¿Olvidaste tu contraseña?",
-      "devMode": "Modo Desarrollo",
-      "loginFailed": "Error al iniciar sesión",
-      "authenticatorCode": "Código de autenticación"
-    },
-    "signUp": {
-      "title": "Comienza tu prueba gratuita de 30 días",
-      "subtitle": "30 días gratis, luego continúa con el plan de tu elección",
-      "nameLabel": "Nombre",
-      "namePlaceholder": "Ingresa tu nombre",
-      "passwordPlaceholder": "Ingresa una contraseña segura",
-      "passwordHint": "La contraseña debe tener al menos 6 caracteres",
-      "marketingConsent": "Me gustaría recibir emails ocasionales sobre actualizaciones del servicio",
-      "submit": "Crear cuenta",
-      "submitting": "Creando cuenta...",
-      "hasAccount": "¿Ya tienes cuenta? Inicia sesión",
-      "registrationFailed": "Error en el registro"
-    },
-    "signUpSuccess": {
-      "title": "Revisa tu email",
-      "description": "Hemos enviado un enlace de verificación a tu dirección de email. Por favor haz clic en el enlace para verificar tu cuenta.",
-      "didntReceive": "¿No recibiste el email?",
-      "checkSpam": "Revisa tu carpeta de spam",
-      "resend": "Reenviar email de verificación"
-    },
-    "forgotPassword": {
-      "title": "¿Olvidaste tu contraseña?",
-      "subtitle": "Ingresa tu email y te enviaremos un enlace de restablecimiento",
-      "submit": "Enviar enlace de restablecimiento",
-      "successTitle": "Revisa tu email",
-      "successMessage": "Si existe una cuenta con ese email, recibirás un enlace de restablecimiento de contraseña."
-    },
-    "resetPassword": {
-      "title": "Restablece tu contraseña",
-      "subtitle": "Ingresa tu nueva contraseña abajo",
-      "passwordLabel": "Nueva contraseña",
-      "passwordPlaceholder": "Ingresa tu nueva contraseña",
-      "confirmLabel": "Confirmar contraseña",
-      "confirmPlaceholder": "Confirma tu nueva contraseña",
-      "submit": "Restablecer contraseña",
-      "submitting": "Restableciendo...",
-      "passwordMismatch": "Las contraseñas no coinciden",
-      "successTitle": "Contraseña restablecida",
-      "successMessage": "Tu contraseña ha sido restablecida. Ahora puedes iniciar sesión.",
-      "invalidToken": "Enlace de restablecimiento inválido o expirado"
-    },
-    "verifyEmail": {
-      "verifying": "Verificando tu email...",
-      "successTitle": "Email verificado",
-      "successMessage": "Tu email ha sido verificado. Ahora puedes iniciar sesión.",
-      "errorTitle": "Verificación fallida",
-      "invalidToken": "Enlace de verificación inválido o expirado",
-      "signIn": "Iniciar sesión"
+      "loginFailed": "Error al iniciar sesión"
     }
   },
   "settings": {
@@ -535,25 +416,7 @@
   "wallets": {
     "title": "Billeteras",
     "summary": "Rastreando {count} {count, plural, one {billetera} other {billeteras}} con un saldo total de {balance}",
-    "usage": {
-      "wallets": "{count} de {limit} billeteras usadas",
-      "contacts": "{count} de {limit} contactos usados"
-    },
     "onboarding": {
-      "trial": {
-        "title": "¿Listo para comenzar tu prueba?",
-        "titleWithName": "¿Listo para comenzar tu prueba, {name}?",
-        "description": "Agrega tu primera billetera para activar tu <highlight>prueba de 30 días del plan Team</highlight>. Obtendrás acceso instantáneo a todas las funciones, incluyendo sincronización en tiempo real, notificaciones ilimitadas y soporte prioritario.",
-        "whatYouGet": "Lo que obtendrás:",
-        "features": {
-          "wallets": "5 billeteras con sincronización de 2 minutos",
-          "contacts": "5 contactos por billetera",
-          "emailSms": "Notificaciones por email y SMS",
-          "push": "Notificaciones push vía ntfy"
-        },
-        "button": "Agregar tu primera billetera e iniciar prueba",
-        "note": "La prueba comienza cuando agregas tu billetera"
-      },
       "simple": {
         "title": "Agregar tu primera billetera",
         "description": "Agrega un descriptor de billetera para comenzar a monitorear tus transacciones de Bitcoin.",
@@ -582,9 +445,6 @@
       "stuck": "Sincronización atascada",
       "stuckDescription": "Elimina y agrega de nuevo si la sincronización sigue atascada.",
       "lastSynced": "Última sincronización {time}",
-      "inactive": "Inactiva",
-      "inactiveExpired": "Tu suscripción ha expirado - la billetera no se sincronizará automáticamente",
-      "inactiveTierLimit": "Esta billetera excede los límites de tu plan y no se sincronizará automáticamente",
       "balance": "Saldo",
       "lastActivity": "Última actividad: {date}",
       "noRecentActivity": "Sin actividad reciente",
@@ -722,12 +582,7 @@
             "Copia la cadena XPUB"
           ]
         }
-      },
-      "limitReached": {
-        "title": "Límite de Billeteras Alcanzado",
-        "description": "Has alcanzado el límite de {count} {count, plural, one {billetera} other {billeteras}} de tu plan {tier}. Actualiza para agregar más billeteras."
-      },
-      "checkoutError": "Error al iniciar el pago. Por favor, inténtalo de nuevo."
+      }
     },
     "detail": {
       "balance": "Saldo",
@@ -779,13 +634,6 @@
       "stuck": {
         "title": "La sincronización de la billetera parece atascada",
         "description": "{name} ha estado esperando su sincronización inicial durante más de 10 minutos. Puedes eliminar esta billetera y agregarla de nuevo."
-      },
-      "inactive": {
-        "title": "Billetera inactiva",
-        "descriptionExpired": "Tu suscripción ha expirado - la billetera no se sincronizará automáticamente.",
-        "descriptionTierLimit": "Esta billetera excede los límites de tu nivel de suscripción y no se sincronizará automáticamente.",
-        "outdatedWarning": "El historial de transacciones y el saldo mostrado pueden estar desactualizados.",
-        "upgradePlan": "Mejorar plan"
       }
     },
     "delete": {
@@ -808,11 +656,6 @@
       "description": "Agrega contactos para recibir notificaciones sobre esta billetera",
       "list": "No hay contactos agregados aún"
     },
-    "inactive": {
-      "badge": "Inactivo",
-      "expired": "Tu suscripción ha expirado - el contacto no recibirá notificaciones",
-      "tierLimit": "Este contacto excede los límites de tu nivel de suscripción y no recibirá notificaciones"
-    },
     "add": {
       "title": "Agregar nuevo contacto",
       "description": "Configura un nuevo contacto para recibir notificaciones de transacciones de Bitcoin.",
@@ -821,8 +664,6 @@
       "methodTitle": "Métodos de notificación",
       "providers": {
         "ntfy": "Notificaciones ntfy",
-        "twilio": "Notificaciones SMS",
-        "email": "Notificaciones por correo",
         "nostr": "Nostr DM",
         "webhook": "Webhook JSON",
         "telegram": "Telegram"
@@ -833,12 +674,6 @@
         "topicPrivacyGenerated": "Puede cambiar este tema. Generamos un nombre difícil de adivinar para que sus notificaciones sigan siendo privadas. Si elige el suyo, hágalo también difícil de adivinar.",
         "topicPrivacyCustom": "Puede cambiar este tema. Elija un nombre difícil de adivinar para que sus notificaciones sigan siendo privadas.",
         "localServer": "ntfy local"
-      },
-      "sms": {
-        "phoneHint": "Incluye código de país"
-      },
-      "email": {
-        "emailHint": "Ingresa una dirección de email válida"
       },
       "submit": "Crear contacto",
       "submitting": "Procesando...",
@@ -882,44 +717,12 @@
       "description": "¿Estás seguro de que deseas eliminar este contacto? <bold>{name}</bold> ya no recibirá notificaciones.",
       "failed": "Error al eliminar el contacto"
     },
-    "verification": {
-      "codeLabel": "Código de verificación",
-      "codePlaceholder": "Ingresa código de 6 dígitos",
-      "sendCode": "Verificar",
-      "sendingCode": "Enviando...",
-      "verify": "Verificar",
-      "verifying": "Verificando...",
-      "resend": "Reenviar",
-      "codeSentTo": "Código enviado a {target}",
-      "expiresIn": "Expira en {time}",
-      "expired": "El código de verificación expiró. Inténtalo de nuevo.",
-      "expiredRequest": "El código de verificación expiró. Solicita un nuevo código.",
-      "invalid": "Código de verificación inválido. Inténtalo de nuevo.",
-      "smsVerified": "SMS verificado correctamente",
-      "emailVerified": "Email verificado correctamente",
-      "smsRequired": "Se requiere número de teléfono para la verificación por SMS",
-      "emailRequired": "Se requiere dirección de email para la verificación por email",
-      "enterCode": "Por favor ingresa el código de verificación",
-      "verifySmsFirst": "Verifica el código SMS antes de guardar el contacto",
-      "verifyNewSms": "Verifica el nuevo número de teléfono antes de guardar el contacto",
-      "verifyEmailFirst": "Verifica el código de email antes de guardar el contacto",
-      "verifyNewEmail": "Verifica la nueva dirección de email antes de guardar el contacto"
-    },
     "errors": {
       "nameRequired": "El nombre del contacto es obligatorio",
       "ntfyTopicRequired": "El tema de ntfy es obligatorio",
-      "phoneRequired": "El número de teléfono es obligatorio",
-      "emailRequired": "La dirección de email es obligatoria",
       "nostrRecipientRequired": "El destinatario de Nostr es obligatorio",
       "webhookUrlRequired": "La URL del webhook es obligatoria",
       "telegramChatIdRequired": "El ID de chat de Telegram es obligatorio"
-    },
-    "wizard": {
-      "nameStep": "Nombre del contacto",
-      "methodStep": "Método de notificación",
-      "verificationStep": "Verificar contacto",
-      "next": "Siguiente",
-      "back": "Atrás"
     }
   },
   "balanceAlerts": {
@@ -1049,184 +852,6 @@
     "importLabels": "Importar etiquetas",
     "labelActionFailed": "No se pudieron actualizar las etiquetas de transacción. Inténtalo de nuevo."
   },
-  "billing": {
-    "title": "Suscripción",
-    "currentPlan": "Plan Actual",
-    "status": {
-      "active": "Activo",
-      "trialing": "Prueba",
-      "canceled": "Cancelado",
-      "expired": "Expirado"
-    },
-    "trial": {
-      "daysLeft": "{days} días restantes",
-      "endsOn": "La prueba termina el {date}"
-    },
-    "manage": "Gestionar Facturación",
-    "upgrade": "Mejorar",
-    "subscribe": "Suscribirse",
-    "plans": {
-      "personal": {
-        "name": "Personal",
-        "description": "Para poseedores individuales de Bitcoin",
-        "features": {
-          "wallets": "1 billetera",
-          "contacts": "1 contacto por billetera",
-          "sync": "Sincronización cada 10 minutos",
-          "notifications": "Todos los tipos de notificación"
-        }
-      },
-      "team": {
-        "name": "Equipo",
-        "description": "Para guardianes familiares",
-        "features": {
-          "wallets": "5 billeteras",
-          "contacts": "5 contactos por billetera",
-          "sync": "Sincronización cada 2 minutos",
-          "notifications": "Todos los tipos de notificación"
-        }
-      },
-      "selfHosted": {
-        "name": "Auto-alojado",
-        "description": "Ejecuta en tu propia infraestructura",
-        "features": {
-          "wallets": "Billeteras ilimitadas",
-          "contacts": "Contactos ilimitados",
-          "sync": "Intervalos de sincronización personalizados",
-          "notifications": "Notificaciones push ntfy"
-        }
-      }
-    },
-    "features": {
-      "wallets": {
-        "label": "Billeteras Bitcoin",
-        "selfhosted": "Billeteras ilimitadas",
-        "personal": "1 billetera",
-        "team": "5 billeteras"
-      },
-      "contacts": {
-        "label": "Contactos por billetera",
-        "selfhosted": "Contactos ilimitados",
-        "personal": "1 contacto",
-        "team": "5 contactos por billetera"
-      },
-      "sync": {
-        "label": "Intervalo de sincronización",
-        "selfhosted": "Tiempo de sincronización configurable",
-        "personal": "Sincronización cada 10 minutos",
-        "team": "Sincronización cada 2 minutos"
-      },
-      "trial": "Prueba gratuita de 30 días",
-      "email": "Notificaciones por email",
-      "sms": "Notificaciones por SMS",
-      "push": "Notificaciones push",
-      "balanceAlerts": "Alertas de saldo personalizadas",
-      "analysis": "Análisis de transacciones (RBF/CPFP)",
-      "ownNode": "Tu propio nodo Bitcoin",
-      "privacy": "Privacidad y control total",
-      "noSubscription": "Sin tarifas de suscripción"
-    },
-    "perMonth": "/mes",
-    "perYear": "/año",
-    "saveYearly": "Ahorra {percent}% anual",
-    "popular": "POPULAR",
-    "currentPlanBadge": "PLAN ACTUAL",
-    "trialPlanBadge": "PLAN DE PRUEBA",
-    "freeToSelfHost": "Gratis para autoalojar",
-    "plusTaxes": "Más impuestos aplicables",
-    "changePlan": "Cambiar plan",
-    "subscribeTo": "Suscribirse a {plan}",
-    "upgradeTo": "Mejorar a {plan}",
-    "startTrial": "Iniciar prueba gratuita de 30 días",
-    "loadingPricing": "Cargando precios...",
-    "errorTitle": "No se pudo cargar los precios",
-    "errorDescription": "Por favor actualice la página o intente de nuevo más tarde.",
-    "selfHosted": {
-      "description": "Prefiere autoalojar? Canary Wallet es gratis para ejecutar en su propia infraestructura con notificaciones push via ntfy.",
-      "installUmbrel": "Instalar en Umbrel",
-      "installStart9": "Instalar en Start9",
-      "installMyNode": "Instalar en myNode",
-      "viewGithub": "Ver el código en GitHub",
-      "installPlatform": "Instalar en {platform}"
-    }
-  },
-  "subscriptionPage": {
-    "title": "Suscripción",
-    "loading": "Cargando información de facturación...",
-    "notSignedIn": {
-      "message": "Debes iniciar sesión para administrar tu suscripción.",
-      "signIn": "Iniciar sesión"
-    },
-    "manageBilling": "Administrar facturación",
-    "currentPlan": {
-      "title": "Plan actual",
-      "description": "Tu suscripción activa y uso"
-    },
-    "alerts": {
-      "limitExceeded": {
-        "title": "Límite de suscripción excedido",
-        "description": "Tienes {walletCount} billeteras pero tu plan {tierName} solo permite {maxWallets}. Las billeteras excedentes no se sincronizarán automáticamente y algunos contactos pueden estar inactivos.",
-        "upgrade": "Mejorar plan"
-      },
-      "pending": {
-        "title": "Prueba no iniciada",
-        "description": "Tu prueba de 30 días de Team comenzará cuando agregues tu primera billetera. No hay sincronización activa hasta entonces.",
-        "addWallet": "Agregar tu primera billetera"
-      },
-      "cancelled": {
-        "title": "Suscripción cancelada",
-        "description": "Tu suscripción ha sido cancelada. Tienes acceso hasta {date} ({daysRemaining} días restantes).",
-        "reactivate": "Reactivar suscripción"
-      },
-      "expired": {
-        "title": "Suscripción expirada",
-        "description": "Tu suscripción ha expirado. La sincronización de billeteras se ha detenido completamente, pero tus datos están preservados.",
-        "reactivate": "Reactivar suscripción"
-      },
-      "pastDue": {
-        "title": "Pago fallido - Sincronización detenida",
-        "description": "Tu último pago falló y la sincronización de billeteras se ha detenido inmediatamente. Actualiza tu método de pago para reanudar el servicio.",
-        "updatePayment": "Actualizar método de pago"
-      }
-    },
-    "badges": {
-      "trialDaysLeft": "Prueba: {days} días restantes",
-      "accessDaysLeft": "Acceso hasta: {days} días restantes"
-    },
-    "buttons": {
-      "subscribe": "Suscribirse",
-      "reactivate": "Reactivar"
-    },
-    "usage": {
-      "wallets": "Billeteras",
-      "contacts": "Contactos",
-      "totalContactsAcrossWallets": "{count} en total en todas las billeteras",
-      "contactLimitPerWallet": "Límite: {limit} por billetera",
-      "overLimit": "(sobre el límite)",
-      "walletsInactive": "Algunas billeteras están inactivas",
-      "syncInterval": "Intervalo de sincronización",
-      "features": "Funciones",
-      "featuresList": "SMS, Push, Correo, Análisis de transacciones"
-    },
-    "errors": {
-      "portalFailed": "Error al abrir la administración de facturación. Por favor intenta de nuevo."
-    }
-  },
-  "upgrade": {
-    "title": "Mejora Tu Plan",
-    "choosePlan": "Elige Tu Plan",
-    "trialDescription": "Suscríbete hoy para asegurar que las notificaciones de tu billetera continúen sin interrupción cuando termine tu prueba. Mantén tu Bitcoin seguro con monitoreo continuo.",
-    "limitReachedDescription": "Has alcanzado tu límite de {limitType} de {limit} en el plan {tierName}. Compara planes y mejora para agregar más.",
-    "currentUsage": "Uso actual: {count} / {limit}",
-    "walletLimit": {
-      "title": "Límite de Billeteras Alcanzado",
-      "description": "Has alcanzado el número máximo de billeteras para tu plan. Mejora para agregar más billeteras."
-    },
-    "contactLimit": {
-      "title": "Límite de Contactos Alcanzado",
-      "description": "Has alcanzado el número máximo de contactos para esta billetera. Mejora para agregar más contactos."
-    }
-  },
   "errors": {
     "generic": "Algo salió mal. Por favor intenta de nuevo.",
     "network": "Error de red. Por favor verifica tu conexión.",
@@ -1241,12 +866,7 @@
       "invalid_credentials": "Correo electrónico o contraseña no válidos.",
       "invalid_self_hosted_password": "Contraseña incorrecta.",
       "account_locked": "Cuenta bloqueada temporalmente debido a demasiados intentos de inicio de sesión fallidos. Por favor, inténtelo de nuevo más tarde.",
-      "email_not_verified": "Correo electrónico no verificado. Por favor, revise su correo y haga clic en el enlace de verificación.",
-      "invalid_verification_token": "Token de verificación no válido o expirado.",
-      "invalid_reset_token": "Token de restablecimiento de contraseña no válido o expirado.",
       "name_required": "El nombre no puede estar vacío.",
-      "message_too_short": "El mensaje debe tener al menos 10 caracteres.",
-      "message_too_long": "El mensaje debe tener menos de 5000 caracteres.",
       "electrum_unavailable": "El servidor Electrum no está disponible. Por favor, inténtelo de nuevo más tarde.",
       "network_mismatch": "La clave no coincide con la red del servidor. Por favor, use el tipo de clave correcto.",
       "script_type_required": "Se requiere la selección del tipo de script para esta configuración de billetera.",
@@ -1254,7 +874,6 @@
       "invalid_descriptor": "Descriptor no válido. Revise el formato e inténtelo de nuevo.",
       "invalid_descriptor_not_multipath": "El descriptor debe incluir rutas de recepción y cambio, por ejemplo xpub.../<0;1>/*.",
       "invalid_descriptor_hardened_derivation": "Descriptor no válido: las rutas de cuenta endurecidas deben ir antes del xpub, por ejemplo [fingerprint/84h/0h/0h]xpub.../<0;1>/*.",
-      "wallet_limit_reached": "Ha alcanzado el número máximo de billeteras para su plan. Actualice para agregar más.",
       "wallet_not_found": "Billetera no encontrada.",
       "wallet_name_required": "El nombre de la billetera no puede estar vacío.",
       "wallet_already_exists": "Esta billetera ya ha sido agregada. Pida al propietario que lo agregue como contacto.",
@@ -1262,18 +881,9 @@
       "access_denied": "No tiene permiso para acceder a este recurso.",
       "invalid_request_origin": "Abre Canary desde el panel de tu nodo e inténtalo de nuevo.",
       "missing_request_origin": "Abre Canary desde el panel de tu nodo e inténtalo de nuevo.",
-      "contact_limit_reached": "Ha alcanzado el número máximo de contactos para esta billetera. Actualice para agregar más.",
-      "invalid_phone_number": "Número de teléfono no válido. Por favor, incluya el código de país (ej. +1...).",
-      "phone_not_verified": "El número de teléfono debe ser verificado antes de guardar.",
-      "email_not_verified_contact": "La dirección de correo electrónico debe ser verificada antes de guardar.",
       "no_notification_method": "Se debe proporcionar al menos un método de notificación.",
       "duplicate_notification_targets": "Este destino de notificación ya está en uso para esta billetera.",
       "contact_not_found": "Contacto no encontrado.",
-      "duplicate_phone_number": "Este número de teléfono ya está en uso para esta billetera.",
-      "duplicate_email_address": "Esta dirección de correo electrónico ya está en uso para esta billetera.",
-      "verification_rate_limit": "Demasiados intentos de verificación. Por favor, inténtelo de nuevo más tarde.",
-      "no_pending_verification": "No se encontró ninguna verificación pendiente. Por favor, solicite un nuevo código.",
-      "verification_input_required": "Se debe proporcionar un número de teléfono o una dirección de correo electrónico.",
       "invalid_threshold_config": "Se debe proporcionar exactamente un tipo de umbral: ya sea BTC o fiat.",
       "negative_btc_threshold": "El monto del umbral debe ser positivo.",
       "below_zero_alert": "No se puede crear una alerta para \"por debajo de 0\" — el saldo no puede ser inferior a cero.",
@@ -1281,17 +891,12 @@
       "alert_would_trigger_immediately": "Esta alerta se activaría inmediatamente según el saldo actual. Pruebe con un umbral o tipo de alerta diferente.",
       "unsupported_currency": "Moneda no compatible.",
       "alert_not_found": "Alerta de saldo no encontrada.",
-      "invalid_subscription_tier": "Nivel de suscripción no válido.",
-      "no_stripe_customer": "No se encontró ningún cliente de Stripe. Por favor, cree una suscripción primero.",
-      "demo_read_only": "La cuenta de demostración es de solo lectura. Regístrese para crear su propia billetera.",
       "user_not_found": "Usuario no encontrado.",
       "negative_fiat_threshold": "El monto del umbral fiat debe ser positivo.",
       "fiat_amount_too_small": "El monto fiat es demasiado pequeño para convertir a satoshis.",
       "invalid_ntfy_topic": "Tema de ntfy no válido. Use solo letras, números, guiones y guiones bajos.",
       "invalid_nostr_recipient": "Destinatario de Nostr no válido. Ingresa una npub o una clave pública en hex.",
-      "nostr_self_hosted_only": "Las notificaciones de Nostr solo están disponibles en modo autohospedado.",
       "invalid_webhook_url": "URL de webhook no válida. Usa una URL HTTP o HTTPS absoluta sin información de usuario ni fragmento.",
-      "webhook_self_hosted_only": "Las notificaciones webhook solo están disponibles en modo autohospedado.",
       "nostr_discovery_failed": "No se pudo conectar con los relays de descubrimiento de Nostr. Revisa tu conexión de red e inténtalo de nuevo.",
       "nostr_inbox_discovery_timeout": "No se encontraron a tiempo los relays de bandeja de entrada para DM de Nostr del destinatario.",
       "nostr_inbox_connect_failed": "No se pudo conectar con los relays de bandeja de entrada para DM de Nostr del destinatario.",
@@ -1302,20 +907,8 @@
       "nostr_auth_failed": "Un relay de bandeja de entrada de Nostr rechazó la autenticación. Comprueba que la URL del relay DM del destinatario coincida con la dirección anunciada por el relay.",
       "nostr_nip04_failed": "No se pudo enviar el DM heredado NIP-04 de Nostr. Revisa la conexión al relay e inténtalo de nuevo.",
       "nostr_onion_socks_required": "La bandeja de entrada Nostr del destinatario usa relays .onion. Configure CANARY_NOSTR_SOCKS_PROXY con un puerto SOCKS de Tor local, normalmente 127.0.0.1:9050.",
-      "admin_mfa_required": "Ingresa el código de tu aplicación de autenticación para iniciar sesión.",
-      "admin_mfa_invalid": "No se pudo verificar el código. Prueba uno nuevo o contacta al operador.",
-      "admin_mfa_rate_limited": "Demasiados intentos. Vuelve a intentarlo en cinco minutos.",
-      "admin_reauthentication_required": "Inicia sesión de nuevo con tu contraseña y código de autenticación.",
-      "admin_wallets_unsupported": "Los administradores de la nube no pueden agregar billeteras. Usa el acceso de soporte para ver una cuenta de cliente.",
-      "support_target_not_found": "Ningún cliente coincide con ese correo.",
-      "support_target_invalid": "El acceso de soporte es solo para cuentas de clientes.",
-      "support_reason_required": "Describe por qué necesitas este acceso.",
-      "support_reason_too_long": "El motivo debe tener 280 caracteres como máximo.",
-      "support_access_rate_limited": "Demasiadas consultas. Inténtalo de nuevo en unos minutos.",
       "invalid_telegram_chat_id": "ID de chat de Telegram no válido. Ingresa un ID numérico o un @usuario.",
-      "telegram_not_configured": "Las notificaciones de Telegram no están configuradas en este servidor.",
-      "telegram_test_self_hosted_only": "Los mensajes de prueba de Telegram solo están disponibles en modo autohospedado.",
-      "telegram_self_hosted_only": "Las notificaciones de Telegram solo están disponibles en modo autohospedado."
+      "telegram_not_configured": "Las notificaciones de Telegram no están configuradas en este servidor."
     }
   },
   "footer": {
@@ -1324,58 +917,6 @@
     "version": "Versión {version}",
     "blockInfo": "Bloque {height}",
     "donations": "Donaciones"
-  },
-  "subscriptionSuccess": {
-    "loading": "Cargando detalles del pago...",
-    "errorTitle": "Estado del pago desconocido",
-    "errorDescription": "No pudimos verificar el estado de tu pago. Por favor revisa tu correo electrónico para confirmación o contacta a soporte.",
-    "viewSubscription": "Ver suscripción",
-    "goToWallets": "Ir a billeteras",
-    "titleSuccess": "¡Pago exitoso!",
-    "titleProcessing": "Procesando pago",
-    "descriptionSuccess": "Tu suscripción ha sido actualizada exitosamente.",
-    "descriptionProcessing": "Tu pago está siendo procesado. Esto puede tardar unos minutos.",
-    "plan": "Plan",
-    "yearly": "(Anual)",
-    "monthly": "(Mensual)",
-    "amountPaid": "Monto pagado",
-    "perYear": "/año",
-    "perMonth": "/mes",
-    "status": "Estado",
-    "statusActive": "Activo",
-    "statusProcessing": "Procesando",
-    "whatsNext": "¿Qué sigue?",
-    "activated": "Tu suscripción ha sido activada",
-    "accessFeatures": "Ahora tienes acceso a las funciones de {tierName}",
-    "receiptSent": "Se ha enviado un recibo a tu correo electrónico",
-    "savingYearly": "Estás ahorrando {percent}% con la facturación anual",
-    "startUsing": "Comienza a usar tu plan",
-    "manageSubscription": "Administrar suscripción",
-    "supportMessage": "¿Necesitas ayuda? Contáctanos en <link>{email}</link>",
-    "unknownPlan": "Desconocido"
-  },
-  "subscriptionCancel": {
-    "title": "Pago cancelado",
-    "description": "Cancelaste el proceso de pago. No se han realizado cargos en tu cuenta.",
-    "whatHappenedTitle": "¿Qué sucedió?",
-    "whatHappenedDescription": "Cerraste la ventana de pago o hiciste clic en el botón de retroceso durante el proceso de compra. Tu suscripción permanece sin cambios y no se procesó ningún pago.",
-    "optionsTitle": "¿Qué te gustaría hacer?",
-    "tryAgain": "Intentar de nuevo",
-    "continueCurrent": "Continuar con el plan actual",
-    "contactSupport": "Contactar a soporte",
-    "mailtoSubject": "Consulta de facturación",
-    "mailtoBody": "Hola, estaba intentando actualizar mi plan pero cancelé el pago. ¿Podrían ayudarme con...",
-    "helpTitle": "¿Necesitas ayuda para elegir un plan?",
-    "personalDescription": "<strong>{planName}:</strong> Perfecto para usuarios individuales que gestionan su propio Bitcoin",
-    "teamDescription": "<strong>{planName}:</strong> Ideal para guardianes familiares que gestionan múltiples billeteras",
-    "supportQuestion": "¿Tienes preguntas sobre nuestros planes? ¡Estamos aquí para ayudarte!",
-    "supportEmail": "Envíanos un correo a <link>{email}</link>"
-  },
-  "demoBanner": {
-    "title": "Modo Demo",
-    "description": "Estás viendo una billetera demo de solo lectura. Todas las funciones son solo para visualización.",
-    "signUp": "Regístrate para crear tu propia billetera",
-    "dismiss": "Cerrar banner"
   },
   "donation": {
     "title": "Apoya a Canary Wallet",
@@ -1392,7 +933,7 @@
       "whatTitle": "Qué es Canary Wallet",
       "what": "Canary Wallet es un sistema de monitoreo y alerta temprana para bitcoin en almacenamiento en frío. Vigila tus billeteras con información de solo lectura (descriptores, XPUB o direcciones) y te avisa en el momento en que tus monedas se mueven, sin necesitar nunca tus claves privadas. Es gratis para autoalojar en Umbrel, Start9 o myNode, y el código fuente está disponible en GitHub bajo la Elastic License 2.0.",
       "whyTitle": "Qué apoyan las donaciones",
-      "why": "Canary Wallet autoalojado no tiene cuotas de suscripción. Las donaciones financian el desarrollo y el mantenimiento continuos de Canary Wallet, para que siga siendo gratis de autoalojar.",
+      "why": "Canary Wallet no tiene cuotas de suscripción. Las donaciones financian el desarrollo y el mantenimiento continuos de Canary Wallet, para que siga siendo gratis de autoalojar.",
       "howTitle": "Cómo funciona una donación",
       "how": "Elige una donación única de cualquier monto o un apoyo continuo de $5 al mes. El botón abre un pago en BTCPay Server en una pestaña nueva, donde pagas con bitcoin on-chain o por Lightning. El pago recurrente pide una dirección de correo electrónico, que se usa para los recibos y para administrar la donación. Las donaciones nunca se vinculan a una cuenta de Canary Wallet."
     },
@@ -1713,163 +1254,5 @@
       "createOperation": "crear {condition} {amount}",
       "deleteOperation": "eliminar {condition} {amount}"
     }
-  },
-  "cloudPage": {
-    "nav": {
-      "label": "Navegación de la página Cloud",
-      "demo": "Demo",
-      "signIn": "Iniciar sesión"
-    },
-    "hero": {
-      "eyebrow": "Monitoreo alojado de Bitcoin",
-      "title": "Canary Cloud",
-      "description": "Canary Cloud ejecuta el servicio de monitoreo por ti si no tienes un nodo, o no quieres ejecutar Canary tú. Recibe alertas por email y SMS, además de push con ntfy. Nunca necesita tus claves privadas.",
-      "signUp": "Empezar prueba gratis",
-      "demo": "Probar la demo",
-      "selfHost": "¿Prefieres autoalojar? Instala Canary en tu nodo",
-      "features": {
-        "email": "Notificaciones por email",
-        "sms": "Notificaciones por SMS",
-        "noNode": "Sin nodo que operar"
-      }
-    },
-    "about": {
-      "title": "¿Qué es Canary Cloud?",
-      "what": "Canary Cloud es la versión alojada de Canary Wallet, un sistema de monitoreo y alerta temprana para bitcoin en almacenamiento en frío. Agregas una billetera de solo lectura como descriptor de salida, XPUB o direcciones individuales, de firma única o multifirma, y Canary Cloud la revisa por ti y te avisa cuando entra o sale bitcoin, cuando una transacción se confirma y cuando el saldo cruza un umbral que definiste.",
-      "whoTitle": "¿Para quién es?",
-      "who": "Canary Cloud es para quienes guardan bitcoin en almacenamiento en frío, rara vez lo revisan y quieren saber en el momento en que se mueve, pero no tienen un nodo de Bitcoin o no quieren ejecutar Canary por su cuenta. Canary Wallet es gratis para autoalojar en Umbrel, Start9 o myNode; Canary Cloud es el mismo monitoreo como suscripción, con alertas por correo electrónico y SMS además de notificaciones push por ntfy.",
-      "howTitle": "¿Cómo funciona?",
-      "how": "Crea una cuenta con un correo electrónico y una contraseña, agrega la información de solo lectura exportada desde tu billetera (Sparrow, BlueWallet, Electrum, ColdCard, Ledger, Trezor y otras, con instrucciones paso a paso para cada una) y elige adónde van las alertas: correo electrónico, SMS o push por ntfy. Canary Cloud sincroniza cada billetera en un intervalo fijo definido por el plan. Nunca pide una frase semilla ni una clave privada, así que no puede firmar transacciones ni gastar tus fondos.",
-      "costTitle": "¿Cuánto cuesta?",
-      "cost": "Canary Cloud tiene dos planes, Personal y Team, facturados mensual o anualmente en dólares estadounidenses más los impuestos aplicables. Ambos incluyen una prueba gratuita de 30 días sin tarjeta de crédito.",
-      "planCost": "{plan} ({description}): {monthly} al mes o {yearly} al año. {wallets}, {contacts}, {sync}.",
-      "monthlyOffer": "{plan}, facturación mensual",
-      "yearlyOffer": "{plan}, facturación anual"
-    },
-    "pricing": {
-      "title": "Planes de Canary Cloud",
-      "description": "Los planes alojados, límites, facturación y flujo de registro existentes.",
-      "trial": "Los planes Cloud incluyen una prueba gratuita de 30 días. No se requiere tarjeta de crédito."
-    },
-    "final": {
-      "title": "¿Listo para el monitoreo alojado?",
-      "description": "Crea una cuenta, prueba la demo o inicia sesión en una cuenta existente de Canary Cloud.",
-      "signUp": "Registrarse",
-      "demo": "Probar la demo",
-      "signIn": "Iniciar sesión"
-    },
-    "footer": {
-      "selfHost": "Autoalojar Canary en su lugar"
-    },
-    "faq": {
-      "title": "Preguntas de privacidad",
-      "description": "El monitoreo alojado necesita datos de billetera de solo lectura para hacer su trabajo. Estos son los detalles importantes.",
-      "items": {
-        "walletData": {
-          "question": "¿Qué datos de billetera almacena Canary Cloud?",
-          "answer": "Canary Cloud almacena los descriptores, XPUB o direcciones que proporcionas, incluidas las billeteras de una sola firma y multifirma."
-        },
-        "visibility": {
-          "question": "¿Puede Canary Cloud ver la actividad de la billetera?",
-          "answer": "Sí. Esa información de solo lectura puede revelar direcciones, saldos e historial de transacciones."
-        },
-        "identity": {
-          "question": "¿Los datos de la billetera están vinculados a mi cuenta?",
-          "answer": "Tu cuenta Canary y tu suscripción pueden conectar la información de la billetera con tu cuenta e identidad de facturación."
-        },
-        "privateKeys": {
-          "question": "¿Canary Cloud obtiene mis claves privadas?",
-          "answer": "No. Canary Cloud nunca recibe claves privadas y no puede firmar transacciones ni gastar tus fondos."
-        },
-        "selfHost": {
-          "question": "¿El autoalojamiento evita estas concesiones?",
-          "answer": "Sí. Canary autoalojado se ejecuta en tu propio nodo de Bitcoin o servidor, así que la información de la billetera se queda contigo. Es gratis, con notificaciones por ntfy, Nostr, webhook y Telegram, pero sin las alertas por correo electrónico y SMS de Canary Cloud."
-        }
-      }
-    }
-  },
-  "privatePage": {
-    "name": "Canary Private",
-    "nav": "Private",
-    "tagline": "Tu propio nodo Bitcoin. Alojado para ti.",
-    "description": "Una instancia dedicada de Canary y un nodo completo de Bitcoin en tu propia cuenta de alojamiento, con acompañamiento personal para comenzar y soporte continuo de mantenimiento y actualizaciones.",
-    "price": "Desde {price}/mes",
-    "terms": "Alojamiento incluido. La configuración inicial se cotiza por separado. Impuestos aplicables adicionales.",
-    "availability": "Disponible por acuerdo previo. Acordamos la configuración, los controles de acceso y el mantenimiento antes de la activación.",
-    "contact": "Contáctanos",
-    "learnMore": "Explorar Canary Private",
-    "audience": "Para personas con fondos importantes en almacenamiento en frío, responsables del patrimonio familiar y pequeñas tesorerías en Bitcoin.",
-    "benefitsTitle": "Una configuración adaptada a ti",
-    "benefits": {
-      "monitoring": {
-        "title": "Monitoreo dedicado",
-        "description": "La configuración propuesta ejecuta Canary y su backend de Bitcoin juntos, sin consultar el servicio Electrum compartido de Canary."
-      },
-      "control": {
-        "title": "Control del cliente",
-        "description": "La cuenta de alojamiento es tuya. Acordamos el acceso y las actualizaciones antes de la configuración."
-      },
-      "service": {
-        "title": "Servicio personal",
-        "description": "Acompañamiento personal para comenzar y soporte continuo, con el alcance confirmado en tu cotización."
-      },
-      "watchOnly": {
-        "title": "Operación de solo observación",
-        "description": "Canary monitorea tus billeteras sin necesitar frases semilla ni claves privadas."
-      }
-    },
-    "stepsTitle": "Cómo funciona",
-    "steps": {
-      "needs": {
-        "title": "Cuéntanos qué necesitas",
-        "description": "Describe tus necesidades de monitoreo y el tipo de ayuda que buscas."
-      },
-      "quote": {
-        "title": "Acordamos la configuración y la cotización",
-        "description": "Juntos confirmamos el alojamiento, los controles de acceso, el mantenimiento y el precio."
-      },
-      "setup": {
-        "title": "Configuramos tu instancia",
-        "description": "Una vez acordadas las condiciones, te ayudamos a poner en marcha tu instancia dedicada."
-      }
-    },
-    "faqTitle": "Preguntas frecuentes",
-    "faq": {
-      "cloud": {
-        "question": "¿En qué se diferencia Canary Private de Cloud?",
-        "answer": "Cloud ofrece monitoreo administrado en infraestructura compartida. Canary Private es una instancia dedicada de Canary y un nodo completo de Bitcoin en tu propia cuenta de alojamiento, con acompañamiento personal y soporte acordados de antemano."
-      },
-      "privacy": {
-        "question": "¿Quién es dueño de la cuenta de alojamiento y qué significa para la privacidad?",
-        "answer": "Tú eres dueño de la cuenta de alojamiento. La configuración propuesta utiliza su propio backend de Bitcoin en lugar del servicio Electrum compartido de Canary. Los proveedores de alojamiento y notificaciones siguen siendo parte del modelo de confianza, y ser dueño de la cuenta no elimina el acceso del operador acordado para la configuración y el mantenimiento."
-      },
-      "maintenance": {
-        "question": "¿Cómo se manejan el mantenimiento y las actualizaciones?",
-        "answer": "Acordamos los controles de acceso, las responsabilidades de mantenimiento, las actualizaciones y el alcance del soporte continuo antes de la activación. Tu cotización confirma lo que se incluye."
-      },
-      "pricing": {
-        "question": "¿Cuánto cuesta y cuándo está disponible?",
-        "answer": "Canary Private está disponible por acuerdo previo desde {price}/mes, con alojamiento incluido. La tarifa única de configuración se cotiza por separado y los impuestos aplicables son adicionales. Confirmamos el alcance, el precio final y la disponibilidad antes de la activación."
-      }
-    },
-    "form": {
-      "title": "Consultar sobre Canary Private",
-      "description": "Cuéntanos brevemente tus necesidades de monitoreo. No incluyas detalles de billeteras, saldos, frases semilla ni claves privadas.",
-      "placeholder": "Describe brevemente tus necesidades de monitoreo y el soporte que buscas.",
-      "success": "Gracias por tu consulta. Recibimos tu mensaje y nos pondremos en contacto contigo."
-    }
-  },
-  "supportPage": {
-    "title": "Acceso de soporte",
-    "description": "Consulta un cliente a la vez. El acceso caduca en 15 minutos y queda registrado.",
-    "emailLabel": "Correo del cliente",
-    "reasonLabel": "Motivo",
-    "reasonPlaceholder": "Por qué necesitas ver esta cuenta",
-    "submit": "Abrir cuenta",
-    "endAccess": "Finalizar acceso",
-    "activeTitle": "Viendo {email}",
-    "expires": "El acceso termina a las {time}",
-    "empty": "Este cliente no tiene billeteras.",
-    "readOnly": "Solo lectura"
   }
 }

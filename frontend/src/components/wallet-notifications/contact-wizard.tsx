@@ -6,11 +6,7 @@ import { useTranslations } from "next-intl"
 import { AlertTimingControls } from "./alert-controls"
 import { BalanceDraftControls } from "./balance-draft-controls"
 import { ContentPresetControls } from "./content-presets"
-import {
-  DeliveryStepFields,
-  isMethodVerified,
-  useDeliveryVerification,
-} from "./delivery-controls"
+import { DeliveryStepFields } from "./delivery-controls"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { api, ApiError } from "@/lib/api"
@@ -30,7 +26,6 @@ const STEPS: WizardStep[] = ["delivery", "alerts", "privacy"]
 
 export function ContactCreationWizard({
   walletChecksum,
-  isSelfHostedMode,
   registeredProviderNames,
   preferredFiatCurrency,
   alertBalance,
@@ -38,7 +33,6 @@ export function ContactCreationWizard({
   onCreated,
 }: {
   walletChecksum: string
-  isSelfHostedMode: boolean
   registeredProviderNames: string[]
   preferredFiatCurrency: string
   alertBalance: WalletAlertBalance
@@ -53,8 +47,8 @@ export function ContactCreationWizard({
   const [draft, setDraft] = useState<ContactDraft>(() => restored?.draft ?? {
     name: "",
     methods: [{
-      provider_type: isSelfHostedMode ? "ntfy" : "email",
-      notification_target: isSelfHostedMode ? generatePrivateNtfyTopic() : "",
+      provider_type: "ntfy",
+      notification_target: generatePrivateNtfyTopic(),
       is_enabled: true,
       content_fields: { ...DEFAULT_NOTIFICATION_CONTENT_FIELDS },
     }],
@@ -66,15 +60,6 @@ export function ContactCreationWizard({
   const [hasUserChanges, setHasUserChanges] = useState(Boolean(restored))
   const [ntfyTopicWasEdited, setNtfyTopicWasEdited] = useState(Boolean(restored?.ntfyTopicWasEdited))
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const verification = useDeliveryVerification({
-    walletChecksum,
-    contactName: draft.name,
-    originalSmsTarget: null,
-    originalEmailTarget: null,
-    onError: setError,
-    initialSmsVerified: restored?.verification.smsVerified,
-    initialEmailVerified: restored?.verification.emailVerified,
-  })
   const method = draft.methods[0]
   const stepIndex = STEPS.indexOf(step)
   const isDirty = hasUserChanges || step !== "delivery" || balanceDrafts.length > 0
@@ -89,12 +74,8 @@ export function ContactCreationWizard({
       draft,
       balanceDrafts,
       ntfyTopicWasEdited,
-      verification: {
-        smsVerified: verification.sms.isVerified,
-        emailVerified: verification.email.isVerified,
-      },
     })
-  }, [walletChecksum, step, draft, balanceDrafts, ntfyTopicWasEdited, verification.sms.isVerified, verification.email.isVerified])
+  }, [walletChecksum, step, draft, balanceDrafts, ntfyTopicWasEdited])
 
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => {
@@ -118,20 +99,13 @@ export function ContactCreationWizard({
       if (method.provider_type === "ntfy") return tContacts("errors.ntfyTopicRequired")
       if (method.provider_type === "nostr") return tContacts("errors.nostrRecipientRequired")
       if (method.provider_type === "webhook") return tContacts("errors.webhookUrlRequired")
-      if (method.provider_type === "telegram") return tContacts("errors.telegramChatIdRequired")
-      if (method.provider_type === "sms") return tContacts("errors.phoneRequired")
-      return tContacts("errors.emailRequired")
+      return tContacts("errors.telegramChatIdRequired")
     }
     if (method.provider_type === "webhook" && !validateWebhookUrl(method.notification_target)) {
       return tContacts("add.webhook.invalidUrl")
     }
     if (method.provider_type === "telegram" && !validateTelegramChatId(method.notification_target)) {
       return tContacts("add.telegram.invalidChatId")
-    }
-    if (!isMethodVerified(method, verification)) {
-      return method.provider_type === "sms"
-        ? tContacts("verification.verifyNewSms")
-        : tContacts("verification.verifyNewEmail")
     }
     return null
   }
@@ -163,12 +137,7 @@ export function ContactCreationWizard({
         draft.name.trim(),
         [{
           provider_type: method.provider_type,
-          notification_target:
-            method.provider_type === "email"
-              ? verification.email.verificationAddress || method.notification_target.trim()
-              : method.provider_type === "sms"
-                ? verification.sms.verificationPhone || method.notification_target.trim()
-                : method.notification_target.trim(),
+          notification_target: method.notification_target.trim(),
           is_enabled: true,
           content_fields: method.content_fields,
         }],
@@ -238,9 +207,7 @@ export function ContactCreationWizard({
               onNameChange={(name) => { setHasUserChanges(true); setDraft((current) => ({ ...current, name })); setError(null) }}
               method={method}
               onMethodChange={(next) => { setDraft((current) => ({ ...current, methods: [next] })); setError(null) }}
-              isSelfHostedMode={isSelfHostedMode}
               registeredProviderNames={registeredProviderNames}
-              verification={verification}
               ntfyTopicWasEdited={ntfyTopicWasEdited}
               onNtfyTopicWasEditedChange={setNtfyTopicWasEdited}
               onDirty={() => setHasUserChanges(true)}

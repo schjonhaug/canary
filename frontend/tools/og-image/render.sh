@@ -11,6 +11,6 @@ render() {
 }
 render "$out/opengraph-image.png" ""
 mkdir -p "$out/og"
-for page in cloud private donations; do
+for page in donations; do
   render "$out/og/$page.png" "?page=$page"
 done

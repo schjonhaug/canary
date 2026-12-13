@@ -71,17 +71,14 @@ describe("useWalletDetail", () => {
   beforeEach(() => {
     jest.useFakeTimers()
     jest.clearAllMocks()
+    process.env.NEXT_PUBLIC_SYNC_INTERVAL = "1000"
     mockUseAuth.mockReturnValue({
       isAuthenticated: true,
-      billingStatus: {
-        limits: {
-          sync_interval_seconds: 1,
-        },
-      },
     })
   })
 
   afterEach(() => {
+    delete process.env.NEXT_PUBLIC_SYNC_INTERVAL
     jest.clearAllTimers()
     jest.useRealTimers()
   })
@@ -122,7 +119,7 @@ describe("useWalletDetail", () => {
     mockGetTransactionNotifications.mockResolvedValue([
       {
         contact_name: "Alice",
-        provider_name: "email",
+        provider_name: "ntfy",
         status: "sent",
         error_message: null,
         created_at: "2026-01-01T00:00:00Z",
@@ -180,7 +177,7 @@ describe("useWalletDetail", () => {
     mockGetTransactionNotifications.mockResolvedValue([
       {
         contact_name: "Alice",
-        provider_name: "email",
+        provider_name: "ntfy",
         status: "sent",
         error_message: null,
         created_at: "2026-01-01T00:00:00Z",

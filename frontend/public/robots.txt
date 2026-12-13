@@ -8,10 +8,7 @@ Disallow: /api/
 Disallow: /wallets/
 Disallow: /settings/
 Disallow: /sign-in
-Disallow: /sign-up
-Disallow: /forgot-password
-Disallow: /reset-password/
-Disallow: /verify-email/
+Disallow: /sign-out
 
 # Sitemap location
 Sitemap: https://canarybitcoin.com/sitemap.xml
@@ -34,7 +31,7 @@ Disallow: /wallets/
 Disallow: /settings/
 
 # AI assistants and AI search: welcome on the public pages, so they can
-# answer questions about Canary. App and account pages stay private.
+# answer questions about Canary. App routes stay private.
 User-agent: GPTBot
 User-agent: OAI-SearchBot
 User-agent: ChatGPT-User
@@ -52,7 +49,4 @@ Disallow: /api/
 Disallow: /wallets/
 Disallow: /settings/
 Disallow: /sign-in
-Disallow: /sign-up
-Disallow: /forgot-password
-Disallow: /reset-password/
-Disallow: /verify-email/
+Disallow: /sign-out

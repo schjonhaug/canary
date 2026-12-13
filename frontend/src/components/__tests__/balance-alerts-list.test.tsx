@@ -3,13 +3,6 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { BalanceAlertsList } from '../balance-alerts-list'
 import type { BalanceAlert } from '../../types'
 
-jest.mock('../../contexts/auth-context', () => ({
-  useAuth: () => ({
-    user: { is_admin: false, is_demo: false },
-    isCloudMode: false,
-  }),
-}))
-
 jest.mock('../../lib/api', () => ({
   ApiError: class ApiError extends Error {},
   api: {

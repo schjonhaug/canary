@@ -1,24 +1,23 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { BlockHeader } from '../types';
-import { useAuth } from '../contexts/auth-context';
 import { getApiBaseUrl } from '../lib/utils';
+import { getSyncIntervalMs } from '../lib/sync-interval';
+import { isWebsiteMode } from '../lib/canary-mode';
 
 export function useBlockHeader() {
+  const websiteMode = isWebsiteMode();
   const [blockHeader, setBlockHeader] = useState<BlockHeader | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isConnected, setIsConnected] = useState(true);
-  const { billingStatus } = useAuth();
 
   const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Get polling interval from billing status sync interval or default to 60 seconds
-  const getPollingInterval = useCallback(() => {
-    const syncIntervalSeconds = billingStatus?.limits?.sync_interval_seconds || 60;
-    return syncIntervalSeconds * 1000; // Convert to milliseconds
-  }, [billingStatus?.limits?.sync_interval_seconds]);
-
   const fetchBlockHeader = useCallback(async () => {
+    if (websiteMode) {
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
 
@@ -51,18 +50,22 @@ export function useBlockHeader() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [websiteMode]);
 
   const refresh = useCallback(() => {
     fetchBlockHeader();
   }, [fetchBlockHeader]);
 
   useEffect(() => {
+    if (websiteMode) {
+      return;
+    }
+
     // Load initial data immediately
     fetchBlockHeader();
 
     // Set up polling interval using dynamic interval
-    const intervalMs = getPollingInterval();
+    const intervalMs = getSyncIntervalMs();
     pollingIntervalRef.current = setInterval(() => {
       fetchBlockHeader();
     }, intervalMs);
@@ -73,7 +76,7 @@ export function useBlockHeader() {
         clearInterval(pollingIntervalRef.current);
       }
     };
-  }, [fetchBlockHeader, getPollingInterval]);
+  }, [fetchBlockHeader, websiteMode]);
 
   return { 
     blockHeader,

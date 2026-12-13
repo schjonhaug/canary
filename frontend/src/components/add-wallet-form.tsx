@@ -13,7 +13,6 @@ import { useModal } from "@/hooks/useModal"
 import { api, ApiError } from "@/lib/api"
 import { getTranslatedApiError } from "@/lib/utils"
 import { ErrorDisplay, FieldError } from "@/components/ui/error-display"
-import { useAuth } from "@/contexts/auth-context"
 import { Wallet } from "@/types"
 import { isValidXpub, isValidDescriptor, isValidBitcoinAddress, getDescriptorScriptType, compactWalletKeyInput } from "@/lib/constants"
 import { useTranslations } from "next-intl"
@@ -66,7 +65,6 @@ export function getSampleWalletForNetwork(slug: string, network: string): { name
 }
 
 interface AddWalletFormProps {
-  isFirstWallet?: boolean
   onWalletCreated: (wallet: Wallet) => void
   onCancel?: () => void
   autoFocusDescriptor?: boolean
@@ -76,7 +74,6 @@ interface AddWalletFormProps {
 }
 
 export function AddWalletForm({
-  isFirstWallet = false,
   onWalletCreated,
   onCancel,
   autoFocusDescriptor = false,
@@ -91,13 +88,9 @@ export function AddWalletForm({
   const [stopGap, setStopGap] = useState("")
   const [showAdvancedSettings, setShowAdvancedSettings] = useState(false)
   const modal = useModal()
-  const { user } = useAuth()
   const t = useTranslations('wallets')
   const tCommon = useTranslations('common')
   const tApiErrors = useTranslations('errors.api')
-
-  // Check if auth is enabled
-  const authEnabled = process.env.NEXT_PUBLIC_CANARY_MODE === 'cloud'
 
   // Sync state when initial values change (e.g., when blockHeader loads for Bacon wallet)
   useEffect(() => {
@@ -111,13 +104,6 @@ export function AddWalletForm({
       setDescriptor(initialDescriptor)
     }
   }, [initialDescriptor])
-
-  // Prefill name on mount for first wallet in cloud mode (only if not already set)
-  useEffect(() => {
-    if (isFirstWallet && authEnabled && user?.name && !initialName) {
-      setName(user.name)
-    }
-  }, [isFirstWallet, authEnabled, user?.name, initialName])
 
   // Set default script type for fresh XPUB wallets (auto not allowed)
   useEffect(() => {

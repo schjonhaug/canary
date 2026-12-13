@@ -7,23 +7,18 @@ import { useAuth } from "@/contexts/auth-context"
 import { WalletCards } from "@/components/wallet-cards"
 import { WalletOnboarding } from "@/components/wallet-onboarding"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
 import { LoadingSpinner } from "@/components/ui/loading-spinner"
 import { useWalletsContext } from "@/contexts/wallets-context"
 import { useTranslations } from "next-intl"
 import { useFormatters } from "@/hooks/useFormatters"
-import { cn } from "@/lib/utils"
 
 export default function WalletsPage() {
   const t = useTranslations('wallets')
   const tCommon = useTranslations('common')
   const { wallets, error, lastUpdate, isConnected, isLoading: walletsLoading, refetchWallets } = useWalletsContext()
-  const { isAuthenticated, isLoading: authLoading, user, isCloudMode, billingStatus } = useAuth()
+  const { isAuthenticated, isLoading: authLoading } = useAuth()
   const router = useRouter()
   const { formatBitcoinAmount, formatFiatAmount, locale } = useFormatters()
-  const walletLimit = billingStatus?.limits?.max_wallets ?? null
-  const showWalletUsage = isCloudMode && walletLimit !== null && walletLimit !== -1
-  const walletUsageExceeded = walletLimit !== null && walletLimit !== -1 && wallets.length > walletLimit
 
   // Set page title
   useEffect(() => {
@@ -51,18 +46,12 @@ export default function WalletsPage() {
     return { amount: total, currency: firstCurrency }
   }
 
-  // Redirect unauthenticated users to sign-in in all modes
+  // Redirect unauthenticated users to sign-in
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       router.push('/sign-in')
     }
   }, [isAuthenticated, authLoading, router])
-
-  useEffect(() => {
-    if (!authLoading && isAuthenticated && isCloudMode && user?.is_admin) {
-      router.push('/support')
-    }
-  }, [authLoading, isAuthenticated, isCloudMode, router, user?.is_admin])
 
   // Show loading spinner while auth or wallets are loading
   if (authLoading || walletsLoading) {
@@ -78,10 +67,6 @@ export default function WalletsPage() {
 
   // Return null while redirecting unauthenticated users
   if (!isAuthenticated) {
-    return null
-  }
-
-  if (isCloudMode && user?.is_admin) {
     return null
   }
 
@@ -105,7 +90,7 @@ export default function WalletsPage() {
       )}
       
       {wallets.length === 0 ? (
-        <WalletOnboarding user={user} />
+        <WalletOnboarding />
       ) : (
         <div className="space-y-8">
           {/* Wallet Cards Section */}
@@ -113,21 +98,7 @@ export default function WalletsPage() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-3 flex-wrap">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-2xl font-semibold">{t('title')}</h2>
-                    {showWalletUsage && (
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "text-muted-foreground",
-                          walletUsageExceeded && "border-orange-600 bg-orange-50 text-orange-700"
-                        )}
-                        aria-label={t('usage.wallets', { count: wallets.length, limit: walletLimit })}
-                      >
-                        {wallets.length} / {walletLimit}
-                      </Badge>
-                    )}
-                  </div>
+                  <h2 className="text-2xl font-semibold">{t('title')}</h2>
                   {wallets.length > 1 && (
                     <p className="text-sm text-muted-foreground">
                       {t('summary', { count: wallets.length, balance: formatBitcoinAmount(getTotalBalance()) })}
@@ -151,7 +122,6 @@ export default function WalletsPage() {
               wallets={wallets}
               error={error}
               lastUpdate={lastUpdate}
-              subscriptionStatus={billingStatus?.subscription_status}
               onWalletDeleted={refetchWallets}
             />
           </section>

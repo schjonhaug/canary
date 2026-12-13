@@ -2,7 +2,7 @@
 
 import { Plus } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
-import { useParams, useRouter } from "next/navigation"
+import { useParams } from "next/navigation"
 import { useTranslations } from "next-intl"
 
 import { ContactCreationWizard } from "@/components/wallet-notifications/contact-wizard"
@@ -10,7 +10,6 @@ import { ContactEditor } from "@/components/wallet-notifications/contact-editor"
 import { ContactSummaryCard } from "@/components/wallet-notifications/contact-summary-card"
 import type { BalanceDraft } from "@/components/wallet-notifications/types"
 import { formatBalanceDraft } from "@/components/wallet-notifications/balance-draft-controls"
-import { PlansModal } from "@/components/plans-modal"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { LoadingSpinner } from "@/components/ui/loading-spinner"
@@ -22,7 +21,7 @@ import {
 import { useAuth } from "@/contexts/auth-context"
 import { useWalletsContext } from "@/contexts/wallets-context"
 import { api, ApiError } from "@/lib/api"
-import { getTranslatedApiError, hasReachedContactLimit } from "@/lib/utils"
+import { getTranslatedApiError } from "@/lib/utils"
 import type { BalanceAlert, Contact, Wallet } from "@/types"
 import {
   getNotificationSession,
@@ -34,16 +33,8 @@ type ActiveFlow = { type: "create" } | { type: "edit"; contactId: string } | nul
 
 export default function WalletNotificationsPage() {
   const params = useParams()
-  const router = useRouter()
   const checksum = params.checksum as string
-  const {
-    user,
-    billingStatus,
-    isAuthenticated,
-    isLoading: authLoading,
-    isCloudMode,
-    isSelfHostedMode,
-  } = useAuth()
+  const { isLoading: authLoading } = useAuth()
   const { setCurrentWallet } = useWalletsContext()
   const tWallets = useTranslations("wallets")
   const tCommon = useTranslations("common")
@@ -59,7 +50,6 @@ export default function WalletNotificationsPage() {
   const [activeFlow, setActiveFlow] = useState<ActiveFlow>(
     () => getNotificationSession(checksum).activeFlow
   )
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false)
   const [preferredFiatCurrency, setPreferredFiatCurrency] = useState("USD")
   const [relativeTimeNow] = useState(() => Date.now())
 
@@ -92,13 +82,9 @@ export default function WalletNotificationsPage() {
   }
 
   useEffect(() => {
-    if (isCloudMode && !authLoading && !isAuthenticated) router.push("/sign-in")
-  }, [authLoading, isAuthenticated, isCloudMode, router])
-
-  useEffect(() => {
-    if (!authLoading && (!isCloudMode || isAuthenticated)) void load()
+    if (!authLoading) void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, isAuthenticated, isCloudMode, checksum])
+  }, [authLoading, checksum])
 
   useEffect(() => {
     setActiveFlow(getNotificationSession(checksum).activeFlow)
@@ -118,16 +104,9 @@ export default function WalletNotificationsPage() {
     () => [...contacts].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" })),
     [contacts]
   )
-  const currentTier = billingStatus?.subscription_tier || user?.subscription_tier || "personal"
-  const isCloudViewOnlyUser = isCloudMode && (user?.is_admin === true || user?.is_demo === true)
-  const contactLimitReached = isCloudMode && hasReachedContactLimit(contacts.length, currentTier)
   const alertBalance = walletAlertBalance(wallet)
 
   const startCreation = () => {
-    if (contactLimitReached) {
-      setShowUpgradeModal(true)
-      return
-    }
     setNotice(null)
     changeActiveFlow({ type: "create" })
   }
@@ -142,8 +121,6 @@ export default function WalletNotificationsPage() {
       </div>
     ) : <WalletDetailSkeleton />
   }
-
-  if (isCloudMode && !isAuthenticated) return null
 
   const errorState = getWalletDetailErrorState({
     error,
@@ -176,7 +153,7 @@ export default function WalletNotificationsPage() {
             <h1 className="text-xl font-semibold">{t("title")}</h1>
             <p className="text-sm text-muted-foreground">{t("description")}</p>
           </div>
-          {!activeFlow && !isCloudViewOnlyUser && (
+          {!activeFlow && (
             <Button type="button" onClick={startCreation}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               {t("addContact")}
@@ -194,7 +171,6 @@ export default function WalletNotificationsPage() {
           {activeFlow?.type === "create" && (
             <ContactCreationWizard
               walletChecksum={wallet!.checksum}
-              isSelfHostedMode={isSelfHostedMode}
               registeredProviderNames={registeredProviderNames}
               preferredFiatCurrency={preferredFiatCurrency}
               alertBalance={alertBalance}
@@ -218,8 +194,7 @@ export default function WalletNotificationsPage() {
                   contact={contact}
                   alerts={alertsByContact[contact.id] || []}
                   walletChecksum={wallet!.checksum}
-                  isSelfHostedMode={isSelfHostedMode}
-                  registeredProviderNames={registeredProviderNames}
+                      registeredProviderNames={registeredProviderNames}
                   preferredFiatCurrency={preferredFiatCurrency}
                   alertBalance={alertBalance}
                   onCancel={() => changeActiveFlow(null)}
@@ -236,8 +211,7 @@ export default function WalletNotificationsPage() {
                 key={contact.id}
                 contact={contact}
                 alerts={alertsByContact[contact.id] || []}
-                isSelfHostedMode={isSelfHostedMode}
-                isReadOnly={isCloudViewOnlyUser || Boolean(activeFlow)}
+                isReadOnly={Boolean(activeFlow)}
                 onEdit={() => { setNotice(null); changeActiveFlow({ type: "edit", contactId: contact.id }) }}
                 onDeleted={() => void load()}
               />
@@ -245,19 +219,6 @@ export default function WalletNotificationsPage() {
           })}
         </div>
       </section>
-
-      <PlansModal
-        isOpen={showUpgradeModal}
-        onClose={() => setShowUpgradeModal(false)}
-        currentTier={currentTier}
-        currentContactCount={contacts.length}
-        limitType="contacts"
-        isTrialUser={billingStatus?.subscription_status === "trialing"}
-        billingStatus={billingStatus ? {
-          subscription_status: billingStatus.subscription_status,
-          stripe_customer_id: billingStatus.stripe_customer_id,
-        } : undefined}
-      />
     </div>
   )
 }

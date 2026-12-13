@@ -17,9 +17,16 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { api } from "@/lib/api"
 import { satsToBtc } from "@/lib/utils"
-import type { BalanceAlert, Contact, NotificationMethod } from "@/types"
+import type { BalanceAlert, Contact } from "@/types"
 import { PROVIDERS, ProviderIcon } from "./delivery-controls"
-import { contactToDraft, getAlertSummary, getContentPreset, redactDeliveryTarget } from "./utils"
+import {
+  contactToDraft,
+  getAlertSummary,
+  getContentPreset,
+  redactDeliveryTarget,
+  supportedNotificationMethods,
+  type SupportedNotificationMethod,
+} from "./utils"
 
 function balanceSummary(alerts: BalanceAlert[], t: ReturnType<typeof useTranslations<"walletNotifications">>) {
   if (alerts.length === 0) return t("summary.balance.none")
@@ -34,14 +41,12 @@ function balanceSummary(alerts: BalanceAlert[], t: ReturnType<typeof useTranslat
 export function ContactSummaryCard({
   contact,
   alerts,
-  isSelfHostedMode,
   isReadOnly,
   onEdit,
   onDeleted,
 }: {
   contact: Contact
   alerts: BalanceAlert[]
-  isSelfHostedMode: boolean
   isReadOnly: boolean
   onEdit: () => void
   onDeleted: () => void
@@ -57,11 +62,9 @@ export function ContactSummaryCard({
   }, [])
   const draft = contactToDraft(contact)
   const enabledMethods = draft.methods.filter((method) => method.is_enabled)
-  const testableMethods = isSelfHostedMode
-    ? contact.notification_methods.filter((method) => method.is_enabled && ["ntfy", "nostr", "webhook", "telegram"].includes(method.provider_type))
-    : []
+  const testableMethods = supportedNotificationMethods(contact).filter((method) => method.is_enabled)
 
-  const sendTest = async (method: NotificationMethod) => {
+  const sendTest = async (method: SupportedNotificationMethod) => {
     if (successTimer.current) clearTimeout(successTimer.current)
     setTestingProvider(method.provider_type)
     setTestSucceeded(false)

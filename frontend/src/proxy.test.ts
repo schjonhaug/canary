@@ -103,39 +103,36 @@ describe('proxy self-hosted auth recovery', () => {
 
   it('exempts sign-in and api paths from auth checks', () => {
     const signInResponse = proxy(makeRequest('/sign-in', 'locale=nb'))
-    const cloudResponse = proxy(makeRequest('/cloud', 'locale=nb'))
-    const privateResponse = proxy(makeRequest('/private', 'locale=nb'))
-    expect(privateResponse.status).toBe(200)
-    expect(privateResponse.headers.get('location')).toBeNull()
     const apiResponse = proxy(makeRequest('/api/wallets', 'locale=nb'))
 
     expect(signInResponse.status).toBe(200)
     expect(signInResponse.headers.get('location')).toBeNull()
-    expect(cloudResponse.status).toBe(200)
-    expect(cloudResponse.headers.get('location')).toBeNull()
     expect(apiResponse.status).toBe(200)
     expect(apiResponse.headers.get('location')).toBeNull()
   })
 })
 
-describe('proxy cloud mode locale behavior', () => {
+describe('proxy website mode behavior', () => {
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_CANARY_MODE = 'cloud'
+    process.env.NEXT_PUBLIC_CANARY_MODE = 'website'
+    delete process.env.NEXT_PUBLIC_API_URL
   })
 
   afterEach(() => {
     process.env.NEXT_PUBLIC_CANARY_MODE = originalCanaryMode
+    process.env.NEXT_PUBLIC_API_URL = originalApiUrl
   })
 
-  it('allows unauthenticated requests to the donations page', () => {
-    const response = proxy(makeRequest('/donations'))
-
-    expect(response.status).toBe(200)
-    expect(response.headers.get('location')).toBeNull()
+  it('allows unauthenticated requests to the homepage and donations pages', () => {
+    for (const path of ['/', '/donations', '/donations/thank-you']) {
+      const response = proxy(makeRequest(path))
+      expect(response.status).toBe(200)
+      expect(response.headers.get('location')).toBeNull()
+    }
   })
 
-  it('does not require auth and keeps locale-only behavior', () => {
-    const response = proxy(makeRequest('/wallets', undefined, { 'accept-language': 'nb-NO,nb;q=0.9' }))
+  it('does not require auth, sets locale cookie, and enforces upgrade-insecure-requests in CSP', () => {
+    const response = proxy(makeRequest('/', undefined, { 'accept-language': 'nb-NO,nb;q=0.9' }))
     const nonce = expectStrictContentSecurityPolicy(response)
 
     expect(response.status).toBe(200)
@@ -143,11 +140,12 @@ describe('proxy cloud mode locale behavior', () => {
     expect(response.headers.get('set-cookie')).toContain('locale=nb')
     expect(response.headers.get(`x-middleware-request-${CSP_NONCE_HEADER}`)).toBe(nonce)
     expect(response.headers.get('content-security-policy')).toContain('upgrade-insecure-requests')
+    expect(response.headers.get('content-security-policy')).toContain("connect-src 'self';")
   })
 
   it('generates a fresh nonce for each page response', () => {
-    const firstNonce = expectStrictContentSecurityPolicy(proxy(makeRequest('/wallets')))
-    const secondNonce = expectStrictContentSecurityPolicy(proxy(makeRequest('/settings')))
+    const firstNonce = expectStrictContentSecurityPolicy(proxy(makeRequest('/')))
+    const secondNonce = expectStrictContentSecurityPolicy(proxy(makeRequest('/donations')))
 
     expect(firstNonce).not.toBe(secondNonce)
   })

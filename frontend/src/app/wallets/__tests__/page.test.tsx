@@ -1,5 +1,5 @@
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import WalletsPage from '../page'
 import type { Wallet } from '../../../types'
 
@@ -81,129 +81,81 @@ describe('WalletsPage', () => {
       lastUpdate: null,
       isConnected: true,
       isLoading: false,
+      refetchWallets: jest.fn(),
     })
     mockUseAuth.mockReturnValue({
       isAuthenticated: true,
       isLoading: false,
-      user: { id: 1, email: 'test@example.com' },
-      isCloudMode: true,
-      billingStatus: {
-        subscription_status: 'active',
-        limits: {
-          max_wallets: 5,
-        },
-      },
+      user: { id: 1, email: 'admin@local', is_admin: true },
+      isSelfHostedMode: true,
     })
   })
 
-  it('shows wallet usage when cloud wallet limits are finite', () => {
+  it('renders wallet summary and cards without cloud wallet limits', () => {
     render(<WalletsPage />)
 
-    expect(screen.getByText('2 / 5')).toBeInTheDocument()
-    expect(screen.getByLabelText('2 of 5 wallets used')).toBeInTheDocument()
-  })
-
-  it('hides wallet usage when limits are disabled', () => {
-    mockUseAuth.mockReturnValue({
-      isAuthenticated: true,
-      isLoading: false,
-      user: { id: 1, email: 'test@example.com' },
-      isCloudMode: false,
-      billingStatus: {
-        subscription_status: 'active',
-        limits: {
-          max_wallets: -1,
-        },
-      },
-    })
-
-    render(<WalletsPage />)
-
-    expect(screen.queryByText('2 / -1')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Wallets' })).toBeInTheDocument()
+    expect(screen.getByTestId('wallet-cards')).toBeInTheDocument()
     expect(screen.queryByLabelText(/wallets used/)).not.toBeInTheDocument()
   })
 
-  it('hides wallet usage when billing limits are unavailable', () => {
-    mockUseAuth.mockReturnValue({
-      isAuthenticated: true,
+  it('renders onboarding when no wallets exist', () => {
+    mockUseWalletsContext.mockReturnValue({
+      wallets: [],
+      error: null,
+      lastUpdate: null,
+      isConnected: true,
       isLoading: false,
-      user: { id: 1, email: 'test@example.com' },
-      isCloudMode: true,
-      billingStatus: {
-        subscription_status: 'active',
-      },
+      refetchWallets: jest.fn(),
     })
 
     render(<WalletsPage />)
 
-    expect(screen.queryByLabelText(/wallets used/)).not.toBeInTheDocument()
-  })
-
-  it('hides wallet usage while billing status is unavailable', () => {
-    mockUseAuth.mockReturnValue({
-      isAuthenticated: true,
-      isLoading: false,
-      user: { id: 1, email: 'test@example.com' },
-      isCloudMode: true,
-      billingStatus: null,
-    })
-
-    render(<WalletsPage />)
-
-    expect(screen.queryByLabelText(/wallets used/)).not.toBeInTheDocument()
-  })
-
-  it('does not highlight wallet usage at the limit', () => {
-    mockUseAuth.mockReturnValue({
-      isAuthenticated: true,
-      isLoading: false,
-      user: { id: 1, email: 'test@example.com' },
-      isCloudMode: true,
-      billingStatus: {
-        subscription_status: 'active',
-        limits: {
-          max_wallets: 2,
-        },
-      },
-    })
-
-    render(<WalletsPage />)
-
-    expect(screen.getByText('2 / 2')).not.toHaveClass('text-orange-700')
-  })
-
-  it('highlights wallet usage when over the limit', () => {
-    mockUseAuth.mockReturnValue({
-      isAuthenticated: true,
-      isLoading: false,
-      user: { id: 1, email: 'test@example.com' },
-      isCloudMode: true,
-      billingStatus: {
-        subscription_status: 'active',
-        limits: {
-          max_wallets: 1,
-        },
-      },
-    })
-
-    render(<WalletsPage />)
-
-    expect(screen.getByText('2 / 1')).toHaveClass('text-orange-700')
-  })
-
-  it('sends cloud administrators to support access', () => {
-    mockUseAuth.mockReturnValue({
-      isAuthenticated: true,
-      isLoading: false,
-      user: { id: 1, email: 'admin@example.com', is_admin: true },
-      isCloudMode: true,
-      billingStatus: null,
-    })
-
-    render(<WalletsPage />)
-
-    expect(mockPush).toHaveBeenCalledWith('/support')
-    expect(screen.queryByTestId('wallet-onboarding')).not.toBeInTheDocument()
+    expect(screen.getByTestId('wallet-onboarding')).toBeInTheDocument()
     expect(screen.queryByTestId('wallet-cards')).not.toBeInTheDocument()
+  })
+
+  it('shows a loading spinner while auth or wallets are loading', () => {
+    mockUseAuth.mockReturnValue({
+      isAuthenticated: false,
+      isLoading: true,
+      user: null,
+      isSelfHostedMode: true,
+    })
+
+    render(<WalletsPage />)
+
+    expect(screen.getByTestId('loading-spinner')).toBeInTheDocument()
+  })
+
+  it('redirects unauthenticated users to sign-in', async () => {
+    mockUseAuth.mockReturnValue({
+      isAuthenticated: false,
+      isLoading: false,
+      user: null,
+      isSelfHostedMode: true,
+    })
+
+    render(<WalletsPage />)
+
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith('/sign-in')
+    })
+    expect(screen.queryByTestId('wallet-cards')).not.toBeInTheDocument()
+  })
+
+  it('renders a connection warning banner when disconnected from the backend', () => {
+    mockUseWalletsContext.mockReturnValue({
+      wallets,
+      error: null,
+      lastUpdate: 1700000000,
+      isConnected: false,
+      isLoading: false,
+      refetchWallets: jest.fn(),
+    })
+
+    render(<WalletsPage />)
+
+    expect(screen.getByText('Backend Connection Lost')).toBeInTheDocument()
   })
 })

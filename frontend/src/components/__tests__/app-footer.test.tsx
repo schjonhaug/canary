@@ -1,13 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { AppFooter } from '../app-footer'
 
-const mockUseAuth = jest.fn()
 const mockUseBlockHeader = jest.fn()
 const mockUseRelativeTime = jest.fn()
-
-jest.mock('../../contexts/auth-context', () => ({
-  useAuth: () => mockUseAuth(),
-}))
 
 jest.mock('../../hooks/useBlockHeader', () => ({
   useBlockHeader: () => mockUseBlockHeader(),
@@ -26,7 +21,6 @@ jest.mock('../../hooks/useFormatters', () => ({
 describe('AppFooter', () => {
   beforeEach(() => {
     jest.clearAllMocks()
-    mockUseAuth.mockReturnValue({ isCloudMode: false })
     mockUseBlockHeader.mockReturnValue({
       blockHeader: {
         height: 892441,
@@ -75,14 +69,12 @@ describe('AppFooter', () => {
     expect(screen.queryByRole('link', { name: 'GitHub' })).not.toBeInTheDocument()
   })
 
-  it('does not show the version on cloud', () => {
-    mockUseAuth.mockReturnValue({ isCloudMode: true })
+  it('links to the donations page', () => {
     mockUseRelativeTime.mockReturnValue('')
 
     render(<AppFooter />)
 
-    expect(screen.getByText('Canary Wallet')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Version 1.6.4' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Donations' })).toHaveAttribute('href', '/donations')
   })
 
   it('falls back to the GitHub repo link when the build version is unavailable', () => {
@@ -98,6 +90,21 @@ describe('AppFooter', () => {
       )
     } finally {
       process.env.NEXT_PUBLIC_APP_VERSION = previousVersion
+    }
+  })
+
+  it('shows the static self-hosted description instead of network status in website mode', () => {
+    const previousMode = process.env.NEXT_PUBLIC_CANARY_MODE
+    process.env.NEXT_PUBLIC_CANARY_MODE = 'website'
+    mockUseBlockHeader.mockReturnValue({ blockHeader: null })
+    mockUseRelativeTime.mockReturnValue('')
+
+    try {
+      render(<AppFooter />)
+      expect(screen.queryByText('Connecting to network...')).not.toBeInTheDocument()
+      expect(screen.getByText('Free to self host. Source available under the Elastic License 2.0.')).toBeInTheDocument()
+    } finally {
+      process.env.NEXT_PUBLIC_CANARY_MODE = previousMode
     }
   })
 })

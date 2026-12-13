@@ -8,9 +8,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ErrorDisplay } from '@/components/ui/error-display'
-import { Loader2, User, Shield } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import Image from 'next/image'
-import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { ApiError, getTranslatedApiError } from '@/lib/utils'
 import { SELF_HOSTED_ADMIN_EMAIL } from '@/lib/constants'
@@ -19,11 +18,8 @@ export default function SignInPage() {
   const t = useTranslations('auth.signIn')
   const tCommon = useTranslations('common')
   const tErrors = useTranslations('errors.api')
-  const { login, isAuthenticated, isSelfHostedMode, isCloudMode, user } = useAuth()
-  const [email, setEmail] = useState('')
+  const { login, isAuthenticated } = useAuth()
   const [password, setPassword] = useState('')
-  const [mfaCode, setMfaCode] = useState('')
-  const [needsMfa, setNeedsMfa] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
   const router = useRouter()
@@ -31,9 +27,9 @@ export default function SignInPage() {
   // Redirect authenticated users away from sign-in
   useEffect(() => {
     if (isAuthenticated) {
-      router.push(isCloudMode && user?.is_admin ? '/support' : '/wallets')
+      router.push('/wallets')
     }
-  }, [isAuthenticated, isCloudMode, router, user?.is_admin])
+  }, [isAuthenticated, router])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -41,55 +37,19 @@ export default function SignInPage() {
     setIsLoading(true)
 
     try {
-      const loginEmail = isSelfHostedMode ? SELF_HOSTED_ADMIN_EMAIL : email
-      if (needsMfa && !isSelfHostedMode) {
-        await login(loginEmail, password, mfaCode)
-      } else {
-        await login(loginEmail, password)
-      }
+      await login(SELF_HOSTED_ADMIN_EMAIL, password)
       // Navigation is handled by the login function in auth context
     } catch (err) {
       if (err instanceof ApiError) {
-        if (err.errorCode === 'admin_mfa_required' || err.errorCode === 'admin_mfa_invalid') {
-          setNeedsMfa(true)
-          setMfaCode('')
-        }
         setError(getTranslatedApiError(err, tErrors))
       } else {
         setError(err instanceof Error ? err.message : t('loginFailed'))
       }
-      if (!(err instanceof ApiError && (err.errorCode === 'admin_mfa_required' || err.errorCode === 'admin_mfa_invalid'))) {
-        setNeedsMfa(false)
-        setMfaCode('')
-      }
     } finally {
       setIsLoading(false)
     }
   }
 
-  const handleDevLogin = async (devEmail: string) => {
-    setError('')
-    setIsLoading(true)
-
-    try {
-      setEmail(devEmail)
-      setPassword('password123')
-      await login(devEmail, 'password123')
-      // Navigation is handled by the login function in auth context
-    } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.errorCode === 'admin_mfa_required' || err.errorCode === 'admin_mfa_invalid') {
-          setNeedsMfa(true)
-          setMfaCode('')
-        }
-        setError(getTranslatedApiError(err, tErrors))
-      } else {
-        setError(err instanceof Error ? err.message : 'Failed to login')
-      }
-    } finally {
-      setIsLoading(false)
-    }
-  }
   // Don't render anything while redirecting authenticated users
   if (isAuthenticated) {
     return null
@@ -119,67 +79,18 @@ export default function SignInPage() {
             <ErrorDisplay message={error} variant="inline" className="mb-4" />
           )}
 
-          {/* Development Mode Quick Login */}
-          {process.env.NODE_ENV === 'development' && !isSelfHostedMode && (
-            <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-              <div className="flex items-center gap-2 mb-3">
-                <Shield className="h-4 w-4 text-blue-600" />
-                <span className="text-sm font-medium text-blue-800">{t('devMode')}</span>
-              </div>
-              <div className="space-y-2">
-                <div className="grid grid-cols-1 gap-2">
-                  {[
-                    { email: 'delivered+admin@resend.dev', label: 'Admin' },
-                    { email: 'delivered+alice@resend.dev', label: 'Alice (Personal)' },
-                    { email: 'delivered+bob@resend.dev', label: 'Bob (Team)' },
-                    { email: 'delivered+charlie@resend.dev', label: 'Charlie (Team)' }
-                  ].map(({ email: devEmail, label }) => (
-                    <Button
-                      key={devEmail}
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleDevLogin(devEmail)}
-                      disabled={isLoading}
-                    >
-                      <User className="mr-2 h-3 w-3" />
-                      {label}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
           <form onSubmit={handleLogin} className="space-y-4">
-            {isSelfHostedMode ? (
-              // Hidden username hint so password managers can pair the fixed
-              // self-hosted username with the visible password field.
-              <input
-                type="email"
-                name="username"
-                value={SELF_HOSTED_ADMIN_EMAIL}
-                autoComplete="username"
-                readOnly
-                hidden
-                tabIndex={-1}
-              />
-            ) : (
-              <div className="space-y-2">
-                <Label htmlFor="email">{tCommon('emailLabel')}</Label>
-                <Input
-                  id="email"
-                  name="username"
-                  type="email"
-                  placeholder={tCommon('emailPlaceholder')}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email"
-                  required
-                  disabled={isLoading}
-                />
-              </div>
-            )}
+            {/* Hidden username hint so password managers can pair the fixed
+                self-hosted username with the visible password field. */}
+            <input
+              type="email"
+              name="username"
+              value={SELF_HOSTED_ADMIN_EMAIL}
+              autoComplete="username"
+              readOnly
+              hidden
+              tabIndex={-1}
+            />
             <div className="space-y-2">
               <Label htmlFor="password">{tCommon('passwordLabel')}</Label>
               <Input
@@ -194,19 +105,10 @@ export default function SignInPage() {
                 disabled={isLoading}
               />
             </div>
-            {needsMfa && !isSelfHostedMode && (
-              <div className="space-y-2">
-                <Label htmlFor="mfa-code">{t('authenticatorCode')}</Label>
-                <Input id="mfa-code" name="mfa-code" inputMode="numeric"
-                  autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}
-                  value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, ''))}
-                  required disabled={isLoading} autoFocus />
-              </div>
-            )}
             <Button
               type="submit"
               className="w-full"
-              disabled={isLoading || !password || (!isSelfHostedMode && !email)}
+              disabled={isLoading || !password}
             >
               {isLoading ? (
                 <>
@@ -217,30 +119,6 @@ export default function SignInPage() {
                 t('submit')
               )}
             </Button>
-            {!isSelfHostedMode && (
-              <div className="flex flex-col gap-2">
-                <Link href="/sign-up">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full"
-                    disabled={isLoading}
-                  >
-                    {t('noAccount')}
-                  </Button>
-                </Link>
-                <Link href="/forgot-password">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full"
-                    disabled={isLoading}
-                  >
-                    {t('forgotPassword')}
-                  </Button>
-                </Link>
-              </div>
-            )}
           </form>
         </CardContent>
       </Card>

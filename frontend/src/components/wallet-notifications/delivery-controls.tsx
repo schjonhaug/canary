@@ -1,15 +1,13 @@
 "use client"
 
 import Image from "next/image"
-import { Bell, Check, Loader2, Mail, MessageCircle, RadioTower, Send, Webhook as WebhookIcon } from "lucide-react"
+import { Bell, Check, Loader2, RadioTower, Send, Webhook as WebhookIcon } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 
 import {
-  EmailProviderFields,
   NostrProviderFields,
   NtfyProviderFields,
-  SmsProviderFields,
   TelegramProviderFields,
   WebhookProviderFields,
   validateTelegramChatId,
@@ -19,18 +17,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useEmailVerification } from "@/hooks/useEmailVerification"
 import { useNtfyServerTarget } from "@/hooks/useNtfyServerUrl"
-import { usePhonePlaceholder } from "@/hooks/usePhonePlaceholder"
-import { useSmsVerification } from "@/hooks/useSmsVerification"
 import { api } from "@/lib/api"
 import { cn } from "@/lib/utils"
 import type { MethodDraft, NotificationProvider } from "./types"
 import { generatePrivateNtfyTopic } from "./utils"
 
 export const PROVIDERS = [
-  { value: "email", label: "Email", icon: Mail },
-  { value: "sms", label: "SMS", icon: MessageCircle },
   { value: "ntfy", label: "ntfy", icon: Bell, imageSrc: "/images/notifications/ntfy-bw.svg", invertInDarkMode: true },
   { value: "nostr", label: "Nostr", icon: RadioTower, imageSrc: "/images/notifications/nostr-bw.svg", invertInDarkMode: true },
   { value: "webhook", label: "Webhook", icon: WebhookIcon },
@@ -54,84 +47,22 @@ export function ProviderIcon({ provider }: { provider: (typeof PROVIDERS)[number
   return <Icon className="h-4 w-4" aria-hidden="true" />
 }
 
-export function availableProviders(isSelfHostedMode: boolean, registeredProviderNames: string[]) {
-  if (isSelfHostedMode) {
-    return PROVIDERS.filter((provider) =>
-      provider.value === "ntfy" ||
-      (provider.value === "nostr" && registeredProviderNames.includes("nostr")) ||
-      (provider.value === "webhook" && registeredProviderNames.includes("webhook")) ||
-      (provider.value === "telegram" && registeredProviderNames.includes("telegram"))
-    )
-  }
+export function availableProviders(registeredProviderNames: string[]) {
   return PROVIDERS.filter((provider) =>
-    ["email", "sms", "ntfy"].includes(provider.value) ||
-    (provider.value === "telegram" && registeredProviderNames.includes("telegram"))
+    provider.value === "ntfy" || registeredProviderNames.includes(provider.value)
   )
-}
-
-export function useDeliveryVerification({
-  walletChecksum,
-  contactName,
-  originalSmsTarget,
-  originalEmailTarget,
-  onError,
-  initialSmsVerified = false,
-  initialEmailVerified = false,
-}: {
-  walletChecksum: string
-  contactName: string
-  originalSmsTarget: string | null
-  originalEmailTarget: string | null
-  onError: (error: string | null) => void
-  initialSmsVerified?: boolean
-  initialEmailVerified?: boolean
-}) {
-  const sms = useSmsVerification({
-    walletChecksum,
-    contactName,
-    originalPhoneNumber: originalSmsTarget,
-    onError,
-    initialVerified: initialSmsVerified,
-  })
-  const email = useEmailVerification({
-    walletChecksum,
-    contactName,
-    originalEmailAddress: originalEmailTarget,
-    onError,
-    initialVerified: initialEmailVerified,
-  })
-  return { sms, email }
-}
-
-type DeliveryVerification = ReturnType<typeof useDeliveryVerification>
-
-export function isMethodVerified(
-  method: MethodDraft,
-  verification: DeliveryVerification,
-  originalMethod?: MethodDraft
-) {
-  if (method.provider_type !== "sms" && method.provider_type !== "email") return true
-  if (originalMethod?.notification_target.trim() === method.notification_target.trim()) return true
-  return method.provider_type === "sms" ? verification.sms.isVerified : verification.email.isVerified
 }
 
 export function DeliveryTargetFields({
   method,
   onChange,
-  verification,
-  originalMethod,
   disabled = false,
 }: {
   method: MethodDraft
   onChange: (method: MethodDraft) => void
-  verification: DeliveryVerification
-  originalMethod?: MethodDraft
   disabled?: boolean
 }) {
-  const tCommon = useTranslations("common")
-  const phonePlaceholder = usePhonePlaceholder()
   const ntfyServerTarget = useNtfyServerTarget()
-  const isStoredTarget = originalMethod?.notification_target.trim() === method.notification_target.trim()
 
   if (method.provider_type === "ntfy") {
     return (
@@ -166,79 +97,12 @@ export function DeliveryTargetFields({
       />
     )
   }
-  if (method.provider_type === "telegram") {
-    return (
-      <TelegramProviderFields
-        chatId={method.notification_target}
-        onChatIdChange={(notification_target) => onChange({ ...method, notification_target })}
-        disabled={disabled}
-        showTest={false}
-      />
-    )
-  }
-  if (method.provider_type === "sms") {
-    const state = verification.sms
-    return (
-      <SmsProviderFields
-        phoneNumber={method.notification_target}
-        onPhoneNumberChange={(notification_target) => {
-          onChange({ ...method, notification_target })
-          state.clearPhoneError()
-          if (state.isVerified || (state.verificationPhone && notification_target.trim() !== state.verificationPhone)) state.reset()
-        }}
-        phonePlaceholder={phonePlaceholder}
-        phoneError={state.phoneError}
-        disabled={disabled}
-        containerClassName="space-y-3"
-        verificationButtonLayout="inline"
-        verificationRequired={!isStoredTarget && !state.isVerified}
-        verificationSent={state.verificationSent}
-        verificationCode={state.verificationCode}
-        onVerificationCodeChange={(code) => { state.setVerificationCode(code); state.clearVerificationError() }}
-        verificationPhone={state.verificationPhone}
-        verificationError={state.verificationError}
-        isVerified={Boolean(isStoredTarget) || state.isVerified}
-        showSuccess={!isStoredTarget && state.showSuccess}
-        isSending={state.isSending}
-        isVerifying={state.isVerifying}
-        timeRemaining={state.timeRemaining}
-        formatTime={state.formatTime}
-        onSendVerification={() => state.sendVerification(method.notification_target.trim())}
-        onVerifyCode={state.verifyCode}
-        onResendCode={state.resendCode}
-      />
-    )
-  }
-
-  const state = verification.email
   return (
-    <EmailProviderFields
-      emailAddress={method.notification_target}
-      onEmailAddressChange={(notification_target) => {
-        onChange({ ...method, notification_target })
-        state.clearEmailError()
-        if (state.isVerified || (state.verificationAddress && notification_target.trim() !== state.verificationAddress)) state.reset()
-      }}
-      emailPlaceholder={tCommon("emailPlaceholder")}
-      emailError={state.emailError}
+    <TelegramProviderFields
+      chatId={method.notification_target}
+      onChatIdChange={(notification_target) => onChange({ ...method, notification_target })}
       disabled={disabled}
-      containerClassName="space-y-3"
-      verificationButtonLayout="inline"
-      verificationRequired={!isStoredTarget && !state.isVerified}
-      verificationSent={state.verificationSent}
-      verificationCode={state.verificationCode}
-      onVerificationCodeChange={(code) => { state.setVerificationCode(code); state.clearVerificationError() }}
-      verificationAddress={state.verificationAddress}
-      verificationError={state.verificationError}
-      isVerified={Boolean(isStoredTarget) || state.isVerified}
-      showSuccess={!isStoredTarget && state.showSuccess}
-      isSending={state.isSending}
-      isVerifying={state.isVerifying}
-      timeRemaining={state.timeRemaining}
-      formatTime={state.formatTime}
-      onSendVerification={() => state.sendVerification(method.notification_target.trim())}
-      onVerifyCode={state.verifyCode}
-      onResendCode={state.resendCode}
+      showTest={false}
     />
   )
 }
@@ -248,9 +112,7 @@ export function DeliveryStepFields({
   onNameChange,
   method,
   onMethodChange,
-  isSelfHostedMode,
   registeredProviderNames,
-  verification,
   ntfyTopicWasEdited,
   onNtfyTopicWasEditedChange,
   onDirty,
@@ -260,9 +122,7 @@ export function DeliveryStepFields({
   onNameChange: (name: string) => void
   method: MethodDraft
   onMethodChange: (method: MethodDraft) => void
-  isSelfHostedMode: boolean
   registeredProviderNames: string[]
-  verification: DeliveryVerification
   ntfyTopicWasEdited: boolean
   onNtfyTopicWasEditedChange: (edited: boolean) => void
   onDirty?: () => void
@@ -271,8 +131,8 @@ export function DeliveryStepFields({
   const t = useTranslations("walletNotifications")
   const ntfyServerTarget = useNtfyServerTarget()
   const providers = useMemo(
-    () => availableProviders(isSelfHostedMode, registeredProviderNames),
-    [isSelfHostedMode, registeredProviderNames]
+    () => availableProviders(registeredProviderNames),
+    [registeredProviderNames]
   )
   useEffect(() => {
     if (
@@ -287,8 +147,6 @@ export function DeliveryStepFields({
 
   const setProvider = (provider_type: NotificationProvider) => {
     onDirty?.()
-    verification.sms.reset()
-    verification.email.reset()
     const nextTarget = provider_type === "ntfy"
       ? ntfyServerTarget.defaultTopic || generatePrivateNtfyTopic()
       : ""
@@ -336,10 +194,9 @@ export function DeliveryStepFields({
           }
           onMethodChange(next)
         }}
-        verification={verification}
         disabled={disabled}
       />
-      {isSelfHostedMode && <TestDeliveryButton method={method} disabled={disabled} />}
+      <TestDeliveryButton method={method} disabled={disabled} />
     </div>
   )
 }
@@ -353,7 +210,6 @@ export function TestDeliveryButton({ method, disabled = false }: { method: Metho
   const requestVersion = useRef(0)
   const destinationKey = `${method.provider_type}:${method.notification_target.trim()}`
   const latestDestinationKey = useRef(destinationKey)
-  const testable = ["ntfy", "nostr", "webhook", "telegram"].includes(method.provider_type)
   useEffect(() => {
     latestDestinationKey.current = destinationKey
     requestVersion.current += 1
@@ -365,7 +221,6 @@ export function TestDeliveryButton({ method, disabled = false }: { method: Metho
   useEffect(() => () => {
     if (successTimer.current) clearTimeout(successTimer.current)
   }, [])
-  if (!testable) return null
 
   const test = async () => {
     if (successTimer.current) clearTimeout(successTimer.current)

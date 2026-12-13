@@ -1,3 +1,9 @@
+// next/jest loads next.config.ts before jest.setup.js runs, and next.config.ts
+// validates NEXT_PUBLIC_CANARY_MODE at import time.
+if (!process.env.NEXT_PUBLIC_CANARY_MODE) {
+  process.env.NEXT_PUBLIC_CANARY_MODE = 'self-hosted'
+}
+
 const nextJest = require('next/jest')
 
 const createJestConfig = nextJest({

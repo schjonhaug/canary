@@ -49,41 +49,9 @@ jest.mock("@/components/wallet-detail", () => ({
   WalletDetailSkeleton: () => <div>Loading wallet</div>,
   getWalletDetailErrorState: jest.fn(() => null),
 }))
-jest.mock("@/components/plans-modal", () => ({
-  PlansModal: ({ isOpen }: { isOpen: boolean }) => isOpen ? <div data-testid="plans-modal">Upgrade</div> : null,
-}))
 jest.mock("@/hooks/useNtfyServerUrl", () => ({
   useNtfyServerTarget: () => mockNtfyTarget(),
 }))
-jest.mock("@/hooks/usePhonePlaceholder", () => ({ usePhonePlaceholder: () => "+47 123 45 678" }))
-
-const verification = {
-  verificationSent: false,
-  verificationCode: "",
-  verificationPhone: null as string | null,
-  verificationAddress: null as string | null,
-  isVerified: true,
-  showSuccess: false,
-  isSending: false,
-  isVerifying: false,
-  verificationError: null,
-  phoneError: null,
-  emailError: null,
-  timeRemaining: 0,
-  formatTime: jest.fn(() => "0:00"),
-  setVerificationCode: jest.fn(),
-  clearPhoneError: jest.fn(),
-  clearEmailError: jest.fn(),
-  clearVerificationError: jest.fn(),
-  sendVerification: jest.fn(),
-  verifyCode: jest.fn(),
-  resendCode: jest.fn(),
-  reset: jest.fn(),
-}
-
-jest.mock("@/hooks/useSmsVerification", () => ({ useSmsVerification: () => verification }))
-jest.mock("@/hooks/useEmailVerification", () => ({ useEmailVerification: () => verification }))
-
 jest.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {
     errorCode = null
@@ -211,19 +179,14 @@ describe("WalletNotificationsPage", () => {
     jest.clearAllMocks()
     resetNotificationDraftSessions()
     jest.spyOn(window, "confirm").mockReturnValue(true)
-    verification.isVerified = true
-    verification.verificationPhone = null
-    verification.verificationAddress = null
     mockNtfyTarget.mockReturnValue({
       url: "http://localhost:8080", defaultTopic: "managed-canary-topic", isBrowserSafe: true,
     })
     mockUseAuth.mockReturnValue({
       isAuthenticated: true,
       isLoading: false,
-      isCloudMode: false,
       isSelfHostedMode: true,
-      user: { id: 1, email: "test@example.com" },
-      billingStatus: null,
+      user: { id: 1, email: "admin@local", is_admin: true },
     })
     setResponse()
     mockApi.getUserPreferences.mockResolvedValue({ preferred_fiat_currency: "NOK" })
@@ -298,31 +261,44 @@ describe("WalletNotificationsPage", () => {
     expect(screen.getByText("Balance below 0.5 BTC")).toBeInTheDocument()
   })
 
-  it("keeps cloud admin and demo summaries read only", async () => {
-    mockUseAuth.mockReturnValue({
-      isAuthenticated: true, isLoading: false, isCloudMode: true, isSelfHostedMode: false,
-      user: { id: 1, email: "admin@example.com", is_admin: true }, billingStatus: null,
-    })
+  it("lets the self-hosted admin add, edit, and test contacts", async () => {
     await renderLoaded()
-    expect(screen.queryByRole("button", { name: "Add contact" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Edit contact" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Send test" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Add contact" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Edit contact" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Send test" })).toBeInTheDocument()
   })
 
-  it("opens the upgrade modal before a cloud user exceeds the contact limit", async () => {
-    mockUseAuth.mockReturnValue({
-      isAuthenticated: true, isLoading: false, isCloudMode: true, isSelfHostedMode: false,
-      user: { id: 1, subscription_tier: "personal" },
-      billingStatus: {
-        subscription_tier: "personal", subscription_status: "active", stripe_customer_id: "cus_1",
-        limits: { max_wallets: 1, max_contacts_per_wallet: 1, sync_interval_seconds: 60 },
-        wallet_count: 1, contact_count: 1,
-      },
-    })
+  it("ignores retired SMS and email delivery methods returned by older installs", async () => {
+    setResponse([
+      makeContact({
+        notification_methods: [
+          {
+            id: "legacy-sms", contact_id: "contact-1", provider_type: "sms",
+            notification_target: "+4712345678", created_at: "2024-01-01T00:00:00Z",
+            is_enabled: true, content_fields: USEFUL,
+          },
+          {
+            id: "legacy-email", contact_id: "contact-1", provider_type: "email",
+            notification_target: "alice@example.com", created_at: "2024-01-01T00:00:00Z",
+            is_enabled: true, content_fields: USEFUL,
+          },
+          {
+            id: "contact-1-ntfy", contact_id: "contact-1", provider_type: "ntfy",
+            notification_target: "alice-private-topic", created_at: "2024-01-01T00:00:00Z",
+            is_enabled: true, content_fields: USEFUL,
+          },
+        ],
+      }),
+    ])
+
     await renderLoaded()
-    await userEvent.click(screen.getByRole("button", { name: "Add contact" }))
-    expect(screen.getByTestId("plans-modal")).toBeInTheDocument()
-    expect(screen.queryByText("New notification destination")).not.toBeInTheDocument()
+
+    expect(screen.getByRole("heading", { name: "Alice" })).toBeInTheDocument()
+    expect(screen.getByText(/^ntfy: alice-p/)).toBeInTheDocument()
+    expect(screen.getByText("ntfy: Useful")).toBeInTheDocument()
+    expect(screen.queryByText(/alice@example\.com/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/12345678/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/^(SMS|Email):/)).not.toBeInTheDocument()
   })
 
   it("uses the managed ntfy topic, preserves manual edits across Back, and focuses each wizard step", async () => {
@@ -724,22 +700,5 @@ describe("WalletNotificationsPage", () => {
     await renderLoaded()
     expect(screen.getByRole("heading", { name: "Alice" })).toBeInTheDocument()
     expect(screen.getByText("Activity and first confirmation")).toBeInTheDocument()
-  })
-
-  it("requires cloud email verification before leaving Delivery", async () => {
-    const user = userEvent.setup()
-    verification.isVerified = false
-    mockUseAuth.mockReturnValue({
-      isAuthenticated: true, isLoading: false, isCloudMode: true, isSelfHostedMode: false,
-      user: { id: 1, subscription_tier: "team" }, billingStatus: null,
-    })
-    setResponse([])
-    await renderLoaded()
-    await user.click(screen.getByRole("button", { name: "Add contact" }))
-    await user.type(screen.getByLabelText("Destination name"), "Alice")
-    await user.type(screen.getByPlaceholderText("your@email.com"), "alice@example.com")
-    await user.click(screen.getByRole("button", { name: "Continue" }))
-    expect(screen.getByText("Please verify the new email address before saving the contact")).toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Where should alerts go?" })).toBeInTheDocument()
   })
 })

@@ -21,11 +21,9 @@ import { ContentPresetControls } from "./content-presets"
 import {
   availableProviders,
   DeliveryTargetFields,
-  isMethodVerified,
   PROVIDERS,
   ProviderIcon,
   TestDeliveryButton,
-  useDeliveryVerification,
 } from "./delivery-controls"
 import type { BalanceDraft, ContactDraft, MethodDraft, NotificationProvider } from "./types"
 import {
@@ -46,7 +44,6 @@ export function ContactEditor({
   contact,
   alerts,
   walletChecksum,
-  isSelfHostedMode,
   registeredProviderNames,
   preferredFiatCurrency,
   alertBalance,
@@ -56,7 +53,6 @@ export function ContactEditor({
   contact: Contact
   alerts: BalanceAlert[]
   walletChecksum: string
-  isSelfHostedMode: boolean
   registeredProviderNames: string[]
   preferredFiatCurrency: string
   alertBalance: WalletAlertBalance
@@ -71,27 +67,18 @@ export function ContactEditor({
   const restored = getNotificationSession(walletChecksum).edits[contact.id]
   const [draft, setDraft] = useState<ContactDraft>(restored?.draft ?? initialDraft)
   const [balanceDrafts, setBalanceDrafts] = useState<BalanceDraft[]>(restored?.balanceDrafts ?? initialBalanceDrafts)
-  const [providerToAdd, setProviderToAdd] = useState<NotificationProvider>(isSelfHostedMode ? "ntfy" : "email")
+  const [providerToAdd, setProviderToAdd] = useState<NotificationProvider>("ntfy")
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const ntfyServerTarget = useNtfyServerTarget()
   const providers = useMemo(
-    () => availableProviders(isSelfHostedMode, registeredProviderNames),
-    [isSelfHostedMode, registeredProviderNames]
+    () => availableProviders(registeredProviderNames),
+    [registeredProviderNames]
   )
   const addableProviders = providers.filter((provider) =>
     !draft.methods.some((method) => method.provider_type === provider.value)
   )
   const selectedProvider = addableProviders.find((provider) => provider.value === providerToAdd) ?? addableProviders[0]
-  const verification = useDeliveryVerification({
-    walletChecksum,
-    contactName: draft.name,
-    originalSmsTarget: initialDraft.methods.find((method) => method.provider_type === "sms")?.notification_target ?? null,
-    originalEmailTarget: initialDraft.methods.find((method) => method.provider_type === "email")?.notification_target ?? null,
-    onError: setError,
-    initialSmsVerified: restored?.verification.smsVerified,
-    initialEmailVerified: restored?.verification.emailVerified,
-  })
   const dirty = isDraftDirty(draft, initialDraft, balanceDrafts, initialBalanceDrafts)
 
   useEffect(() => {
@@ -108,19 +95,13 @@ export function ContactEditor({
     setEditNotificationDraft(walletChecksum, contact.id, {
       draft,
       balanceDrafts,
-      verification: {
-        smsVerified: verification.sms.isVerified,
-        emailVerified: verification.email.isVerified,
-      },
     })
-  }, [walletChecksum, contact.id, draft, balanceDrafts, verification.sms.isVerified, verification.email.isVerified])
+  }, [walletChecksum, contact.id, draft, balanceDrafts])
 
   const cancel = () => {
     if (dirty && !window.confirm(t("discard.confirm"))) return
     setDraft(initialDraft)
     setBalanceDrafts(initialBalanceDrafts)
-    verification.sms.reset()
-    verification.email.reset()
     clearEditNotificationDraft(walletChecksum, contact.id)
     onCancel()
   }
@@ -133,21 +114,13 @@ export function ContactEditor({
         if (method.provider_type === "ntfy") return tContacts("errors.ntfyTopicRequired")
         if (method.provider_type === "nostr") return tContacts("errors.nostrRecipientRequired")
         if (method.provider_type === "webhook") return tContacts("errors.webhookUrlRequired")
-        if (method.provider_type === "telegram") return tContacts("errors.telegramChatIdRequired")
-        if (method.provider_type === "sms") return tContacts("errors.phoneRequired")
-        return tContacts("errors.emailRequired")
+        return tContacts("errors.telegramChatIdRequired")
       }
       if (method.provider_type === "webhook" && !validateWebhookUrl(method.notification_target)) {
         return tContacts("add.webhook.invalidUrl")
       }
       if (method.provider_type === "telegram" && !validateTelegramChatId(method.notification_target)) {
         return tContacts("add.telegram.invalidChatId")
-      }
-      const original = initialDraft.methods.find((item) => item.provider_type === method.provider_type)
-      if (!isMethodVerified(method, verification, original)) {
-        return method.provider_type === "sms"
-          ? tContacts("verification.verifyNewSms")
-          : tContacts("verification.verifyNewEmail")
       }
     }
     return null
@@ -168,12 +141,7 @@ export function ContactEditor({
         draft.name.trim(),
         draft.methods.map((method) => ({
           provider_type: method.provider_type,
-          notification_target:
-            method.provider_type === "email" && !initialDraft.methods.some((item) => item.provider_type === "email" && item.notification_target === method.notification_target)
-              ? verification.email.verificationAddress || method.notification_target.trim()
-              : method.provider_type === "sms" && !initialDraft.methods.some((item) => item.provider_type === "sms" && item.notification_target === method.notification_target)
-                ? verification.sms.verificationPhone || method.notification_target.trim()
-                : method.notification_target.trim(),
+          notification_target: method.notification_target.trim(),
           is_enabled: method.is_enabled,
           content_fields: method.content_fields,
         })),
@@ -283,7 +251,6 @@ export function ContactEditor({
           <div className="space-y-4">
             {draft.methods.map((method, index) => {
               const provider = PROVIDERS.find((item) => item.value === method.provider_type) ?? PROVIDERS[0]
-              const original = initialDraft.methods.find((item) => item.provider_type === method.provider_type)
               return (
                 <div key={method.provider_type} className="space-y-3 rounded-md border p-3">
                   <div className="flex items-center justify-between gap-3">
@@ -312,11 +279,9 @@ export function ContactEditor({
                   <DeliveryTargetFields
                     method={method}
                     onChange={(next) => updateMethod(index, next)}
-                    verification={verification}
-                    originalMethod={original}
                     disabled={saving}
                   />
-                  {isSelfHostedMode && <TestDeliveryButton method={method} disabled={saving} />}
+                  <TestDeliveryButton method={method} disabled={saving} />
                 </div>
               )
             })}
