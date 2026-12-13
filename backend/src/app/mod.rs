@@ -4,7 +4,6 @@
 //! The binary in `main.rs` only sets up the process (TLS provider, `.env`,
 //! logging) and then hands over to [`run`].
 
-mod demo;
 mod dispatcher;
 mod logging;
 mod providers;
@@ -16,7 +15,6 @@ use crate::api::{self, AppServices};
 use crate::config::AppConfig;
 use crate::exchange_rates::ExchangeRateService;
 use crate::metadata::TransactionNotification;
-use crate::stripe_billing::StripeBilling;
 use crate::wallet::{WalletCreationService, WalletManager};
 use anyhow::Context;
 use std::sync::Arc;
@@ -34,7 +32,7 @@ pub async fn run(config: AppConfig) -> anyhow::Result<()> {
     config.validate_required_config().map_err(|error| {
         anyhow::anyhow!(
             "Configuration validation failed:\n{error}\n\nCheck your .env file \
-             (see backend/.env.example) and ensure all required variables are set."
+             (see backend/.env.example.self-hosted) and ensure all required variables are set."
         )
     })?;
     info!("Configuration validated");
@@ -67,24 +65,12 @@ pub async fn run(config: AppConfig) -> anyhow::Result<()> {
         ),
     });
 
-    if !config.is_restore_drill() {
-        let exchange_rates = ExchangeRateService::new(Arc::new(app_services.metadata_db.clone()))?;
-        Arc::new(exchange_rates).start_refresh_task();
-    }
+    let exchange_rates = ExchangeRateService::new(Arc::new(app_services.metadata_db.clone()))?;
+    Arc::new(exchange_rates).start_refresh_task();
 
     let notification_manager =
         Arc::new(providers::build_notification_manager(&config, &app_services.metadata_db).await);
     let shared_services = api::SharedServices::from_config(&config);
-    let stripe_billing = init_stripe_billing(
-        &config,
-        &app_services,
-        shared_services.email_service.clone(),
-    )
-    .await?;
-
-    if !config.is_restore_drill() {
-        demo::seed_demo_wallets(&app_services, config.network()).await;
-    }
 
     tasks::spawn_block_header_sync(&config, &wallet_manager).await;
     tasks::spawn_wallet_sync(&config, &wallet_manager);
@@ -99,17 +85,10 @@ pub async fn run(config: AppConfig) -> anyhow::Result<()> {
     let router = api::create_router(
         &app_services,
         &notification_manager,
-        &stripe_billing,
         config.clone(),
         wallet_manager.get_electrum_manager(),
         shared_services,
     );
-
-    if config.is_cloud_mode() {
-        tasks::spawn_startup_subscription_limits(&wallet_manager);
-    } else {
-        info!("Self-hosted mode: skipping subscription limit enforcement");
-    }
 
     let startup_db = app_services.metadata_db.clone();
     tokio::spawn(async move { startup_db.run_startup_checks().await });
@@ -139,55 +118,5 @@ fn log_startup_summary(config: &AppConfig) {
         "Starting Canary"
     );
 
-    if config.is_self_hosted_mode() {
-        info!(
-            "Per-wallet sync target: {}s (self-hosted mode)",
-            config.sync_interval()
-        );
-    } else {
-        let intervals = config.tier_sync_intervals();
-        info!(
-            "Sync intervals: Personal={}s, Team={}s (cloud mode)",
-            intervals.personal_secs, intervals.team_secs
-        );
-    }
-
-    info!("Operating mode: {}", config.operating_mode());
-    if config.is_restore_drill() {
-        info!("Restore drill: billing and customer notifications are disabled");
-    }
-
-    match config.btcpay_url() {
-        Some(url) if config.is_btcpay_enabled() => info!("BTCPay Server: enabled ({url})"),
-        _ => info!("BTCPay Server: not configured (donation endpoints disabled)"),
-    }
-}
-
-/// Initializes Stripe when it is the configured cloud billing provider.
-///
-/// A configured but unusable Stripe account is a startup error: running
-/// without billing would silently stop subscription handling.
-async fn init_stripe_billing(
-    config: &AppConfig,
-    app_services: &AppServices,
-    email_service: api::EmailServiceState,
-) -> anyhow::Result<Option<Arc<StripeBilling>>> {
-    if !(config.is_cloud_mode() && config.is_stripe_enabled()) {
-        info!("Stripe billing disabled");
-        return Ok(None);
-    }
-
-    let billing = StripeBilling::new(
-        Arc::new(app_services.metadata_db.clone()),
-        config,
-        email_service,
-    )
-    .await
-    .context(
-        "Stripe billing initialization failed. Check that STRIPE_SECRET_KEY is valid, \
-             STRIPE_WEBHOOK_SECRET is set, and Stripe products have metadata.tier set to \
-             'personal' or 'team'",
-    )?;
-    info!("Stripe billing initialized");
-    Ok(Some(Arc::new(billing)))
+    info!("Per-wallet sync target: {}s", config.sync_interval());
 }

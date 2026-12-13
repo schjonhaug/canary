@@ -14,18 +14,11 @@ Electrum server, records their transactions in SQLite and notifies each
 wallet's contacts when funds move or a balance threshold is crossed. It never
 holds private keys.
 
-The process runs in one of two operating modes, selected by the required
-`CANARY_MODE` variable (`OperatingMode` in `src/config/types.rs`):
-
-| | `self-hosted` | `cloud` |
-|---|---|---|
-| Users | One built-in admin user | Registered users with email/password and JWT sessions |
-| Providers | ntfy, JSON webhook, Telegram, Nostr DM | Email (Resend), SMS (Twilio), ntfy |
-| Billing | None | Stripe or BTCPay Server, subscription tiers |
-| Sync schedule | One fair queue, `CANARY_SYNC_INTERVAL` per wallet | One loop per subscription tier |
-
-`CANARY_RESTORE_DRILL` is an additional switch for restore testing that
-disables billing and customer notifications.
+The backend runs in self-hosted mode only: one built-in admin account,
+self-hosted notification providers (ntfy, JSON webhook, Telegram, Nostr DM),
+and a single fair wallet sync queue (`CANARY_SYNC_INTERVAL` per wallet).
+Setting `CANARY_MODE` to anything other than `self-hosted` (or leaving it
+unset) fails startup with a clear error.
 
 ## Process layout
 
@@ -35,19 +28,17 @@ arguments and the environment, and calls `canary::app::run`.
 
 `app::run` (`src/app/mod.rs`) assembles the application:
 
-1. Validates the configuration for the selected mode. Configuration is read
-   once into `AppConfig` (`src/config/`); the only other environment read is
-   the file-logging switch in `app/logging.rs`, which runs before
-   configuration is parsed.
+1. Validates the configuration. Configuration is read once into `AppConfig`
+   (`src/config/`); the only other environment read is the file-logging switch
+   in `app/logging.rs`, which runs before configuration is parsed.
 2. Creates the `TransactionNotification` broadcast channel (capacity 100).
 3. Builds `WalletManager`, which connects to Electrum, opens the metadata
    database (running migrations), and loads active wallets into memory.
 4. Builds `AppServices`, the bundle the HTTP layer uses: the `MetadataDb` and
    a `WalletCreationService`. Handlers do not need the wallet manager's
    in-memory wallets, so they do not get it.
-5. Starts the exchange rate refresh task, registers notification providers
-   (`app/providers.rs`), initialises Stripe in cloud mode and seeds demo
-   wallets (`app/demo.rs`) when the demo user exists.
+5. Starts the exchange rate refresh task and registers notification providers
+   (`app/providers.rs`).
 6. Spawns the background tasks below, then binds `CANARY_BIND_ADDRESS` and
    serves the router.
 
@@ -55,13 +46,11 @@ Background tasks (`src/app/tasks.rs` unless noted):
 
 | Task | What it does |
 |---|---|
-| Wallet sync | Self-hosted: `WalletManager::run_self_hosted_sync_queue` (`wallet/scheduler.rs`), an oldest-first due-time queue. Cloud: one `interval` loop per `SubscriptionTier` calling `sync_tier_parallel` (`wallet/tier_sync.rs`, up to 10 wallets at once). |
+| Wallet sync | `WalletManager::run_self_hosted_sync_queue` (`wallet/scheduler.rs`), an oldest-first due-time queue. |
 | Block header sync | Polls the Electrum chain tip and stores it in the metadata DB. |
 | Session cleanup | Deletes expired login sessions every hour. |
 | Notification dispatcher | `app/dispatcher.rs`; consumes the broadcast channel. |
-| Subscription limits | Cloud only; re-applies tier limits for every account once at startup. |
 | Startup checks | `MetadataDb::run_startup_checks`; logs database integrity problems. |
-| Email queue worker | Cloud only; `email_queue.rs`, a rate-limited batching queue that the email provider writes to. |
 
 ### HTTP layer
 
@@ -69,21 +58,18 @@ Background tasks (`src/app/tasks.rs` unless noted):
 implements `FromRef` for each part, so handlers and extractors take only what
 they need (`State<AppServicesState>`, `State<ConfigState>` and so on). All
 routes are nested under `/api`. The route table is split into one small
-function per area (`auth_routes`, `wallet_routes`, `billing_routes` and so on)
-that are merged into a single router. Stripe, BTCPay webhook and donation
-routes are only mounted when that integration is configured.
+function per area (`auth_routes`, `wallet_routes`, `contact_routes`, and so on)
+that are merged into a single router.
 
 Two layers wrap the router: a CORS layer restricted to the configured frontend
 origins, and `validate_browser_origin`, which rejects unsafe-method requests
-whose `Origin`/`Referer` does not match a configured frontend origin. In
-self-hosted mode it also accepts same-origin requests that arrive through the
-frontend proxy. Requests without an origin and without a session cookie, such
-as provider webhooks and bearer-token clients, are not affected.
+whose `Origin`/`Referer` does not match a configured frontend origin (while
+accepting same-origin requests that arrive through the frontend proxy).
+Requests without an origin and without a session cookie, such as bearer-token
+clients, are not affected.
 
-Handlers live in `src/handlers/`, one file per domain; the two largest are
-directories split by flow: `handlers/auth/` (registration, login, password
-reset, sessions, cookies, rate limits) and `handlers/billing/` (status,
-checkout, Stripe and BTCPay webhooks). The `AuthenticatedUser`
+Handlers live in `src/handlers/`, one file per domain, with `handlers/auth/`
+split by flow (login, sessions, cookies, rate limits). The `AuthenticatedUser`
 extractor (`src/extractors/auth.rs`) validates the JWT from the `HttpOnly`
 cookie or the `Authorization` header. Request and response DTOs are in
 `src/models/`.
@@ -111,8 +97,7 @@ cookie or the `Authorization` header. Request and response DTOs are in
    - filters contacts by their per-event settings
    - calls every registered NotificationProvider
        |
-       +--> ntfy, webhook, Telegram, Nostr   (self-hosted)
-       +--> email queue, Twilio SMS, ntfy    (cloud)
+       +--> ntfy, webhook, Telegram, Nostr DM
        |
        v
  notification_logs table (one row per delivery attempt)
@@ -138,22 +123,20 @@ below).
 Publishing to the channel never fails a sync. If the dispatcher falls behind,
 the channel drops the oldest events and the dispatcher logs how many it lost.
 
-The dispatcher builds the ntfy provider per user, because self-hosted users
-can point Canary at their own ntfy server and credentials. It writes every
-delivery attempt, successful or not, to `notification_logs`, and tracks
-consecutive SMS and email failures (`notification_failure_tracker.rs`) to
-alert the operator through `admin_notifications.rs`.
+The dispatcher builds the ntfy provider per user, because users can point
+Canary at their own ntfy server and credentials. It writes every delivery
+attempt, successful or not, to `notification_logs`.
 
 `src/electrum.rs` wraps `bdk_electrum`. `ElectrumClientManager` owns the
-current connection, reconnects after transport errors, coordinates reconnects
-across parallel syncs and counts consecutive failures for alerting.
-`src/electrum_history/` adds a `SubscriptionHistoryClient` adapter used in
-self-hosted mode: it subscribes to script hashes and only refetches history for
-scripts whose status changed, with a periodic revalidation, so recurring syncs
-against a home node do not re-query every revealed script. `cache.rs` holds the
-history cache that outlives individual connections, `client.rs` the adapter
-and its subscriptions, `history.rs` the batch history lookup, and `api.rs`
-forwards the rest of `ElectrumApi` to the wrapped client.
+current connection, reconnects after transport errors, and coordinates
+reconnects across parallel syncs.
+`src/electrum_history/` adds a `SubscriptionHistoryClient` adapter: it
+subscribes to script hashes and only refetches history for scripts whose status
+changed, with a periodic revalidation, so recurring syncs against a home node
+do not re-query every revealed script. `cache.rs` holds the history cache that
+outlives individual connections, `client.rs` the adapter and its subscriptions,
+`history.rs` the batch history lookup, and `api.rs` forwards the rest of
+`ElectrumApi` to the wrapped client.
 
 ## Storage
 
@@ -166,14 +149,13 @@ There are two kinds of SQLite file, both under
   so different wallets sync in parallel.
 - **The metadata database**, `metadata.sqlite`. Everything Canary owns:
   users, sessions, wallets, contacts and their notification methods,
-  transactions, balance alerts, notification logs, billing state and
-  settings. It is accessed only through `MetadataDb` (`src/metadata/`), which
-  wraps an r2d2 pool (16 connections, WAL, foreign keys on, 5 s busy timeout).
-  Its methods are split into one `impl MetadataDb` block per table group; the
-  user and contact queries are directories split by responsibility
-  (`metadata/user/`: accounts, sessions, tokens, lockout, preferences,
-  subscriptions, checkouts and BTCPay and Stripe events; `metadata/contact/`:
-  reads, writes, duplicates, verification and OTP rate limits).
+  transactions, balance alerts, notification logs, and settings. It is accessed
+  only through `MetadataDb` (`src/metadata/`), which wraps an r2d2 pool (16
+  connections, WAL, foreign keys on, 5 s busy timeout). Its methods are split
+  into one `impl MetadataDb` block per table group; the user and contact
+  queries are directories split by responsibility (`metadata/user/`: accounts,
+  seed, sessions, lockout, preferences; `metadata/contact/`: reads, writes,
+  duplicates).
 
 rusqlite and r2d2 are synchronous, and a query can block on disk I/O or on
 the busy timeout. Running them on a tokio worker would stall every other task
@@ -200,9 +182,9 @@ tests are in `tests/migrations_tests.rs`.
   `Client` carries a status, an optional machine-readable `error_code` that the
   frontend translates, and a message; `RateLimited` adds `Retry-After`;
   `Internal` logs its source and returns only a fixed message; `Opaque` is a
-  500 whose cause is never logged because it may contain customer or billing
-  identifiers. `OrInternal::or_internal` converts any error into `Internal`,
-  so database and provider details never reach the client.
+  500 whose cause is never logged because it may contain sensitive identifiers.
+  `OrInternal::or_internal` converts any error into `Internal`, so database and
+  provider details never reach the client.
 - **Electrum.** `src/electrum/error.rs` defines `ElectrumError` with
   `thiserror`. `ElectrumError::kind()` classifies a failure (`Transport`,
   `Timeout`, `Server` and so on) from the typed `electrum_client::Error` and
@@ -235,16 +217,8 @@ for it. `WalletSyncService` instead queries Electrum directly with
 database. The doc comment on `script_from_watch_descriptor` in
 `src/sync/address_watch.rs` records why `bdk_chain`'s `SpkTxOutIndex`/`IndexedTxGraph` was not used. Since
 the stored descriptors are already standard, a move to BDK wallets later would
-need no data migration. Several users watching the same address share one
+need no data migration. Multiple wallets watching the same address share one
 Electrum query per sync.
-
-**Vendored `postcard`.** `phonenumber` enables `postcard`'s default
-`heapless-cas` feature, which pulls in the unmaintained `atomic-polyfill`
-crate (RUSTSEC-2023-0089). Cargo cannot disable another crate's additive
-features, so `Cargo.toml` patches `postcard` to `vendor/postcard`, a copy of
-the crates.io release with only the default feature list changed.
-[`vendor/postcard/CANARY-PATCH.md`](vendor/postcard/CANARY-PATCH.md) explains
-how to refresh or remove it.
 
 **Hand-rolled migration runner.** Migrations run one statement at a time
 rather than through `execute_batch`. That lets the runner skip a
@@ -262,28 +236,24 @@ statement. That FFI call is the only `unsafe` block in the crate
 |---|---|
 | `main.rs` | Process setup; calls `app::run` |
 | `lib.rs` | Crate root: module declarations, i18n setup, re-exports |
-| `app/` | Assembly (`mod.rs`), background tasks, dispatcher, provider registration, demo seeding, logging |
-| `config/` | `AppConfig`: loading from CLI arguments and the environment (`load.rs`), integration settings, ntfy trust, mode and network types |
+| `app/` | Assembly (`mod.rs`), background tasks, dispatcher, provider registration, logging |
+| `config/` | `AppConfig`: loading from CLI arguments and the environment (`load.rs`), integration settings, ntfy trust, network types |
 | `api.rs` | Router and per-area route tables, `AppState`, `AppServices`, CORS and origin checks |
-| `handlers/` | HTTP handlers by domain (`auth/` and `billing/` are directories), `ApiError` |
+| `handlers/` | HTTP handlers by domain (`auth/` is a directory), `ApiError` |
 | `extractors/` | `AuthenticatedUser` extractor |
-| `models/` | Request/response DTOs and validators |
-| `wallet/` | `WalletManager` (`manager.rs`), wallet creation, BDK persistence, self-hosted scheduler, cloud tier sync, subscription limits, cleanup |
+| `models/` | Request and response DTOs |
+| `wallet/` | `WalletManager` (`manager.rs`), wallet creation, BDK persistence, sync scheduler, cleanup |
 | `sync/` | `WalletSyncService`: descriptor sync, transaction reconciliation, RBF/CPFP, historical import, balance alerts, address watches |
 | `electrum.rs`, `electrum/error.rs` | Electrum client, `ElectrumClientManager` reconnection, typed `ElectrumError` |
-| `electrum_history/` | Subscription-based history cache for self-hosted syncs |
+| `electrum_history/` | Subscription-based history cache for wallet syncs |
 | `metadata/` | `MetadataDb`, the pool and `with_conn`, queries split by table group (`user/` and `contact/` are directories); integrity checks |
 | `migrations.rs` | SQL migration runner |
 | `notifications.rs` | `NotificationProvider` trait, `NotificationManager`, contact filtering |
-| `ntfy_provider.rs`, `webhook_provider.rs`, `telegram_provider.rs`, `email_provider.rs`, `twilio_provider.rs` | Notification providers |
+| `ntfy_provider.rs`, `webhook_provider.rs`, `telegram_provider.rs` | Notification providers |
 | `nostr_provider/` | Nostr DM provider: sender keys, NIP-17/NIP-04 mode, relays, recipients, typed `NostrError` |
 | `test_notification.rs` | Test-send copy and saved-contact test configuration |
 | `message_formatter.rs`, `locales/` | Localised notification text (`rust-i18n`) |
-| `email_queue.rs`, `email_service.rs` | Email delivery queue and transactional email |
-| `notification_failure_tracker.rs`, `admin_notifications.rs` | Provider failure tracking and operator alerts |
-| `auth.rs`, `admin_mfa.rs`, `rate_limit.rs` | Sessions and JWTs, admin second factor, in-memory rate-limit fallback |
-| `subscription.rs` | Tiers, limits and subscription activity |
-| `stripe_billing/`, `stripe_client_service.rs`, `btcpay_client.rs` | Stripe billing (pricing, checkout, webhooks, trial emails), Stripe REST client, BTCPay client |
+| `auth.rs`, `rate_limit.rs` | Sessions and JWTs, in-memory rate-limit fallback |
 | `outbound_target.rs` | SSRF policy for outbound HTTP (ntfy, webhooks) |
 | `exchange_rates.rs` | Fiat exchange rate refresh |
 | `tls.rs` | rustls crypto provider installation |

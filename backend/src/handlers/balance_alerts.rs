@@ -3,8 +3,8 @@
 use super::error::{ApiError, ApiResult, OrInternal};
 use crate::api::AppServicesState;
 use crate::exchange_rates;
-use crate::extractors::{AuthenticatedUser, require_non_demo};
-use crate::handlers::helpers::{verify_wallet_access, verify_wallet_read_access};
+use crate::extractors::AuthenticatedUser;
+use crate::handlers::helpers::verify_wallet_access;
 use crate::metadata::{BalanceAlert, BalanceAlertType, CreateBalanceAlertInput};
 use crate::models::{BalanceAlertsResponse, CreateBalanceAlertRequest};
 use crate::utils::amount::{btc_to_sats, sats_to_btc};
@@ -33,7 +33,7 @@ pub async fn get_wallet_balance_alerts(
     Path(checksum): Path<String>,
     State(app_services): State<AppServicesState>,
 ) -> ApiResult<Json<BalanceAlertsResponse>> {
-    verify_wallet_read_access(&app_services, &user, &checksum, "Database error").await?;
+    verify_wallet_access(&app_services, &user, &checksum, "Database error").await?;
 
     let alerts = app_services
         .metadata_db
@@ -50,7 +50,6 @@ pub async fn validate_wallet_balance_alert(
     State(app_services): State<AppServicesState>,
     Json(request): Json<CreateBalanceAlertRequest>,
 ) -> ApiResult<StatusCode> {
-    require_non_demo(&user)?;
     let wallet = verify_wallet_access(&app_services, &user, &checksum, "Database error").await?;
 
     validate_balance_alert_request(
@@ -255,7 +254,6 @@ pub async fn create_wallet_balance_alert(
     State(app_services): State<AppServicesState>,
     Json(request): Json<CreateBalanceAlertRequest>,
 ) -> ApiResult<Json<BalanceAlert>> {
-    require_non_demo(&user)?;
     let wallet = verify_wallet_access(&app_services, &user, &checksum, "Database error").await?;
 
     let Some(contact_id) = request.contact_id.as_deref() else {
@@ -309,8 +307,6 @@ pub async fn delete_balance_alert(
     Path(alert_id): Path<String>,
     State(app_services): State<AppServicesState>,
 ) -> ApiResult<(StatusCode, &'static str)> {
-    require_non_demo(&user)?;
-
     let alert = app_services
         .metadata_db
         .get_balance_alert_by_id(&alert_id)

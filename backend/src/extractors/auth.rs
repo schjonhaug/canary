@@ -1,16 +1,16 @@
 //! Custom Axum extractors for authentication
 
 use crate::api::AppServicesState;
-use crate::auth::{AuthError, AuthUser, authenticate_user_with_token};
+use crate::auth::{AuthError, AuthUser, authenticate_user};
 use crate::config::AppConfig;
-use crate::handlers::{ApiError, ApiResult, extract_token_from_cookies};
+use crate::handlers::{ApiError, extract_token_from_cookies};
 use axum::{
     extract::{FromRef, FromRequestParts},
     http::{StatusCode, request::Parts},
 };
 use std::sync::Arc;
 
-/// Custom extractor that validates authentication for both cloud and self-hosted modes.
+/// Custom extractor that requires a signed-in session.
 ///
 /// Validates the JWT token from `HttpOnly` cookie (preferred) or Authorization header.
 ///
@@ -46,7 +46,7 @@ where
             .headers
             .get("authorization")
             .and_then(|h| h.to_str().ok());
-        let (user, token_hash) = authenticate_user_with_token(
+        let user = authenticate_user(
             &app_services.metadata_db,
             auth_header,
             cookie_token.as_deref(),
@@ -61,46 +61,6 @@ where
                 ApiError::internal("Authentication service unavailable", inner)
             }
         })?;
-        if config.is_cloud_mode()
-            && user.is_admin
-            && !crate::admin_mfa::session_is_recent(
-                &app_services.metadata_db,
-                config.admin_mfa_secrets_file(),
-                &user.user_id,
-                &token_hash,
-            )
-            .await
-            .unwrap_or(false)
-        {
-            return Err(ApiError::unauthorized(
-                "admin_reauthentication_required",
-                "Sign in again with your password and authenticator code.",
-            ));
-        }
         Ok(AuthenticatedUser(user))
-    }
-}
-
-/// Guard that rejects demo users from performing write operations.
-///
-/// Returns an error response if the user is a demo account.
-///
-/// # Usage
-/// ```rust,ignore
-/// async fn my_handler(
-///     AuthenticatedUser(user): AuthenticatedUser,
-/// ) -> ApiResult<StatusCode> {
-///     require_non_demo(&user)?;
-///     // Continue with the operation
-/// }
-/// ```
-pub fn require_non_demo(user: &AuthUser) -> ApiResult<()> {
-    if user.is_demo {
-        Err(ApiError::forbidden(
-            "demo_read_only",
-            "Demo account is read-only. Sign up to create your own wallet at https://canarybitcoin.com",
-        ))
-    } else {
-        Ok(())
     }
 }

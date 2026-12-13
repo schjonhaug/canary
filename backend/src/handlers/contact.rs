@@ -2,22 +2,17 @@
 
 use crate::api::AppServicesState;
 use crate::config::AppConfig;
-use crate::extractors::{AuthenticatedUser, require_non_demo};
+use crate::extractors::AuthenticatedUser;
 use crate::handlers::error::{ApiError, ApiResult, OrInternal};
-use crate::handlers::helpers::{
-    ResourceLimit, check_resource_limit, get_user_or_error, reject_nostr_in_cloud_mode,
-    reject_telegram_if_unconfigured, reject_telegram_in_cloud_mode, reject_webhook_in_cloud_mode,
-    require_recent_verification, verify_wallet_access, verify_wallet_read_access,
-};
+use crate::handlers::helpers::{reject_telegram_if_unconfigured, verify_wallet_access};
 use crate::metadata::{
     Contact, ContactNotificationSettings, NotificationContentFields, ProviderType,
 };
 use crate::models::{
     CreateContactResponse, CreateContactWithMethodsRequest, NotificationMethodRequest,
-    UpdateContactRequest, validate_phone_number,
+    UpdateContactRequest,
 };
 use crate::nostr_provider::normalize_nostr_recipient_or_error;
-use crate::stripe_billing::StripeBilling;
 use crate::telegram_provider::validate_telegram_chat_id;
 use crate::webhook_provider::validate_webhook_url;
 use axum::{
@@ -28,9 +23,6 @@ use axum::{
 use std::sync::Arc;
 use tracing::info;
 
-/// Type alias for Stripe billing state
-pub type StripeBillingState = Option<Arc<StripeBilling>>;
-
 /// A validated notification method, before content-field defaults are applied.
 type ProcessedMethod = (
     ProviderType,
@@ -38,47 +30,6 @@ type ProcessedMethod = (
     bool,
     Option<NotificationContentFields>,
 );
-
-/// Validates and normalizes a phone number.
-pub(super) fn normalize_phone(phone: &str) -> ApiResult<String> {
-    validate_phone_number(phone).map_err(|e| ApiError::bad_request("invalid_phone_number", e))
-}
-
-/// Normalizes an email address and applies a basic format check.
-pub(super) fn normalize_email(email: &str) -> ApiResult<String> {
-    let email = email.trim().to_lowercase();
-    if !email.contains('@') || email.len() < 5 {
-        return Err(ApiError::bad_request(
-            "invalid_email_format",
-            "Invalid email address format",
-        ));
-    }
-    Ok(email)
-}
-
-/// Whether the user already verified `target` for another wallet.
-///
-/// A failed lookup counts as unverified, so the caller falls back to requiring
-/// an OTP for this wallet.
-pub(super) async fn is_verified_for_user(
-    app_services: &AppServicesState,
-    user_id: &str,
-    provider_type: &str,
-    target: &str,
-) -> bool {
-    app_services
-        .metadata_db
-        .is_notification_target_verified_for_user(user_id, provider_type, target)
-        .await
-        .unwrap_or_else(|e| {
-            tracing::warn!(
-                error = %e,
-                provider_type,
-                "Failed to check cross-wallet verification, requiring OTP"
-            );
-            false
-        })
-}
 
 /// Validates an ntfy topic (1-64 chars, alphanumeric and dashes)
 fn validate_ntfy_topic(topic: &str) -> ApiResult<String> {
@@ -116,9 +67,8 @@ fn normalize_telegram(target: &str) -> ApiResult<String> {
 async fn validated_target(method: &NotificationMethodRequest) -> ApiResult<String> {
     let target = &method.notification_target;
     match method.provider_type {
-        ProviderType::Sms => normalize_phone(target),
+        ProviderType::Sms | ProviderType::Email => Err(legacy_provider_unavailable()),
         ProviderType::Ntfy => validate_ntfy_topic(target),
-        ProviderType::Email => normalize_email(target),
         ProviderType::Nostr => normalize_nostr(target),
         ProviderType::Webhook => validate_webhook_url(target)
             .await
@@ -127,14 +77,12 @@ async fn validated_target(method: &NotificationMethodRequest) -> ApiResult<Strin
     }
 }
 
-/// Rejects providers that are only available in self-hosted mode.
-fn reject_unavailable_provider(provider_type: &ProviderType, config: &AppConfig) -> ApiResult<()> {
-    match provider_type {
-        ProviderType::Nostr => reject_nostr_in_cloud_mode(config),
-        ProviderType::Webhook => reject_webhook_in_cloud_mode(config),
-        ProviderType::Telegram => reject_telegram_in_cloud_mode(config),
-        ProviderType::Sms | ProviderType::Ntfy | ProviderType::Email => Ok(()),
-    }
+/// SMS and email delivery were removed together with the hosted mode.
+fn legacy_provider_unavailable() -> ApiError {
+    ApiError::bad_request(
+        "provider_unavailable",
+        "SMS and email notifications are no longer available",
+    )
 }
 
 /// Whether `method` targets something other than the contact's existing
@@ -151,74 +99,23 @@ fn has_method_changed(existing: &Contact, method: &NotificationMethodRequest) ->
     let target = &method.notification_target;
     // Compare normalized strings for providers with canonical target forms.
     let new_normalized = match method.provider_type {
-        ProviderType::Sms => validate_phone_number(target).unwrap_or_else(|_| target.clone()),
-        ProviderType::Email => target.trim().to_lowercase(),
         ProviderType::Nostr => normalize_nostr(target)?,
         ProviderType::Telegram => normalize_telegram(target)?,
-        ProviderType::Ntfy | ProviderType::Webhook => target.clone(),
+        ProviderType::Sms | ProviderType::Email | ProviderType::Ntfy | ProviderType::Webhook => {
+            target.clone()
+        }
     };
     Ok(existing_method.notification_target != new_normalized)
 }
 
-/// Requires that an SMS or email target was verified, either for another of
-/// the user's wallets or recently for this one. Other providers need no
-/// verification.
-async fn require_verified_target(
-    app_services: &AppServicesState,
-    user_id: &str,
-    wallet_checksum: &str,
-    provider_type: &ProviderType,
-    target: &str,
-    is_update: bool,
-) -> ApiResult<()> {
-    let (code, message, error_message) = match (provider_type, is_update) {
-        (ProviderType::Sms, false) => (
-            "phone_not_verified",
-            "Phone number must be verified before adding contact",
-            "Failed to check phone verification",
-        ),
-        (ProviderType::Sms, true) => (
-            "phone_not_verified",
-            "Phone number must be verified before updating contact",
-            "Failed to check phone verification",
-        ),
-        (ProviderType::Email, false) => (
-            "email_not_verified_contact",
-            "Email address must be verified before adding contact",
-            "Failed to check email verification",
-        ),
-        (ProviderType::Email, true) => (
-            "email_not_verified_contact",
-            "Email address must be verified before updating contact",
-            "Failed to check email verification",
-        ),
-        _ => return Ok(()),
-    };
-
-    if is_verified_for_user(app_services, user_id, provider_type.as_str(), target).await {
-        return Ok(());
-    }
-    // SECURITY: Check if this target was recently verified for THIS wallet
-    require_recent_verification(
-        app_services,
-        wallet_checksum,
-        target,
-        code,
-        message,
-        error_message,
-    )
-    .await
-}
-
 /// Validates the requested notification methods.
 ///
-/// `existing` is the contact being updated, or `None` when creating one. On
-/// update, only changed targets need fresh verification.
+/// `existing` is the contact being updated, or `None` when creating one.
+/// Contacts saved by older versions may hold SMS or email methods; an update
+/// may keep such a method unchanged, but no request can add or change one.
 async fn process_notification_methods(
     app_services: &AppServicesState,
     config: &AppConfig,
-    user_id: &str,
-    wallet_checksum: &str,
     methods: &[NotificationMethodRequest],
     legacy_transaction_balance: bool,
     existing: Option<&Contact>,
@@ -236,26 +133,15 @@ async fn process_notification_methods(
         });
         let provider_type = &method.provider_type;
 
-        reject_unavailable_provider(provider_type, config)?;
-        if *provider_type == ProviderType::Telegram && method_changed(method)? {
-            reject_telegram_if_unconfigured(app_services, config).await?;
-        }
-        let target = validated_target(method).await?;
-        // SECURITY: SMS and email targets must be verified, unless an update
-        // keeps them unchanged.
-        if matches!(provider_type, ProviderType::Sms | ProviderType::Email)
-            && method_changed(method)?
-        {
-            require_verified_target(
-                app_services,
-                user_id,
-                wallet_checksum,
-                provider_type,
-                &target,
-                existing.is_some(),
-            )
-            .await?;
-        }
+        let is_legacy_provider = matches!(provider_type, ProviderType::Sms | ProviderType::Email);
+        let target = if is_legacy_provider && !method_changed(method)? {
+            method.notification_target.clone()
+        } else {
+            if *provider_type == ProviderType::Telegram && method_changed(method)? {
+                reject_telegram_if_unconfigured(app_services, config).await?;
+            }
+            validated_target(method).await?
+        };
 
         processed_methods.push((
             provider_type.clone(),
@@ -310,14 +196,11 @@ pub async fn create_wallet_contact(
     AuthenticatedUser(user): AuthenticatedUser,
     Path(wallet_checksum): Path<String>,
     State(app_services): State<AppServicesState>,
-    State(stripe_billing): State<StripeBillingState>,
     State(config): State<Arc<AppConfig>>,
     Json(payload): Json<CreateContactWithMethodsRequest>,
 ) -> ApiResult<(StatusCode, Json<CreateContactResponse>)> {
-    let _ = stripe_billing; // Used for state extraction pattern consistency
     let start_time = std::time::Instant::now();
 
-    require_non_demo(&user)?;
     verify_wallet_access(
         &app_services,
         &user,
@@ -326,30 +209,9 @@ pub async fn create_wallet_contact(
     )
     .await?;
 
-    // Get user's subscription tier and check contact limit
-    let user_record = get_user_or_error(
-        &app_services,
-        &user.user_id,
-        Some("user_not_found"),
-        "User not found",
-        "Failed to get user information",
-    )
-    .await?;
-    check_resource_limit(
-        &app_services,
-        config.as_ref(),
-        &user_record,
-        ResourceLimit::Contact {
-            wallet_checksum: &wallet_checksum,
-        },
-    )
-    .await?;
-
     let processed_methods = process_notification_methods(
         &app_services,
         config.as_ref(),
-        &user.user_id,
-        &wallet_checksum,
         &payload.notification_methods,
         payload.include_wallet_balance_in_tx_notifications,
         None,
@@ -410,7 +272,6 @@ pub async fn delete_wallet_contact(
 ) -> ApiResult<StatusCode> {
     let start_time = std::time::Instant::now();
 
-    require_non_demo(&user)?;
     verify_wallet_access(&app_services, &user, &wallet_checksum, "Database error").await?;
 
     let delete_result = app_services
@@ -441,7 +302,6 @@ pub async fn update_wallet_contact(
 ) -> ApiResult<Json<Contact>> {
     let start_time = std::time::Instant::now();
 
-    require_non_demo(&user)?;
     verify_wallet_access(
         &app_services,
         &user,
@@ -464,8 +324,6 @@ pub async fn update_wallet_contact(
     let processed_methods = process_notification_methods(
         &app_services,
         config.as_ref(),
-        &user.user_id,
-        &wallet_checksum,
         &payload.notification_methods,
         legacy_transaction_balance,
         Some(&existing_contact),
@@ -556,7 +414,7 @@ pub async fn get_wallet_contacts(
 ) -> ApiResult<Json<Vec<Contact>>> {
     let start_time = std::time::Instant::now();
 
-    verify_wallet_read_access(
+    verify_wallet_access(
         &app_services,
         &user,
         &wallet_checksum,

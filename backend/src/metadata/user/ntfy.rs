@@ -55,7 +55,7 @@ impl MetadataDb {
 
 #[cfg(test)]
 mod tests {
-    use crate::config::{AppConfig, NetworkConfig, OperatingMode};
+    use crate::config::{AppConfig, NetworkConfig};
     use crate::metadata::MetadataDb;
 
     #[tokio::test]
@@ -66,7 +66,6 @@ mod tests {
             None,
             "127.0.0.1:3000".to_string(),
             directory.path().to_str().unwrap().to_string(),
-            OperatingMode::SelfHosted,
             None,
             None,
         );

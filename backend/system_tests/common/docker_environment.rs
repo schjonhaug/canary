@@ -5,9 +5,8 @@
     reason = "each system test binary uses a different subset of the shared harness"
 )]
 use canary::api::AppServices;
-use canary::config::{AppConfig, NetworkConfig, OperatingMode};
+use canary::config::{AppConfig, NetworkConfig};
 use canary::metadata::{MetadataDb, TransactionNotification, TransactionWithWallet};
-use canary::subscription::SubscriptionTier;
 use canary::wallet::WalletManager;
 use serde_json::{self, Value};
 use std::fs;
@@ -114,9 +113,8 @@ impl IsolatedTestEnvironment {
             None,
             "127.0.0.1:3000".to_string(),
             temp_path.clone(),
-            OperatingMode::SelfHosted, // Self-hosted mode for simpler testing without Stripe
             None,
-            None, // No JWT secret needed for self-hosted mode
+            None,
         );
 
         let metadata_db = MetadataDb::new(db_path.to_str().unwrap(), &test_config).await?;
@@ -207,9 +205,7 @@ impl IsolatedTestEnvironment {
 
         // CRITICAL: Do an initial sync to ensure historical transactions are properly processed
         // This prevents the first test sync from detecting historical transactions as new
-        let _ = wallet_manager
-            .sync_tier_parallel(SubscriptionTier::Team)
-            .await;
+        let _ = wallet_manager.sync_all_wallets_once().await;
         sleep(Duration::from_millis(500)).await;
 
         Ok(IsolatedTestEnvironment {
@@ -269,9 +265,8 @@ impl IsolatedTestEnvironment {
             None,
             "127.0.0.1:3000".to_string(),
             temp_path.clone(),
-            OperatingMode::SelfHosted, // Self-hosted mode for simpler testing without Stripe
             None,
-            None, // No JWT secret needed for self-hosted mode
+            None,
         );
 
         let metadata_db = MetadataDb::new(db_path.to_str().unwrap(), &test_config).await?;
@@ -379,9 +374,7 @@ impl IsolatedTestEnvironment {
 
         // CRITICAL: Do an initial sync to ensure historical transactions are properly processed
         // This prevents the first test sync from detecting historical transactions as new
-        let _ = wallet_manager
-            .sync_tier_parallel(SubscriptionTier::Team)
-            .await;
+        let _ = wallet_manager.sync_all_wallets_once().await;
         sleep(Duration::from_millis(500)).await;
 
         Ok(IsolatedTestEnvironment {
@@ -1280,10 +1273,7 @@ volumes:
     pub async fn sync_and_wait(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         // Wait for mempool propagation before syncing
         sleep(Duration::from_millis(SYNC_WAIT_MS)).await;
-        let _ = self
-            .wallet_manager
-            .sync_tier_parallel(SubscriptionTier::Team)
-            .await;
+        let _ = self.wallet_manager.sync_all_wallets_once().await;
         Ok(())
     }
 
@@ -1296,10 +1286,7 @@ volumes:
             // Wait for mempool propagation before syncing
             sleep(Duration::from_millis(SYNC_WAIT_MS)).await;
 
-            let _result = self
-                .wallet_manager
-                .sync_tier_parallel(SubscriptionTier::Team)
-                .await;
+            let _result = self.wallet_manager.sync_all_wallets_once().await;
 
             // Check if sync was successful by verifying no Electrum errors were logged
             // This is a simple approach - in a more robust implementation, we'd check the actual sync results
@@ -1463,7 +1450,6 @@ volumes:
             None,
             "127.0.0.1:3000".to_string(),
             self.temp_dir.path().to_string_lossy().to_string(),
-            OperatingMode::SelfHosted,
             None,
             None,
         );

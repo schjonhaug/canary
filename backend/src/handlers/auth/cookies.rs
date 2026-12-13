@@ -2,7 +2,6 @@
 //! recognized login-device token.
 
 use super::device::DEVICE_COOKIE_LIFETIME_SECS;
-use crate::config::OperatingMode;
 use axum::http::{HeaderMap, header};
 
 /// Cookie name for storing the JWT token
@@ -12,47 +11,36 @@ const LOGIN_DEVICE_COOKIE_NAME: &str = "login_device";
 /// Path restricting the login-device cookie to the login endpoint alone
 const LOGIN_DEVICE_COOKIE_PATH: &str = "/api/auth/login";
 
-fn secure_attribute(mode: OperatingMode) -> &'static str {
-    if mode == OperatingMode::Cloud {
-        "; Secure"
-    } else {
-        ""
-    }
-}
-
-/// Build an `HttpOnly`, Secure, SameSite=Lax cookie for authentication
-/// Cloud cookies always require HTTPS. Self-hosted mode supports local HTTP.
-/// The cookie expires in 7 days, matching the JWT token expiration
+/// Build an `HttpOnly`, SameSite=Lax cookie for authentication.
 ///
-/// SameSite=Lax is used because:
-/// - It allows cookies on same-site navigation (clicking links) while blocking cross-site POST
-/// - Works for same-origin deployments (frontend and backend on same domain)
-/// - For cross-origin setups, clients should use the Authorization header with the token from login response
-pub(super) fn build_auth_cookie(token: &str, mode: OperatingMode) -> String {
-    let secure = secure_attribute(mode);
+/// The cookie has no `Secure` attribute because node dashboards commonly serve
+/// Canary over plain HTTP on the local network. It expires in 7 days, matching
+/// the JWT expiration.
+///
+/// SameSite=Lax allows the cookie on same-site navigation while blocking
+/// cross-site POSTs. Cross-origin clients use the Authorization header with
+/// the token from the login response instead.
+pub(super) fn build_auth_cookie(token: &str) -> String {
     format!(
-        "{}={}; HttpOnly; SameSite=Lax; Path=/; Max-Age={}{}",
+        "{}={}; HttpOnly; SameSite=Lax; Path=/; Max-Age={}",
         AUTH_COOKIE_NAME,
         token,
         7 * 24 * 60 * 60, // 7 days in seconds
-        secure
     )
 }
 
 /// Build an `HttpOnly` login-device cookie scoped to `/api/auth/login`.
 ///
-/// Cloud cookies always require HTTPS; self-hosted mode supports local HTTP.
-pub(super) fn build_login_device_cookie(token: &str, mode: OperatingMode) -> String {
-    let secure = secure_attribute(mode);
+/// The cookie has no `Secure` attribute so local HTTP node dashboards work.
+pub(super) fn build_login_device_cookie(token: &str) -> String {
     format!(
-        "{LOGIN_DEVICE_COOKIE_NAME}={token}; HttpOnly; SameSite=Lax; Path={LOGIN_DEVICE_COOKIE_PATH}; Max-Age={DEVICE_COOKIE_LIFETIME_SECS}{secure}"
+        "{LOGIN_DEVICE_COOKIE_NAME}={token}; HttpOnly; SameSite=Lax; Path={LOGIN_DEVICE_COOKIE_PATH}; Max-Age={DEVICE_COOKIE_LIFETIME_SECS}"
     )
 }
 
 /// Build a cookie that clears the auth token (for logout)
-pub(super) fn build_clear_auth_cookie(mode: OperatingMode) -> String {
-    let secure = secure_attribute(mode);
-    format!("{AUTH_COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0{secure}")
+pub(super) fn build_clear_auth_cookie() -> String {
+    format!("{AUTH_COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0")
 }
 
 fn extract_cookie_values<'a>(
@@ -92,53 +80,32 @@ mod tests {
         build_auth_cookie, build_clear_auth_cookie, build_login_device_cookie,
         extract_login_device_cookies, extract_token_from_cookies,
     };
-    use crate::config::OperatingMode;
     use axum::http::{HeaderMap, HeaderValue, header};
 
     #[test]
-    fn cloud_authentication_and_logout_cookies_always_require_https() {
+    fn authentication_and_logout_cookies_support_local_http() {
         for cookie in [
-            build_auth_cookie("synthetic-token", OperatingMode::Cloud),
-            build_clear_auth_cookie(OperatingMode::Cloud),
+            build_auth_cookie("synthetic-token"),
+            build_clear_auth_cookie(),
         ] {
             let attributes: Vec<_> = cookie.split("; ").collect();
-            assert!(attributes.contains(&"Secure"));
+            assert!(!attributes.contains(&"Secure"));
             assert!(attributes.contains(&"HttpOnly"));
             assert!(attributes.contains(&"SameSite=Lax"));
             assert!(attributes.contains(&"Path=/"));
         }
-        assert!(build_clear_auth_cookie(OperatingMode::Cloud).contains("Max-Age=0"));
+        assert!(build_clear_auth_cookie().contains("Max-Age=0"));
     }
 
     #[test]
-    fn self_hosted_authentication_and_logout_support_local_http() {
-        for cookie in [
-            build_auth_cookie("synthetic-token", OperatingMode::SelfHosted),
-            build_clear_auth_cookie(OperatingMode::SelfHosted),
-        ] {
-            assert!(!cookie.split("; ").any(|attribute| attribute == "Secure"));
-            assert!(cookie.contains("HttpOnly"));
-        }
-    }
-
-    #[test]
-    fn login_device_cookie_is_scoped_to_login_endpoint_and_matches_mode_security() {
-        let cloud_cookie = build_login_device_cookie("synthetic-device", OperatingMode::Cloud);
-        let cloud_attributes: Vec<_> = cloud_cookie.split("; ").collect();
-        assert!(cloud_attributes.contains(&"login_device=synthetic-device"));
-        assert!(cloud_attributes.contains(&"HttpOnly"));
-        assert!(cloud_attributes.contains(&"SameSite=Lax"));
-        assert!(cloud_attributes.contains(&"Path=/api/auth/login"));
-        assert!(cloud_attributes.contains(&"Secure"));
-
-        let self_hosted_cookie =
-            build_login_device_cookie("synthetic-device", OperatingMode::SelfHosted);
-        let self_hosted_attributes: Vec<_> = self_hosted_cookie.split("; ").collect();
-        assert!(self_hosted_attributes.contains(&"login_device=synthetic-device"));
-        assert!(self_hosted_attributes.contains(&"HttpOnly"));
-        assert!(self_hosted_attributes.contains(&"SameSite=Lax"));
-        assert!(self_hosted_attributes.contains(&"Path=/api/auth/login"));
-        assert!(!self_hosted_attributes.contains(&"Secure"));
+    fn login_device_cookie_is_scoped_to_login_endpoint_and_supports_local_http() {
+        let cookie = build_login_device_cookie("synthetic-device");
+        let attributes: Vec<_> = cookie.split("; ").collect();
+        assert!(attributes.contains(&"login_device=synthetic-device"));
+        assert!(attributes.contains(&"HttpOnly"));
+        assert!(attributes.contains(&"SameSite=Lax"));
+        assert!(attributes.contains(&"Path=/api/auth/login"));
+        assert!(!attributes.contains(&"Secure"));
     }
 
     #[test]

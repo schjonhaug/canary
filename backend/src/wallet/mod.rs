@@ -2,19 +2,16 @@
 //! BDK wallets in memory and running the background sync schedules.
 //!
 //! [`WalletCreationService`] adds wallets for the HTTP layer. [`WalletManager`]
-//! owns the in-memory BDK wallets, the self-hosted fair sync queue, the
-//! cloud tier-parallel sync, subscription limit enforcement and the cleanup of
+//! owns the in-memory BDK wallets, the fair sync queue and the cleanup of
 //! deleted wallets.
 
 mod cleanup;
 mod creation;
 #[cfg(unix)]
 mod fs;
-mod limits;
 mod manager;
 mod persistence;
 mod scheduler;
-mod tier_sync;
 
 #[cfg(test)]
 mod tests;

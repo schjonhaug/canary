@@ -1,9 +1,9 @@
 //! Response DTOs for API endpoints
 
-use crate::metadata::{BalanceAlert, SubscriptionStatus, WalletMetadata};
+use crate::metadata::{BalanceAlert, WalletMetadata};
 use crate::nostr_provider::NostrDmMode;
 use crate::notifications::ProviderInfo;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 // ============================
 // DATABASE HEALTH & INTEGRITY
@@ -170,56 +170,9 @@ pub struct ProvidersResponse {
 }
 
 #[derive(Serialize)]
-pub struct ContactFormResponse {
-    /// Success message
-    pub message: String,
-}
-
-#[derive(Serialize)]
 pub struct BalanceAlertsResponse {
     /// List of balance alerts for the wallet
     pub alerts: Vec<BalanceAlert>,
-}
-
-#[derive(Deserialize, Serialize)]
-pub struct VerifyContactResponse {
-    pub valid: bool,
-    pub message: String,
-}
-
-#[derive(Serialize)]
-pub struct BillingTierLimits {
-    pub max_wallets: i32,             // -1 for unlimited
-    pub max_contacts_per_wallet: i32, // -1 for unlimited
-    pub sync_interval_seconds: u64,
-}
-
-#[derive(Serialize)]
-pub struct BillingStatusResponse {
-    /// User ID
-    pub user_id: String,
-    /// Current subscription tier
-    pub subscription_tier: String,
-    /// Effective subscription status; an ended trial is reported as `expired`
-    pub subscription_status: SubscriptionStatus,
-    /// Trial end date (if in trial)
-    pub trial_ends_at: Option<String>,
-    /// Subscription started date (if active)
-    pub subscription_started_at: Option<String>,
-    /// Subscription end date (for cancelled subscriptions)
-    pub subscription_ends_at: Option<String>,
-    /// Active billing provider for cloud mode
-    pub billing_provider: Option<String>,
-    /// Whether the current provider supports in-app management links
-    pub can_manage_billing: bool,
-    /// Stripe customer ID
-    pub stripe_customer_id: Option<String>,
-    /// Current wallet count
-    pub wallet_count: usize,
-    /// Current contact count across all wallets
-    pub contact_count: usize,
-    /// Subscription tier limits
-    pub limits: BillingTierLimits,
 }
 
 #[derive(Serialize)]

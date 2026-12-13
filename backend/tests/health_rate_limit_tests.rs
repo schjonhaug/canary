@@ -5,7 +5,6 @@ use axum::{
     http::{HeaderMap, Request, StatusCode, header},
 };
 use bdk_wallet::rusqlite::{Connection, params};
-use canary::config::OperatingMode;
 use common::{
     TEST_JWT_SECRET, TestApp, body_to_json, create_self_hosted_admin_session, create_session,
     self_hosted_admin_token, test_config, test_token,
@@ -16,12 +15,7 @@ use tower::ServiceExt;
 
 async fn create_self_hosted_test_app() -> TestApp {
     let temp_dir = tempdir().unwrap();
-    let config = test_config(
-        temp_dir.path(),
-        OperatingMode::SelfHosted,
-        None,
-        Some(TEST_JWT_SECRET),
-    );
+    let config = test_config(temp_dir.path(), None, Some(TEST_JWT_SECRET));
     let test_app = TestApp::new(temp_dir, config, false).await;
     create_self_hosted_admin_session(&test_app.app_services, TEST_JWT_SECRET).await;
     test_app
@@ -117,14 +111,7 @@ async fn limiter_backend_failure_uses_per_user_per_scope_fallback() {
     let secondary_user_id = test_app
         .app_services
         .metadata_db
-        .create_user(
-            secondary_email,
-            "hash",
-            Some("Secondary Admin"),
-            true,
-            None,
-            None,
-        )
+        .create_user(secondary_email, "hash", Some("Secondary Admin"), None, None)
         .await
         .unwrap();
     let secondary_token = test_token(TEST_JWT_SECRET, &secondary_user_id, secondary_email, true);

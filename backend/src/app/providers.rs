@@ -1,38 +1,30 @@
-//! Registration of the notification providers available in each operating mode.
+//! Registration of the notification providers.
 
 use crate::config::AppConfig;
-use crate::email_provider::EmailProvider;
-use crate::email_queue::{self, EmailQueueConfig};
-use crate::email_service::EmailConfig;
 use crate::metadata::MetadataDb;
 use crate::nostr_provider::{NostrProvider, ensure_nostr_sender_keys};
 use crate::notifications::NotificationManager;
 use crate::ntfy_provider::{NtfyAuth, NtfyProvider};
 use crate::telegram_provider::TelegramProvider;
-use crate::twilio_provider::TwilioProvider;
 use crate::webhook_provider::WebhookProvider;
 use std::sync::Arc;
-use tracing::{error, info, warn};
+use tracing::{error, info};
 
-/// Builds a [`NotificationManager`] with every provider that is enabled and
-/// configured for the current operating mode.
+/// Builds a [`NotificationManager`] with every enabled and configured
+/// provider: ntfy, webhooks, Telegram and Nostr.
 ///
-/// Self-hosted installs use local channels (ntfy, webhooks, Telegram, Nostr).
-/// Cloud installs use email and SMS, plus ntfy when enabled.
+/// Contacts stored by older versions may still hold SMS or email methods. No
+/// provider is registered for those, so dispatch skips them.
 pub async fn build_notification_manager(
     config: &AppConfig,
     metadata_db: &MetadataDb,
 ) -> NotificationManager {
     let mut manager = NotificationManager::new();
-    if config.is_self_hosted_mode() {
-        register_self_hosted_providers(&mut manager, config, metadata_db).await;
-    } else {
-        register_cloud_providers(&mut manager, config);
-    }
+    register_providers(&mut manager, config, metadata_db).await;
     manager
 }
 
-async fn register_self_hosted_providers(
+async fn register_providers(
     manager: &mut NotificationManager,
     config: &AppConfig,
     metadata_db: &MetadataDb,
@@ -46,10 +38,8 @@ async fn register_self_hosted_providers(
     info!("Registering webhook notification provider");
     manager.register_provider(Arc::new(WebhookProvider::new()));
 
-    if let Some(telegram) = TelegramProvider::for_self_hosted(metadata_db.clone(), config) {
-        info!("Registering Telegram notification provider");
-        manager.register_provider(Arc::new(telegram));
-    }
+    info!("Registering Telegram notification provider");
+    manager.register_provider(Arc::new(TelegramProvider::new(metadata_db.clone(), config)));
 
     match ensure_nostr_sender_keys(metadata_db).await {
         Ok(nostr_keys) => {
@@ -66,41 +56,5 @@ async fn register_self_hosted_providers(
             "Failed to initialize Nostr notification provider; Nostr contacts will not receive \
              notifications until key initialization succeeds: {e}"
         ),
-    }
-}
-
-fn register_cloud_providers(manager: &mut NotificationManager, config: &AppConfig) {
-    if config.is_ntfy_enabled() {
-        info!("Registering ntfy notification provider");
-        manager.register_provider(Arc::new(NtfyProvider::with_trusted_auth(
-            &config.ntfy_server_url(),
-            NtfyAuth::None,
-        )));
-    }
-
-    if config.is_twilio_enabled() {
-        if let Some(twilio) = TwilioProvider::from_config(config) {
-            info!("Registering Twilio SMS notification provider");
-            manager.register_provider(Arc::new(twilio));
-        } else {
-            warn!(
-                "Twilio is enabled but TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN or \
-                 TWILIO_SENDER_ID is missing; SMS notifications are disabled"
-            );
-        }
-    }
-
-    if config.is_email_enabled() {
-        // The queue worker must be running before the provider can enqueue mail.
-        match EmailQueueConfig::from_config(config).and_then(email_queue::start_email_queue_worker)
-        {
-            Ok(()) => {
-                info!("Registering email notification provider (rate-limited queue)");
-                manager.register_provider(Arc::new(EmailProvider::new(
-                    EmailConfig::from_config(config).is_ok(),
-                )));
-            }
-            Err(e) => warn!("Email notifications are disabled: {e}"),
-        }
     }
 }

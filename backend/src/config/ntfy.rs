@@ -11,10 +11,6 @@ impl AppConfig {
     }
 
     fn single_detected_ntfy_server(&self) -> Option<&NtfyServerConfig> {
-        if !self.is_self_hosted_mode() {
-            return None;
-        }
-
         match self.ntfy_servers.as_slice() {
             [server] => Some(server),
             servers if servers.len() > 1 => {
@@ -37,13 +33,6 @@ impl AppConfig {
         }
     }
 
-    /// Check if ntfy provider should be enabled
-    pub fn is_ntfy_enabled(&self) -> bool {
-        // ntfy is always available except during isolated restore drills.
-        // Self-hosted mode may also register local-only providers.
-        !self.is_restore_drill()
-    }
-
     /// Get the default ntfy server URL.
     /// Detected self-hosted integrations take precedence over environment fallback.
     pub fn ntfy_server_url(&self) -> String {
@@ -57,21 +46,14 @@ impl AppConfig {
     /// Check whether a URL is one of the currently detected self-hosted ntfy servers.
     pub fn is_detected_ntfy_server_url(&self, server_url: &str) -> bool {
         let normalized_server_url = server_url.trim().trim_end_matches('/');
-        self.is_self_hosted_mode()
-            && self
-                .ntfy_servers
-                .iter()
-                .any(|server| server.base_url.trim_end_matches('/') == normalized_server_url)
+        self.ntfy_servers
+            .iter()
+            .any(|server| server.base_url.trim_end_matches('/') == normalized_server_url)
     }
 
-    /// Private ntfy destinations are supported on every self-hosted deployment.
+    /// Private ntfy destinations are supported on every deployment.
     pub fn ntfy_outbound_policy(&self) -> crate::outbound_target::OutboundTargetPolicy {
-        use crate::outbound_target::OutboundTargetPolicy;
-        if self.is_self_hosted_mode() {
-            OutboundTargetPolicy::SelfHostedNtfy
-        } else {
-            OutboundTargetPolicy::PublicOnly
-        }
+        crate::outbound_target::OutboundTargetPolicy::SelfHostedNtfy
     }
 
     pub fn ntfy_provider(
@@ -125,11 +107,9 @@ impl AppConfig {
             return None;
         }
 
-        let matches_managed_server = self.is_self_hosted_mode()
-            && self.ntfy_servers.iter().any(|server| {
-                server.managed_auth
-                    && server.base_url.trim_end_matches('/') == normalized_server_url
-            });
+        let matches_managed_server = self.ntfy_servers.iter().any(|server| {
+            server.managed_auth && server.base_url.trim_end_matches('/') == normalized_server_url
+        });
 
         if matches_managed_server {
             self.managed_ntfy_access_token

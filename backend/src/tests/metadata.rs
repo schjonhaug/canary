@@ -1,9 +1,8 @@
-use crate::config::{AppConfig, NetworkConfig, OperatingMode};
+use crate::config::{AppConfig, NetworkConfig};
 use crate::metadata::{
-    BalanceAlertType, BtcPayEventApplyResult, BtcPaySubscriptionEventParams,
-    ContactNotificationSettings, CreateBalanceAlertInput, EventType, Language, MetadataDb,
-    NotificationContentFields, NotificationDeliveryStatus, ProviderType, SubscriptionStatus,
-    SubscriptionUpdateParams, TransactionInsert, TransactionStatus, WalletStatus, WalletType,
+    BalanceAlertType, ContactNotificationSettings, CreateBalanceAlertInput, EventType, Language,
+    MetadataDb, NotificationContentFields, NotificationDeliveryStatus, ProviderType,
+    TransactionInsert, TransactionPageRequest, TransactionStatus, WalletStatus, WalletType,
 };
 use tempfile::tempdir;
 
@@ -17,9 +16,8 @@ async fn create_test_db() -> (MetadataDb, tempfile::TempDir) {
         Some("tcp://127.0.0.1:50001".to_string()),
         "127.0.0.1:3000".to_string(),
         temp_dir.path().to_string_lossy().to_string(),
-        OperatingMode::SelfHosted,
         None,
-        None, // No JWT secret needed for self-hosted mode
+        None,
     );
 
     let db = MetadataDb::new(db_path.to_str().unwrap(), &test_config)
@@ -38,7 +36,6 @@ async fn test_delete_wallet_contact_authorization() {
             "test@example.com",
             "hashedpassword",
             Some("Test User"),
-            true,
             None, // preferred_currency
             None, // preferred_language
         )
@@ -49,7 +46,6 @@ async fn test_delete_wallet_contact_authorization() {
             "other@example.com",
             "hashedpassword",
             Some("Other User"),
-            true,
             None, // preferred_currency
             None, // preferred_language
         )
@@ -114,7 +110,6 @@ async fn test_update_contact_preserves_matching_notification_method_ids() {
             "owner@example.com",
             "hashedpassword",
             Some("Owner"),
-            true,
             None,
             None,
         )
@@ -240,7 +235,6 @@ async fn test_legacy_wallet_level_balance_alerts_remain_active_and_manageable() 
             "owner@example.com",
             "hashedpassword",
             Some("Owner"),
-            true,
             None,
             None,
         )
@@ -325,7 +319,6 @@ async fn test_wallet_status_accepts_failed_and_rejects_invalid_statuses() {
             "wallet-status@example.com",
             "hashedpassword",
             Some("Wallet Status"),
-            true,
             None,
             None,
         )
@@ -366,7 +359,6 @@ async fn test_failed_wallets_do_not_count_toward_wallet_limit() {
             "wallet-count@example.com",
             "hashedpassword",
             Some("Wallet Count"),
-            true,
             None,
             None,
         )
@@ -404,81 +396,6 @@ async fn test_failed_wallets_do_not_count_toward_wallet_limit() {
 }
 
 #[tokio::test]
-async fn test_failed_wallets_do_not_consume_active_limit_slots() {
-    let (db, _temp_dir) = create_test_db().await;
-
-    let user_id = db
-        .create_user(
-            "wallet-active-count@example.com",
-            "hashedpassword",
-            Some("Wallet Active Count"),
-            true,
-            None,
-            None,
-        )
-        .await
-        .unwrap();
-
-    let failed_wallet_checksum = db
-        .insert_wallet("Failed Wallet", "descriptor_failed_active_count", &user_id)
-        .await
-        .unwrap();
-    db.update_wallet_status(&failed_wallet_checksum, WalletStatus::Failed)
-        .await
-        .unwrap();
-
-    tokio::time::sleep(tokio::time::Duration::from_millis(10)).await;
-
-    let ready_wallet_checksum = db
-        .insert_wallet("Ready Wallet", "descriptor_ready_active_count", &user_id)
-        .await
-        .unwrap();
-    db.update_wallet_status(&ready_wallet_checksum, WalletStatus::Ready)
-        .await
-        .unwrap();
-
-    let wallets = db
-        .get_wallets_for_user_oldest_first(&user_id)
-        .await
-        .unwrap();
-
-    let wallet_limit = 1;
-    let mut active_wallet_count = 0;
-    let mut non_failed_wallet_count = 0;
-    for wallet in &wallets {
-        let (should_be_active, _) = crate::subscription::wallet_active_limit_decision(
-            wallet.status,
-            wallet_limit,
-            &mut active_wallet_count,
-            &mut non_failed_wallet_count,
-        );
-        db.update_wallet_active_status(&wallet.checksum, should_be_active)
-            .await
-            .unwrap();
-    }
-
-    let failed_wallet = db
-        .get_wallet_by_checksum(&failed_wallet_checksum)
-        .await
-        .unwrap()
-        .expect("failed wallet should exist");
-    let ready_wallet = db
-        .get_wallet_by_checksum(&ready_wallet_checksum)
-        .await
-        .unwrap()
-        .expect("ready wallet should exist");
-
-    assert!(
-        !failed_wallet.is_active,
-        "failed wallets should not be active"
-    );
-    assert!(
-        ready_wallet.is_active,
-        "ready wallet should stay active even when an older wallet failed"
-    );
-}
-
-#[tokio::test]
 async fn test_wallet_status_if_not_deleted_does_not_overwrite_deleted_wallets() {
     let (db, _temp_dir) = create_test_db().await;
 
@@ -487,7 +404,6 @@ async fn test_wallet_status_if_not_deleted_does_not_overwrite_deleted_wallets() 
             "wallet-status-deleted@example.com",
             "hashedpassword",
             Some("Deleted Wallet Status"),
-            true,
             None,
             None,
         )
@@ -533,7 +449,6 @@ async fn test_delete_wallet_contact_nonexistent() {
             "test@example.com",
             "hashedpassword",
             Some("Test User"),
-            true,
             None, // preferred_currency
             None, // preferred_language
         )
@@ -562,7 +477,6 @@ async fn test_delete_wallet_contact_wrong_wallet() {
             "user1@example.com",
             "hashedpassword",
             Some("User 1"),
-            true,
             None, // preferred_currency
             None, // preferred_language
         )
@@ -573,7 +487,6 @@ async fn test_delete_wallet_contact_wrong_wallet() {
             "user2@example.com",
             "hashedpassword",
             Some("User 2"),
-            true,
             None, // preferred_currency
             None, // preferred_language
         )
@@ -627,7 +540,6 @@ async fn test_get_user_preferred_language_default() {
             "test@example.com",
             "hashedpassword",
             Some("Test User"),
-            false,
             None, // preferred_currency
             None, // preferred_language - not set
         )
@@ -653,7 +565,6 @@ async fn test_get_user_preferred_language_norwegian() {
             "nordic@example.com",
             "hashedpassword",
             Some("Nordic User"),
-            false,
             None,       // preferred_currency
             Some("nb"), // preferred_language - Norwegian (Bokmål)
         )
@@ -679,7 +590,6 @@ async fn test_get_user_preferred_language_japanese() {
             "japan@example.com",
             "hashedpassword",
             Some("Japanese User"),
-            false,
             None,       // preferred_currency
             Some("ja"), // preferred_language - Japanese
         )
@@ -704,7 +614,6 @@ async fn test_transaction_ordering_expression_index_is_applied() {
             "perf@example.com",
             "hashedpassword",
             Some("Perf User"),
-            true,
             None,
             None,
         )
@@ -831,7 +740,6 @@ async fn test_update_user_preferred_tx_explorer_id() {
             "explorer@example.com",
             "hashedpassword",
             Some("Explorer User"),
-            false,
             None,
             None,
         )
@@ -866,351 +774,6 @@ async fn test_update_user_preferred_tx_explorer_id() {
     );
 }
 
-// Unit tests for Language::twilio_locale()
-
-#[test]
-fn test_twilio_locale_english() {
-    assert_eq!(Language::English.twilio_locale(), "en");
-}
-
-#[test]
-fn test_twilio_locale_norwegian() {
-    assert_eq!(Language::Norwegian.twilio_locale(), "nb");
-}
-
-#[test]
-fn test_twilio_locale_spanish() {
-    assert_eq!(Language::Spanish.twilio_locale(), "es");
-}
-
-#[test]
-fn test_twilio_locale_portuguese() {
-    // Twilio uses lowercase "pt-br" unlike BCP 47 "pt-BR"
-    assert_eq!(Language::Portuguese.twilio_locale(), "pt-br");
-}
-
-#[test]
-fn test_twilio_locale_german() {
-    assert_eq!(Language::German.twilio_locale(), "de");
-}
-
-#[test]
-fn test_twilio_locale_french() {
-    assert_eq!(Language::French.twilio_locale(), "fr");
-}
-
-#[test]
-fn test_twilio_locale_japanese() {
-    assert_eq!(Language::Japanese.twilio_locale(), "ja");
-}
-
-#[test]
-fn test_twilio_locale_danish() {
-    assert_eq!(Language::Danish.twilio_locale(), "da");
-}
-
-#[test]
-fn test_twilio_locale_swedish() {
-    assert_eq!(Language::Swedish.twilio_locale(), "sv");
-}
-
-#[test]
-fn test_twilio_locale_all_languages_are_valid() {
-    // Verify all locales are non-empty and valid Twilio locale format
-    let languages = [
-        Language::English,
-        Language::Norwegian,
-        Language::Spanish,
-        Language::Portuguese,
-        Language::German,
-        Language::French,
-        Language::Japanese,
-        Language::Danish,
-        Language::Swedish,
-    ];
-
-    for lang in languages {
-        let locale = lang.twilio_locale();
-        assert!(
-            !locale.is_empty(),
-            "Locale should not be empty for {lang:?}"
-        );
-        assert!(
-            locale.chars().all(|c| c.is_ascii_lowercase() || c == '-'),
-            "Locale should be lowercase ASCII for {lang:?}: {locale}"
-        );
-    }
-}
-
-// ============================
-// Cross-wallet verification tests
-// ============================
-
-use crate::metadata::TransactionPageRequest;
-
-#[tokio::test]
-async fn test_cross_wallet_verification_same_user_sms() {
-    let (db, _temp_dir) = create_test_db().await;
-
-    // Create user with two wallets
-    let user_id = db
-        .create_user(
-            "test@example.com",
-            "hashedpassword",
-            Some("Test User"),
-            true,
-            None,
-            None,
-        )
-        .await
-        .unwrap();
-
-    let wallet1_checksum = db
-        .insert_wallet("Wallet 1", "descriptor1", &user_id)
-        .await
-        .unwrap();
-    let wallet2_checksum = db
-        .insert_wallet("Wallet 2", "descriptor2", &user_id)
-        .await
-        .unwrap();
-
-    let phone = "+4712345678";
-
-    // Initially, phone should not be verified for user
-    let result = db
-        .is_notification_target_verified_for_user(&user_id, "sms", phone)
-        .await
-        .unwrap();
-    assert!(!result, "Phone should not be verified initially");
-
-    // Add contact with phone to wallet1
-    db.insert_contact_with_notification_methods(
-        &wallet1_checksum,
-        "Contact 1",
-        vec![(ProviderType::Sms, phone.to_string())],
-    )
-    .await
-    .unwrap();
-
-    // Now phone should be verified for user (can be used on wallet2 without OTP)
-    let result = db
-        .is_notification_target_verified_for_user(&user_id, "sms", phone)
-        .await
-        .unwrap();
-    assert!(
-        result,
-        "Phone should be verified after adding to another wallet"
-    );
-
-    // Verify it works for any wallet owned by this user
-    let _ = wallet2_checksum; // Wallet2 exists but has no contacts yet
-}
-
-#[tokio::test]
-async fn test_cross_wallet_verification_same_user_email() {
-    let (db, _temp_dir) = create_test_db().await;
-
-    // Create user with two wallets
-    let user_id = db
-        .create_user(
-            "test@example.com",
-            "hashedpassword",
-            Some("Test User"),
-            true,
-            None,
-            None,
-        )
-        .await
-        .unwrap();
-
-    let wallet1_checksum = db
-        .insert_wallet("Wallet 1", "descriptor1", &user_id)
-        .await
-        .unwrap();
-
-    let email = "contact@example.com";
-
-    // Initially, email should not be verified for user
-    let result = db
-        .is_notification_target_verified_for_user(&user_id, "email", email)
-        .await
-        .unwrap();
-    assert!(!result, "Email should not be verified initially");
-
-    // Add contact with email to wallet1
-    db.insert_contact_with_notification_methods(
-        &wallet1_checksum,
-        "Contact 1",
-        vec![(ProviderType::Email, email.to_string())],
-    )
-    .await
-    .unwrap();
-
-    // Now email should be verified for user
-    let result = db
-        .is_notification_target_verified_for_user(&user_id, "email", email)
-        .await
-        .unwrap();
-    assert!(
-        result,
-        "Email should be verified after adding to another wallet"
-    );
-}
-
-#[tokio::test]
-async fn test_cross_wallet_verification_different_users() {
-    let (db, _temp_dir) = create_test_db().await;
-
-    // Create two different users
-    let user1_id = db
-        .create_user(
-            "user1@example.com",
-            "hashedpassword",
-            Some("User 1"),
-            true,
-            None,
-            None,
-        )
-        .await
-        .unwrap();
-    let user2_id = db
-        .create_user(
-            "user2@example.com",
-            "hashedpassword",
-            Some("User 2"),
-            true,
-            None,
-            None,
-        )
-        .await
-        .unwrap();
-
-    let wallet1_checksum = db
-        .insert_wallet("Wallet 1", "descriptor1", &user1_id)
-        .await
-        .unwrap();
-
-    let phone = "+4712345678";
-
-    // Add contact with phone to user1's wallet
-    db.insert_contact_with_notification_methods(
-        &wallet1_checksum,
-        "Contact 1",
-        vec![(ProviderType::Sms, phone.to_string())],
-    )
-    .await
-    .unwrap();
-
-    // Phone should be verified for user1
-    let result = db
-        .is_notification_target_verified_for_user(&user1_id, "sms", phone)
-        .await
-        .unwrap();
-    assert!(result, "Phone should be verified for user1");
-
-    // Phone should NOT be verified for user2 (different user)
-    let result = db
-        .is_notification_target_verified_for_user(&user2_id, "sms", phone)
-        .await
-        .unwrap();
-    assert!(
-        !result,
-        "Phone should NOT be verified for different user - security boundary"
-    );
-}
-
-#[tokio::test]
-async fn test_cross_wallet_verification_email_case_insensitive() {
-    let (db, _temp_dir) = create_test_db().await;
-
-    let user_id = db
-        .create_user(
-            "test@example.com",
-            "hashedpassword",
-            Some("Test User"),
-            true,
-            None,
-            None,
-        )
-        .await
-        .unwrap();
-
-    let wallet_checksum = db
-        .insert_wallet("Wallet 1", "descriptor1", &user_id)
-        .await
-        .unwrap();
-
-    // Add contact with lowercase email
-    db.insert_contact_with_notification_methods(
-        &wallet_checksum,
-        "Contact 1",
-        vec![(ProviderType::Email, "contact@example.com".to_string())],
-    )
-    .await
-    .unwrap();
-
-    // Should match with different case
-    let result = db
-        .is_notification_target_verified_for_user(&user_id, "email", "CONTACT@EXAMPLE.COM")
-        .await
-        .unwrap();
-    assert!(result, "Email comparison should be case-insensitive");
-
-    let result = db
-        .is_notification_target_verified_for_user(&user_id, "email", "Contact@Example.Com")
-        .await
-        .unwrap();
-    assert!(result, "Email comparison should be case-insensitive");
-}
-
-#[tokio::test]
-async fn test_cross_wallet_verification_sms_exact_match() {
-    let (db, _temp_dir) = create_test_db().await;
-
-    let user_id = db
-        .create_user(
-            "test@example.com",
-            "hashedpassword",
-            Some("Test User"),
-            true,
-            None,
-            None,
-        )
-        .await
-        .unwrap();
-
-    let wallet_checksum = db
-        .insert_wallet("Wallet 1", "descriptor1", &user_id)
-        .await
-        .unwrap();
-
-    // Add contact with phone in E.164 format
-    db.insert_contact_with_notification_methods(
-        &wallet_checksum,
-        "Contact 1",
-        vec![(ProviderType::Sms, "+4712345678".to_string())],
-    )
-    .await
-    .unwrap();
-
-    // Should match exact E.164 format
-    let result = db
-        .is_notification_target_verified_for_user(&user_id, "sms", "+4712345678")
-        .await
-        .unwrap();
-    assert!(result, "Phone should match with exact E.164 format");
-
-    // Should NOT match with different format (not normalized)
-    let result = db
-        .is_notification_target_verified_for_user(&user_id, "sms", "4712345678")
-        .await
-        .unwrap();
-    assert!(
-        !result,
-        "Phone comparison should be exact match (E.164 format)"
-    );
-}
-
 // ============================
 // Subscription limit tests
 // ============================
@@ -1225,7 +788,6 @@ async fn test_deleted_wallets_excluded_from_subscription_limits() {
             "test@example.com",
             "hashedpassword",
             Some("Test User"),
-            false,
             None,
             None,
         )
@@ -1281,7 +843,6 @@ async fn test_deleted_wallets_do_not_consume_limit_slots() {
             "andreas@example.com",
             "hashedpassword",
             Some("Andreas"),
-            false,
             None,
             None,
         )
@@ -1351,7 +912,6 @@ async fn test_inactive_contacts_do_not_consume_limit_slots() {
             "contacts@example.com",
             "hashedpassword",
             Some("Contacts User"),
-            false,
             None,
             None,
         )
@@ -1430,7 +990,6 @@ async fn test_transaction_ordering_prefers_confirmed_at() {
             "test@example.com",
             "hashedpassword",
             Some("Test User"),
-            true,
             None,
             None,
         )
@@ -1533,7 +1092,6 @@ async fn test_wallet_last_activity_uses_confirmed_at_for_confirmed_transactions(
             "wallet-last-activity@example.com",
             "hashedpassword",
             Some("Test User"),
-            true,
             None,
             None,
         )
@@ -1625,7 +1183,6 @@ async fn test_wallet_last_activity_falls_back_to_first_seen_at_for_pending_trans
             "wallet-pending-last-activity@example.com",
             "hashedpassword",
             Some("Test User"),
-            true,
             None,
             None,
         )
@@ -1676,7 +1233,6 @@ async fn test_transaction_pagination_uses_cursor() {
             "cursor-test@example.com",
             "hashedpassword",
             Some("Test User"),
-            true,
             None,
             None,
         )
@@ -1764,7 +1320,6 @@ async fn test_transaction_pagination_since_timestamp_returns_changed_rows() {
             "since-test@example.com",
             "hashedpassword",
             Some("Test User"),
-            true,
             None,
             None,
         )
@@ -1834,7 +1389,7 @@ async fn test_transaction_pagination_since_timestamp_returns_changed_rows() {
 }
 
 #[tokio::test]
-async fn test_get_wallets_for_tier_sync_uses_transaction_last_activity() {
+async fn test_get_wallets_for_sync_uses_transaction_last_activity() {
     let (db, _temp_dir) = create_test_db().await;
 
     let empty_wallet_checksum = db
@@ -1870,13 +1425,7 @@ async fn test_get_wallets_for_tier_sync_uses_transaction_last_activity() {
     .await
     .unwrap();
 
-    let wallets = db
-        .get_wallets_for_tier_sync(
-            &crate::subscription::SubscriptionTier::Team,
-            &NetworkConfig::Regtest,
-        )
-        .await
-        .unwrap();
+    let wallets = db.get_wallets_for_sync().await.unwrap();
 
     let empty_wallet = wallets
         .iter()
@@ -1901,7 +1450,7 @@ async fn test_get_wallets_for_tier_sync_uses_transaction_last_activity() {
 }
 
 #[tokio::test]
-async fn test_get_wallets_for_tier_sync_excludes_pending_descriptor_wallets() {
+async fn test_get_wallets_for_sync_excludes_pending_descriptor_wallets() {
     let (db, _temp_dir) = create_test_db().await;
 
     let pending_descriptor_checksum = db
@@ -1934,13 +1483,7 @@ async fn test_get_wallets_for_tier_sync_excludes_pending_descriptor_wallets() {
         .await
         .unwrap();
 
-    let wallets = db
-        .get_wallets_for_tier_sync(
-            &crate::subscription::SubscriptionTier::Team,
-            &NetworkConfig::Regtest,
-        )
-        .await
-        .unwrap();
+    let wallets = db.get_wallets_for_sync().await.unwrap();
     let checksums = wallets
         .iter()
         .map(|wallet| wallet.checksum.as_str())
@@ -1973,7 +1516,6 @@ async fn test_include_notifications_batches_correctly() {
             "notif-test@example.com",
             "hashedpassword",
             Some("Test User"),
-            true,
             None,
             None,
         )
@@ -2297,323 +1839,6 @@ async fn test_auth_rate_limit_resets_after_window_expires() {
         db.check_auth_rate_limit("register", "person@example.com", 3, 60)
             .await
             .unwrap()
-    );
-}
-
-#[tokio::test]
-async fn expiring_subscription_clears_stripe_id_without_changing_tier() {
-    let (db, _temp_dir) = create_test_db().await;
-    let user_id = db
-        .create_user(
-            "subscriber@example.com",
-            "hashedpassword",
-            Some("Subscriber"),
-            true,
-            None,
-            None,
-        )
-        .await
-        .unwrap();
-
-    db.update_user_subscription(
-        &user_id,
-        &SubscriptionUpdateParams {
-            subscription_tier: "personal",
-            subscription_status: SubscriptionStatus::Active,
-            stripe_subscription_id: Some("sub_current"),
-            subscription_started_at: None,
-            subscription_ends_at: None,
-            trial_ends_at: None,
-        },
-    )
-    .await
-    .unwrap();
-
-    db.expire_user_subscription(&user_id).await.unwrap();
-
-    let user = db.get_user_by_id(&user_id).await.unwrap().unwrap();
-    assert_eq!(user.subscription_tier.as_str(), "personal");
-    assert_eq!(user.subscription_status, SubscriptionStatus::Expired);
-    assert_eq!(user.stripe_subscription_id, None);
-}
-
-#[tokio::test]
-async fn stripe_webhook_events_are_idempotent_and_ordered() {
-    let (db, _temp_dir) = create_test_db().await;
-    let user_id = db
-        .create_user(
-            "subscriber@example.com",
-            "hashedpassword",
-            None,
-            true,
-            None,
-            None,
-        )
-        .await
-        .unwrap();
-
-    let (first_claim, duplicate_claim) = tokio::join!(
-        db.claim_stripe_webhook_event("evt_1", 200, "customer.subscription.updated"),
-        db.claim_stripe_webhook_event("evt_1", 200, "customer.subscription.updated"),
-    );
-    let first_claim = first_claim.unwrap();
-    let duplicate_claim = duplicate_claim.unwrap();
-    assert_ne!(first_claim.is_some(), duplicate_claim.is_some());
-    let claim_token = first_claim.or(duplicate_claim).unwrap();
-    assert!(
-        db.refresh_stripe_webhook_claim("evt_1", &claim_token)
-            .await
-            .unwrap()
-    );
-    assert!(
-        !db.refresh_stripe_webhook_claim("evt_1", "wrong-token")
-            .await
-            .unwrap()
-    );
-    assert!(
-        db.complete_stripe_webhook_event("evt_1", &claim_token)
-            .await
-            .unwrap()
-    );
-    assert!(db.is_stripe_webhook_event_complete("evt_1").await.unwrap());
-    assert!(
-        db.claim_stripe_webhook_event("evt_1", 200, "customer.subscription.updated")
-            .await
-            .unwrap()
-            .is_none()
-    );
-
-    let failed_claim = db
-        .claim_stripe_webhook_event("evt_failed", 200, "customer.subscription.updated")
-        .await
-        .unwrap()
-        .unwrap();
-    assert!(
-        db.fail_stripe_webhook_event("evt_failed", &failed_claim)
-            .await
-            .unwrap()
-    );
-    assert!(
-        db.claim_stripe_webhook_event("evt_failed", 200, "customer.subscription.updated")
-            .await
-            .unwrap()
-            .is_some()
-    );
-
-    assert!(!db.trial_ending_email_was_sent("evt_failed").await.unwrap());
-    assert!(db.mark_trial_ending_email_sent("evt_failed").await.unwrap());
-    assert!(db.trial_ending_email_was_sent("evt_failed").await.unwrap());
-    assert!(!db.mark_trial_ending_email_sent("evt_failed").await.unwrap());
-
-    let newer = SubscriptionUpdateParams {
-        subscription_tier: "personal",
-        subscription_status: SubscriptionStatus::Active,
-        stripe_subscription_id: Some("sub_new"),
-        subscription_started_at: None,
-        subscription_ends_at: None,
-        trial_ends_at: None,
-    };
-    let older = SubscriptionUpdateParams {
-        subscription_tier: "team",
-        subscription_status: SubscriptionStatus::Expired,
-        stripe_subscription_id: None,
-        subscription_started_at: None,
-        subscription_ends_at: None,
-        trial_ends_at: None,
-    };
-    assert!(
-        db.update_user_subscription_for_stripe_event(&user_id, &newer, 200, "evt_newer", false)
-            .await
-            .unwrap()
-    );
-    assert!(
-        !db.update_user_subscription_for_stripe_event(&user_id, &older, 199, "evt_older", false)
-            .await
-            .unwrap()
-    );
-    let user = db.get_user_by_id(&user_id).await.unwrap().unwrap();
-    assert_eq!(user.subscription_tier.as_str(), "personal");
-    assert_eq!(user.subscription_status, SubscriptionStatus::Active);
-    assert!(db
-        .update_user_subscription_for_stripe_event(&user_id, &newer, 200, "evt_reconciled", true,)
-        .await
-        .unwrap());
-    assert!(
-        db.update_user_subscription_for_stripe_event(
-            &user_id,
-            &newer,
-            200,
-            "evt_reconciled",
-            false
-        )
-        .await
-        .unwrap()
-    );
-
-    let user = db.get_user_by_id(&user_id).await.unwrap().unwrap();
-    assert_eq!(user.subscription_tier.as_str(), "personal");
-    assert_eq!(user.subscription_status, SubscriptionStatus::Active);
-}
-
-#[tokio::test]
-async fn btcpay_events_are_idempotent_ordered_and_bound_to_the_current_checkout() {
-    let (db, _temp_dir) = create_test_db().await;
-    let user_id = db
-        .create_user(
-            "btcpay-subscriber@example.com",
-            "hashedpassword",
-            None,
-            true,
-            None,
-            None,
-        )
-        .await
-        .unwrap();
-
-    db.create_pending_billing_checkout("checkout-old", &user_id, "btcpay", "personal", "monthly")
-        .await
-        .unwrap();
-    db.create_pending_billing_checkout("checkout-new", &user_id, "btcpay", "team", "monthly")
-        .await
-        .unwrap();
-
-    let old_started_at = "2026-08-20T10:00:00+00:00";
-    assert_eq!(
-        db.apply_btcpay_subscription_event(&BtcPaySubscriptionEventParams {
-            delivery_id: "delivery-old-active",
-            event_type: "SubscriberActivated",
-            event_timestamp: 100,
-            event_priority: 1,
-            checkout_token: "checkout-old",
-            customer_id: "customer-old",
-            plan_id: "plan-personal",
-            subscription_tier: "personal",
-            subscription_status: SubscriptionStatus::Active,
-            subscription_started_at: Some(old_started_at),
-            subscription_ends_at: None,
-        })
-        .await
-        .unwrap(),
-        BtcPayEventApplyResult::Applied
-    );
-
-    let new_started_at = "2026-08-20T11:00:00+00:00";
-    assert_eq!(
-        db.apply_btcpay_subscription_event(&BtcPaySubscriptionEventParams {
-            delivery_id: "delivery-new-active",
-            event_type: "SubscriberActivated",
-            // A newer checkout must win even if its provider timestamp is skewed
-            // behind the older subscription's last event.
-            event_timestamp: 99,
-            event_priority: 1,
-            checkout_token: "checkout-new",
-            customer_id: "customer-new",
-            plan_id: "plan-team",
-            subscription_tier: "team",
-            subscription_status: SubscriptionStatus::Active,
-            subscription_started_at: Some(new_started_at),
-            subscription_ends_at: None,
-        })
-        .await
-        .unwrap(),
-        BtcPayEventApplyResult::Applied
-    );
-
-    assert_eq!(
-        db.apply_btcpay_subscription_event(&BtcPaySubscriptionEventParams {
-            delivery_id: "delivery-new-renewed",
-            event_type: "SubscriberCharged",
-            event_timestamp: 102,
-            event_priority: 1,
-            checkout_token: "checkout-new",
-            customer_id: "customer-new",
-            plan_id: "plan-team",
-            subscription_tier: "team",
-            subscription_status: SubscriptionStatus::Active,
-            subscription_started_at: Some("2026-09-20T11:00:00+00:00"),
-            subscription_ends_at: Some("2026-10-20T11:00:00+00:00"),
-        })
-        .await
-        .unwrap(),
-        BtcPayEventApplyResult::Applied
-    );
-
-    let old_disabled = BtcPaySubscriptionEventParams {
-        delivery_id: "delivery-old-disabled",
-        event_type: "SubscriberDisabled",
-        event_timestamp: 200,
-        event_priority: 3,
-        checkout_token: "checkout-old",
-        customer_id: "customer-old",
-        plan_id: "plan-personal",
-        subscription_tier: "personal",
-        subscription_status: SubscriptionStatus::Expired,
-        subscription_started_at: None,
-        subscription_ends_at: None,
-    };
-    assert_eq!(
-        db.apply_btcpay_subscription_event(&old_disabled)
-            .await
-            .unwrap(),
-        BtcPayEventApplyResult::Superseded
-    );
-    assert_eq!(
-        db.apply_btcpay_subscription_event(&old_disabled)
-            .await
-            .unwrap(),
-        BtcPayEventApplyResult::Duplicate
-    );
-
-    assert_eq!(
-        db.apply_btcpay_subscription_event(&BtcPaySubscriptionEventParams {
-            delivery_id: "delivery-new-stale",
-            event_type: "SubscriberCharged",
-            event_timestamp: 100,
-            event_priority: 1,
-            checkout_token: "checkout-new",
-            customer_id: "customer-new",
-            plan_id: "plan-team",
-            subscription_tier: "team",
-            subscription_status: SubscriptionStatus::Active,
-            subscription_started_at: Some(new_started_at),
-            subscription_ends_at: None,
-        })
-        .await
-        .unwrap(),
-        BtcPayEventApplyResult::Stale
-    );
-
-    let user = db.get_user_by_id(&user_id).await.unwrap().unwrap();
-    assert_eq!(user.subscription_tier.as_str(), "team");
-    assert_eq!(user.subscription_status, SubscriptionStatus::Active);
-    assert_eq!(
-        user.subscription_started_at.as_deref(),
-        Some(new_started_at)
-    );
-    assert!(
-        db.get_billing_checkout_by_token("checkout-new")
-            .await
-            .unwrap()
-            .unwrap()
-            .completed_at
-            .is_some()
-    );
-
-    db.pool
-        .get()
-        .unwrap()
-        .execute(
-            "UPDATE pending_billing_checkouts
-             SET expires_at = datetime('now', '-1 day')
-             WHERE token = ?1",
-            ["checkout-new"],
-        )
-        .unwrap();
-    assert!(
-        db.get_pending_billing_checkout("checkout-new")
-            .await
-            .unwrap()
-            .is_some()
     );
 }
 

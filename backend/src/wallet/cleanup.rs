@@ -200,7 +200,7 @@ impl WalletManager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{AppConfig, NetworkConfig, OperatingMode};
+    use crate::config::{AppConfig, NetworkConfig};
     use crate::wallet::tests::{TWO_PATH_DESCRIPTOR, create_persisted_test_wallet, queue_wallet};
     use bdk_wallet::bitcoin::Network;
     use tempfile::TempDir;
@@ -212,7 +212,6 @@ mod tests {
             Some("tcp://127.0.0.1:1".to_string()),
             "127.0.0.1:3000".to_string(),
             directory.path().to_string_lossy().to_string(),
-            OperatingMode::Cloud,
             None,
             Some("test-jwt-secret".to_string()),
         );
@@ -261,7 +260,7 @@ mod tests {
         let manager = test_manager(&directory).await;
         let user_id = manager
             .metadata_db
-            .create_user("cleanup@example.invalid", "hash", None, false, None, None)
+            .create_user("cleanup@example.invalid", "hash", None, None, None)
             .await
             .unwrap();
 
@@ -303,7 +302,7 @@ mod tests {
         let manager = test_manager(&directory).await;
         let user_id = manager
             .metadata_db
-            .create_user("cleanup@example.invalid", "hash", None, false, None, None)
+            .create_user("cleanup@example.invalid", "hash", None, None, None)
             .await
             .unwrap();
 
@@ -347,7 +346,7 @@ mod tests {
         let manager = test_manager(&directory).await;
         let user_id = manager
             .metadata_db
-            .create_user("cleanup@example.invalid", "hash", None, false, None, None)
+            .create_user("cleanup@example.invalid", "hash", None, None, None)
             .await
             .unwrap();
         let checksum = manager

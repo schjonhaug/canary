@@ -2,4 +2,4 @@
 
 mod auth;
 
-pub use auth::{AuthenticatedUser, require_non_demo};
+pub use auth::AuthenticatedUser;

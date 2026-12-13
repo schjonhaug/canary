@@ -4,7 +4,6 @@
 use super::address_watch_sync_targets;
 use super::manager::WalletManager;
 use super::persistence::persist_wallet;
-use crate::config::NetworkConfig;
 use crate::metadata::{WalletMetadata, WalletStatus, WalletType};
 use crate::sync::{AddressWatchSyncResult, DescriptorWalletSyncResult};
 use anyhow::{Result, anyhow};
@@ -247,6 +246,27 @@ impl WalletManager {
         Ok(())
     }
 
+    /// Syncs every wallet in the queue once, oldest first, and returns.
+    ///
+    /// Uses the same work items as [`Self::run_self_hosted_sync_queue`] but
+    /// ignores due times, so callers such as the system tests can drive a full
+    /// pass on demand. A failing item is logged and does not stop the pass.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when deleted wallets cannot be cleaned up or the
+    /// wallets to sync cannot be read.
+    pub async fn sync_all_wallets_once(&self) -> Result<()> {
+        self.cleanup_deleted_wallets().await?;
+        let wallets = self.metadata_db.get_wallets_for_sync().await?;
+        for item in build_self_hosted_queue(wallets) {
+            if let Err(error) = self.sync_self_hosted_work_item(&item).await {
+                warn!("Electrum work item {} failed: {error}", item.key);
+            }
+        }
+        Ok(())
+    }
+
     /// Run the self-hosted oldest-first due-time queue.
     ///
     /// Each successful completion establishes the next target time. Failures are deferred by one
@@ -263,15 +283,7 @@ impl WalletManager {
                 tokio::time::sleep(sync_interval).await;
                 continue;
             }
-            let network_config = NetworkConfig::from_network(self.network);
-            let wallets = match self
-                .metadata_db
-                .get_wallets_for_tier_sync(
-                    &crate::subscription::SubscriptionTier::Team,
-                    &network_config,
-                )
-                .await
-            {
+            let wallets = match self.metadata_db.get_wallets_for_sync().await {
                 Ok(wallets) => wallets,
                 Err(error) => {
                     warn!(

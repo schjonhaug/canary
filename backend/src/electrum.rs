@@ -129,10 +129,9 @@ where
 pub struct ElectrumClient {
     client: Arc<AdapterClient>,
     polling_client: Arc<AdapterClient>,
-    // Subscription-enabled self-hosted clients share one socket and cancellation state between
-    // recurring and polling adapters. Serialize those operations at the client boundary so a
-    // health/header lookup cannot interfere with another worker's cancellation. Cloud clients
-    // keep their existing parallelism and do not allocate this gate.
+    // Subscription-enabled clients share one socket and cancellation state between recurring and
+    // polling adapters. Serialize those operations at the client boundary so a health/header
+    // lookup cannot interfere with another worker's cancellation.
     operation_gate: Option<Arc<Mutex<()>>>,
 }
 
@@ -573,7 +572,7 @@ impl Drop for ReconnectingGuard<'_> {
 /// This manager wraps the `ElectrumClient` and provides:
 /// - Automatic reconnection when the connection dies (broken pipe, etc.)
 /// - Coordination across parallel sync tasks to prevent reconnection storms
-/// - Tracking of consecutive failures for alerting
+/// - Tracking of consecutive reconnection failures
 pub struct ElectrumClientManager {
     /// The current Electrum client (None if disconnected)
     client: RwLock<Option<ElectrumClient>>,
@@ -581,10 +580,8 @@ pub struct ElectrumClientManager {
     url: String,
     /// Flag to prevent concurrent reconnection attempts
     reconnecting: AtomicBool,
-    /// Counter for consecutive reconnection failures (for alerting)
+    /// Counter for consecutive reconnection failures
     consecutive_failures: AtomicU32,
-    /// Flag to track if we've already sent an alert for current outage
-    alert_sent: AtomicBool,
     /// Last error message for diagnostics
     last_error: RwLock<Option<String>>,
     history_cache: SharedHistoryCache,
@@ -613,7 +610,6 @@ impl ElectrumClientManager {
             url: url.to_string(),
             reconnecting: AtomicBool::new(false),
             consecutive_failures: AtomicU32::new(0),
-            alert_sent: AtomicBool::new(false),
             last_error: RwLock::new(None),
             history_cache,
             subscriptions_enabled,
@@ -740,25 +736,6 @@ impl ElectrumClientManager {
         self.consecutive_failures.load(Ordering::SeqCst)
     }
 
-    /// Check if an alert has been sent for the current outage
-    pub fn has_alert_been_sent(&self) -> bool {
-        self.alert_sent.load(Ordering::SeqCst)
-    }
-
-    /// Mark that an alert has been sent (called by notification system)
-    pub fn mark_alert_sent(&self) {
-        self.alert_sent.store(true, Ordering::SeqCst);
-    }
-
-    /// Atomically check if a reconnection notification should be sent.
-    /// Returns true if an alert was previously sent (and atomically resets it to false).
-    /// This prevents race conditions where multiple tasks could send duplicate notifications.
-    pub fn should_send_reconnected_notification(&self) -> bool {
-        self.alert_sent
-            .compare_exchange(true, false, Ordering::SeqCst, Ordering::SeqCst)
-            .is_ok()
-    }
-
     /// Attempt to reconnect. Only one reconnection attempt runs at a time.
     ///
     /// Returns:
@@ -806,7 +783,6 @@ impl ElectrumClientManager {
                 drop(client_guard);
 
                 // Reset failure tracking on success
-                // Note: alert_sent is reset by should_send_reconnected_notification() to avoid race conditions
                 self.consecutive_failures.store(0, Ordering::SeqCst);
                 *self.last_error.write().await = None;
 
@@ -857,7 +833,6 @@ impl ElectrumClientManager {
             url: "mock://test".to_string(),
             reconnecting: AtomicBool::new(false),
             consecutive_failures: AtomicU32::new(0),
-            alert_sent: AtomicBool::new(false),
             last_error: RwLock::new(None),
             history_cache: SharedHistoryCache::default(),
             subscriptions_enabled: false,

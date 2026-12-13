@@ -2,7 +2,6 @@ mod common;
 use common::docker_environment::IsolatedTestEnvironment;
 
 use canary::metadata::{WalletStatus, WalletType};
-use canary::subscription::SubscriptionTier;
 use canary::wallet::WalletCreationService;
 use std::time::Duration;
 use tokio::time::sleep;
@@ -85,9 +84,9 @@ async fn test_unused_bech32_address_watch_becomes_ready_after_empty_sync() {
         );
 
         env.wallet_manager
-            .sync_tier_parallel(SubscriptionTier::Team)
+            .sync_all_wallets_once()
             .await
-            .expect("Failed to sync team wallets while waiting for address watch readiness");
+            .expect("Failed to sync wallets while waiting for address watch readiness");
         sleep(Duration::from_millis(500)).await;
     }
 }

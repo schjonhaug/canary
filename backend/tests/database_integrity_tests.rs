@@ -12,7 +12,6 @@ use axum::{
 use bdk_wallet::rusqlite::{Connection, params};
 use canary::{
     auth::AuthService,
-    config::OperatingMode,
     metadata::{ProviderType, WalletType},
 };
 use common::{
@@ -34,12 +33,7 @@ struct SeededValidRecords {
 /// tests never sync.
 async fn create_test_app() -> TestApp {
     let temp_dir = tempdir().unwrap();
-    let config = test_config(
-        temp_dir.path(),
-        OperatingMode::SelfHosted,
-        None,
-        Some(TEST_SELF_HOSTED_JWT_SECRET),
-    );
+    let config = test_config(temp_dir.path(), None, Some(TEST_SELF_HOSTED_JWT_SECRET));
     let test_app = TestApp::new(temp_dir, config, true).await;
     let app_services = &test_app.app_services;
 
@@ -57,7 +51,6 @@ async fn create_test_app() -> TestApp {
             "regular@example.com",
             "hash",
             Some("Regular User"),
-            true,
             None,
             None,
         )
@@ -157,14 +150,7 @@ async fn seed_valid_records(app: &TestApp) -> SeededValidRecords {
     let user_id = app
         .app_services
         .metadata_db
-        .create_user(
-            "owner@example.com",
-            "hash",
-            Some("Owner"),
-            false,
-            None,
-            None,
-        )
+        .create_user("owner@example.com", "hash", Some("Owner"), None, None)
         .await
         .unwrap();
     let wallet_checksum = app

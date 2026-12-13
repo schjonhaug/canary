@@ -13,14 +13,7 @@ async fn webhook_notification_log_snapshots_store_only_the_origin() {
     let temp_dir = TempDir::new().unwrap();
     let db = self_hosted_metadata_db(&temp_dir).await;
     let user_id = db
-        .create_user(
-            "webhook@example.com",
-            "hash",
-            Some("User"),
-            false,
-            None,
-            None,
-        )
+        .create_user("webhook@example.com", "hash", Some("User"), None, None)
         .await
         .unwrap();
     let wallet_checksum = db

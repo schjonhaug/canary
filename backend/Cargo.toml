@@ -26,14 +26,13 @@ thiserror = "2"
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4.0", features = ["derive"] }
 dotenvy = "0.15"
-phonenumber = "0.3"
 icu = "2"
 fixed_decimal = "0.7"
 writeable = "0.6"
 r2d2 = "0.8"
 r2d2_sqlite = "0.24"
 async-trait = "0.1"
-reqwest = { version = "0.13", features = ["json", "form"] }
+reqwest = { version = "0.13", features = ["json"] }
 url = "2"
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
 base64 = "0.23"
@@ -44,7 +43,6 @@ hmac = "0.13"
 hex = "0.4"
 argon2 = { version = "0.6", features = ["rand_core"] }
 uuid = { version = "1", features = ["v4"] }
-resend-rs = { version = "0.24", default-features = false, features = ["rustls-tls"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"
@@ -57,7 +55,6 @@ unic-langid = "0.9.6"
 nostr-sdk = { version = "0.45.2", default-features = false, features = ["aws_lc_rs", "rustls-tls-native-roots"] }
 nostr = { version = "0.45", features = ["nip04", "nip44", "nip59"] }
 nostr-gossip-memory = "0.45"
-totp-rs = { version = "6", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 # Loopback relay used to verify the production client's NIP-42 authentication.
@@ -149,9 +146,3 @@ required-features = ["system-tests"]
 name = "address_watch_scenarios"
 path = "system_tests/address_watch_scenarios.rs"
 required-features = ["system-tests"]
-
-# phonenumber enables postcard's default `heapless-cas` feature, which pulls in the
-# unmaintained atomic-polyfill crate (RUSTSEC-2023-0089). The vendored copy only
-# changes that default; see vendor/postcard/CANARY-PATCH.md.
-[patch.crates-io]
-postcard = { path = "vendor/postcard" }

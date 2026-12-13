@@ -11,14 +11,7 @@ async fn test_duplicate_email_prevention() {
 
     // Create a test user
     let user_id = metadata_db
-        .create_user(
-            "test@example.com",
-            "hash",
-            Some("Test User"),
-            false,
-            None,
-            None,
-        )
+        .create_user("test@example.com", "hash", Some("Test User"), None, None)
         .await
         .unwrap();
 
@@ -113,14 +106,7 @@ async fn test_duplicate_phone_prevention() {
 
     // Create a test user
     let user_id = metadata_db
-        .create_user(
-            "test@example.com",
-            "hash",
-            Some("Test User"),
-            false,
-            None,
-            None,
-        )
+        .create_user("test@example.com", "hash", Some("Test User"), None, None)
         .await
         .unwrap();
 
@@ -203,14 +189,7 @@ async fn test_ntfy_topics_excluded_from_duplicate_check() {
 
     // Create a test user
     let user_id = metadata_db
-        .create_user(
-            "test@example.com",
-            "hash",
-            Some("Test User"),
-            false,
-            None,
-            None,
-        )
+        .create_user("test@example.com", "hash", Some("Test User"), None, None)
         .await
         .unwrap();
 
@@ -249,14 +228,7 @@ async fn test_telegram_chats_excluded_from_duplicate_check() {
     let metadata_db = self_hosted_metadata_db(&temp_dir).await;
 
     let user_id = metadata_db
-        .create_user(
-            "test@example.com",
-            "hash",
-            Some("Test User"),
-            false,
-            None,
-            None,
-        )
+        .create_user("test@example.com", "hash", Some("Test User"), None, None)
         .await
         .unwrap();
 
@@ -292,14 +264,7 @@ async fn test_duplicate_nostr_recipient_prevention() {
     let metadata_db = self_hosted_metadata_db(&temp_dir).await;
 
     let user_id = metadata_db
-        .create_user(
-            "test@example.com",
-            "hash",
-            Some("Test User"),
-            false,
-            None,
-            None,
-        )
+        .create_user("test@example.com", "hash", Some("Test User"), None, None)
         .await
         .unwrap();
 
@@ -372,14 +337,7 @@ async fn test_mixed_provider_types_allowed() {
 
     // Create a test user
     let user_id = metadata_db
-        .create_user(
-            "test@example.com",
-            "hash",
-            Some("Test User"),
-            false,
-            None,
-            None,
-        )
+        .create_user("test@example.com", "hash", Some("Test User"), None, None)
         .await
         .unwrap();
 
@@ -419,14 +377,7 @@ async fn test_verification_endpoint_rejects_duplicates() {
 
     // Create a test user
     let user_id = metadata_db
-        .create_user(
-            "test@example.com",
-            "hash",
-            Some("Test User"),
-            false,
-            None,
-            None,
-        )
+        .create_user("test@example.com", "hash", Some("Test User"), None, None)
         .await
         .unwrap();
 

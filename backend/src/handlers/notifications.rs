@@ -4,11 +4,8 @@ use super::error::{ApiError, ApiResult, OrInternal};
 use crate::api::AppServicesState;
 use crate::auth::AuthUser;
 use crate::config::AppConfig;
-use crate::extractors::{AuthenticatedUser, require_non_demo};
-use crate::handlers::helpers::{
-    reject_nostr_in_cloud_mode, reject_telegram_if_unconfigured, reject_telegram_in_cloud_mode,
-    reject_webhook_in_cloud_mode,
-};
+use crate::extractors::AuthenticatedUser;
+use crate::handlers::helpers::reject_telegram_if_unconfigured;
 use crate::metadata::{Language, ProviderType};
 use crate::models::{
     NostrSettingsResponse, TelegramSettingsResponse, TestNostrRequest, TestNostrResponse,
@@ -36,20 +33,13 @@ use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use std::sync::Arc;
 use std::time::Instant;
 
-/// Send a test notification to an ntfy topic (self-hosted mode only)
+/// Send a test notification to an ntfy topic
 pub async fn send_test_ntfy_notification(
     AuthenticatedUser(user): AuthenticatedUser,
     State(app_services): State<AppServicesState>,
     State(config): State<Arc<AppConfig>>,
     Json(payload): Json<TestNtfyRequest>,
 ) -> ApiResult<Json<TestNtfyResponse>> {
-    if !config.is_self_hosted_mode() {
-        return Err(ApiError::uncoded(
-            StatusCode::FORBIDDEN,
-            "Test notifications are only available in self-hosted mode",
-        ));
-    }
-
     let topic = payload.topic.trim();
     validate_ntfy_topic(topic)?;
 
@@ -158,16 +148,13 @@ fn ntfy_test_result(error: Option<String>) -> Json<TestNtfyResponse> {
     })
 }
 
-/// Send a test Telegram Bot message when a bot token is configured (self-hosted only).
-/// Cloud mode never exposes Telegram.
+/// Send a test Telegram Bot message when a bot token is configured.
 pub async fn send_test_telegram_notification(
     AuthenticatedUser(user): AuthenticatedUser,
     State(app_services): State<AppServicesState>,
     State(config): State<Arc<AppConfig>>,
     Json(payload): Json<TestTelegramRequest>,
 ) -> ApiResult<Json<TestTelegramResponse>> {
-    require_non_demo(&user)?;
-    reject_telegram_in_cloud_mode(config.as_ref())?;
     reject_telegram_if_unconfigured(&app_services, &config).await?;
 
     let chat_id = validate_telegram_chat_id(&payload.chat_id)
@@ -202,28 +189,24 @@ pub async fn send_test_telegram_notification(
     }))
 }
 
-/// Telegram bot-token Settings (self-hosted only). Never echoes the token.
+/// Telegram bot-token Settings. Never echoes the token.
 pub async fn get_telegram_settings(
     AuthenticatedUser(_user): AuthenticatedUser,
     State(app_services): State<AppServicesState>,
     State(config): State<Arc<AppConfig>>,
 ) -> ApiResult<Json<TelegramSettingsResponse>> {
-    reject_telegram_in_cloud_mode(config.as_ref())?;
-
     Ok(Json(TelegramSettingsResponse {
         configured: is_configured(&app_services.metadata_db, &config).await,
     }))
 }
 
-/// Save or clear the instance Telegram bot token (self-hosted only).
+/// Save or clear the instance Telegram bot token.
 pub async fn update_telegram_settings(
     AuthenticatedUser(_user): AuthenticatedUser,
     State(app_services): State<AppServicesState>,
     State(config): State<Arc<AppConfig>>,
     Json(payload): Json<UpdateTelegramSettingsRequest>,
 ) -> ApiResult<Json<TelegramSettingsResponse>> {
-    reject_telegram_in_cloud_mode(config.as_ref())?;
-
     set_bot_token(&app_services.metadata_db, &payload.bot_token)
         .await
         .or_internal("Failed to save Telegram settings")?;
@@ -232,15 +215,12 @@ pub async fn update_telegram_settings(
     }))
 }
 
-/// Send a versioned JSON test payload to a webhook (self-hosted mode only).
+/// Send a versioned JSON test payload to a webhook.
 pub async fn send_test_webhook_notification(
     AuthenticatedUser(user): AuthenticatedUser,
     State(app_services): State<AppServicesState>,
-    State(config): State<Arc<AppConfig>>,
     Json(payload): Json<TestWebhookRequest>,
 ) -> ApiResult<Json<TestWebhookResponse>> {
-    reject_webhook_in_cloud_mode(config.as_ref())?;
-
     let url = validate_webhook_url(&payload.url)
         .await
         .map_err(|error| ApiError::bad_request("invalid_webhook_url", error))?;
@@ -268,14 +248,11 @@ pub async fn send_test_webhook_notification(
     }))
 }
 
-/// Get the generated Canary Nostr sender public key (self-hosted mode only).
+/// Get the generated Canary Nostr sender public key.
 pub async fn get_nostr_settings(
     AuthenticatedUser(_user): AuthenticatedUser,
     State(app_services): State<AppServicesState>,
-    State(config): State<Arc<AppConfig>>,
 ) -> ApiResult<Json<NostrSettingsResponse>> {
-    reject_nostr_in_cloud_mode(config.as_ref())?;
-
     let keys = nostr_sender_keys(&app_services).await?;
     let dm_mode = nostr_dm_mode(&app_services).await?;
     Ok(Json(NostrSettingsResponse {
@@ -284,15 +261,12 @@ pub async fn get_nostr_settings(
     }))
 }
 
-/// Update Nostr notification settings (self-hosted mode only).
+/// Update Nostr notification settings.
 pub async fn update_nostr_settings(
     AuthenticatedUser(_user): AuthenticatedUser,
     State(app_services): State<AppServicesState>,
-    State(config): State<Arc<AppConfig>>,
     Json(payload): Json<UpdateNostrSettingsRequest>,
 ) -> ApiResult<Json<NostrSettingsResponse>> {
-    reject_nostr_in_cloud_mode(config.as_ref())?;
-
     set_nostr_dm_mode(&app_services.metadata_db, payload.dm_mode)
         .await
         .or_internal("Failed to update Nostr settings")?;
@@ -303,15 +277,13 @@ pub async fn update_nostr_settings(
     }))
 }
 
-/// Send a test Nostr DM to a recipient public key (self-hosted mode only).
+/// Send a test Nostr DM to a recipient public key.
 pub async fn send_test_nostr_notification(
     AuthenticatedUser(user): AuthenticatedUser,
     State(app_services): State<AppServicesState>,
     State(config): State<Arc<AppConfig>>,
     Json(payload): Json<TestNostrRequest>,
 ) -> ApiResult<Json<TestNostrResponse>> {
-    reject_nostr_in_cloud_mode(config.as_ref())?;
-
     let recipient = parse_nostr_recipient_or_error(&payload.recipient)
         .map_err(|error| ApiError::bad_request(error.code(), error.to_string()))?;
     let dm_mode = match payload.dm_mode {

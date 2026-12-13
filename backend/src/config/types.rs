@@ -1,5 +1,5 @@
-//! Value types shared by the configuration: networks, operating modes and
-//! the self-hosted explorer and ntfy server descriptions.
+//! Value types shared by the configuration: networks and the explorer and
+//! ntfy server descriptions.
 
 use anyhow::{Result, anyhow};
 use bdk_wallet::bitcoin::Network;
@@ -9,31 +9,6 @@ use serde::Serialize;
 pub const PUBLIC_NTFY_SERVER_ID: &str = "ntfy-sh";
 pub const STARTOS_NTFY_SERVER_ID: &str = "startos-ntfy";
 pub const UMBREL_NTFY_SERVER_ID: &str = "umbrel-ntfy";
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BillingProvider {
-    Stripe,
-    BtcPay,
-}
-
-impl BillingProvider {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            BillingProvider::Stripe => "stripe",
-            BillingProvider::BtcPay => "btcpay",
-        }
-    }
-}
-
-#[derive(Debug, Clone)]
-pub struct BtcPayPlanConfig {
-    pub offering_id: String,
-    pub personal_plan_id: String,
-    pub team_plan_id: String,
-    pub currency: String,
-    pub personal_monthly_price: i64,
-    pub team_monthly_price: i64,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct TxExplorerConfig {
@@ -183,35 +158,6 @@ impl std::str::FromStr for NetworkConfig {
             _ => Err(anyhow!(
                 "Invalid network: {s}. Valid options: regtest, testnet, mainnet"
             )),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum OperatingMode {
-    Cloud,
-    SelfHosted,
-}
-
-impl std::str::FromStr for OperatingMode {
-    type Err = anyhow::Error;
-
-    fn from_str(s: &str) -> Result<Self> {
-        match s.to_lowercase().as_str() {
-            "cloud" => Ok(OperatingMode::Cloud),
-            "self-hosted" => Ok(OperatingMode::SelfHosted),
-            _ => Err(anyhow!(
-                "Invalid CANARY_MODE: '{s}'. Valid options: cloud, self-hosted"
-            )),
-        }
-    }
-}
-
-impl std::fmt::Display for OperatingMode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            OperatingMode::Cloud => write!(f, "cloud"),
-            OperatingMode::SelfHosted => write!(f, "self-hosted"),
         }
     }
 }

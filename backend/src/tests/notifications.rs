@@ -5,40 +5,14 @@ use crate::metadata::{
 
 // Test language constant for all tests
 const TEST_LANGUAGE: Language = Language::English;
-use crate::email_provider::EmailProvider;
 use crate::notifications::{
     NotificationProvider, NotificationResult, ProviderInfo, contact_allows_notification,
     notification_log_type, notification_methods_for_provider,
 };
 use crate::ntfy_provider::{NtfyAuth, NtfyProvider};
-use crate::twilio_provider::TwilioProvider;
 use async_trait::async_trait;
 use axum::{Router, extract::State, http::HeaderMap, routing::post};
-
-use crate::config::{AppConfig, NetworkConfig, OperatingMode, SecretString, TwilioSettings};
 use std::sync::{Arc, Mutex};
-
-fn cloud_config(twilio: TwilioSettings) -> AppConfig {
-    AppConfig::new_for_test(
-        NetworkConfig::Regtest,
-        None,
-        "127.0.0.1:3000".to_string(),
-        "./database".to_string(),
-        OperatingMode::Cloud,
-        None,
-        None,
-    )
-    .with_twilio(twilio)
-}
-
-fn twilio_test_config() -> AppConfig {
-    cloud_config(TwilioSettings {
-        account_sid: Some("ACtest".to_string()),
-        auth_token: Some(SecretString::new("test")),
-        sender_id: Some("+15551234567".to_string()),
-        verify_service_sid: None,
-    })
-}
 
 fn create_test_transaction(
     transaction_type: EventType,
@@ -463,145 +437,6 @@ async fn test_ntfy_filters_only_ntfy_methods() {
     assert_eq!(method.notification_target, "my-topic");
     assert!(message.contains("0,5 BTC")); // Norwegian formatting
     assert_eq!(results[1].0.notification_target, "second-topic");
-}
-
-#[test]
-fn test_twilio_provider_creation() {
-    let provider = TwilioProvider::from_config(&twilio_test_config());
-    assert!(provider.is_some());
-
-    let provider = provider.unwrap();
-    let info = provider.provider_info();
-    assert_eq!(info.name, "twilio");
-    assert_eq!(info.display_name, "SMS");
-}
-
-#[test]
-fn test_twilio_provider_missing_env() {
-    let provider = TwilioProvider::from_config(&cloud_config(TwilioSettings::default()));
-    assert!(provider.is_none());
-
-    // An incomplete set of credentials does not enable SMS either.
-    let provider = TwilioProvider::from_config(&cloud_config(TwilioSettings {
-        sender_id: None,
-        ..twilio_test_config().twilio().clone()
-    }));
-    assert!(provider.is_none());
-
-    // Restore drills never send SMS, even with complete credentials.
-    let provider = TwilioProvider::from_config(&twilio_test_config().with_restore_drill(true));
-    assert!(provider.is_none());
-}
-
-#[tokio::test]
-async fn test_twilio_send_notification() {
-    let provider = TwilioProvider::from_config(&twilio_test_config()).unwrap();
-    let event = create_test_transaction(EventType::Receive, 100_000_000, true);
-    let notification = TransactionNotification::Confirmed(event);
-
-    let mut contact = create_test_contact("Test User");
-    contact.notification_methods = vec![create_notification_method(
-        ProviderType::Sms,
-        "+15551234567",
-    )];
-
-    let results = provider
-        .send_notification(
-            &notification,
-            "Test Wallet",
-            &[contact],
-            &TEST_LANGUAGE,
-            None,
-        )
-        .await;
-
-    assert_eq!(results.len(), 1);
-    let (method, _result, message) = &results[0];
-    assert_eq!(method.notification_target, "+15551234567");
-    assert_eq!(
-        message,
-        "Wallet activity confirmed\nWallet: Test Wallet\nEvent: Bitcoin Received\nAmount: 1 BTC"
-    );
-}
-
-#[tokio::test]
-async fn test_twilio_filters_only_sms_methods() {
-    let provider = TwilioProvider::from_config(&twilio_test_config()).unwrap();
-    let event = create_test_transaction(EventType::Send, 50_000_000, false);
-    let notification = TransactionNotification::Pending(event);
-
-    let mut first_contact = create_test_contact("Test User");
-    first_contact.notification_methods = vec![
-        create_notification_method(ProviderType::Ntfy, "my-topic"),
-        create_notification_method(ProviderType::Sms, "+4712345678"),
-    ];
-
-    let mut second_contact = create_test_contact("Second User");
-    second_contact.notification_methods = vec![
-        create_notification_method(ProviderType::Sms, "+4798765432"),
-        create_notification_method(ProviderType::Email, "second@example.com"),
-    ];
-
-    let norwegian = Language::Norwegian;
-    let results = provider
-        .send_notification(
-            &notification,
-            "Test Wallet",
-            &[first_contact, second_contact],
-            &norwegian,
-            None,
-        )
-        .await;
-
-    // Should only process SMS methods across both contacts
-    assert_eq!(results.len(), 2);
-    let (method, _, message) = &results[0];
-    assert_eq!(method.provider_type, ProviderType::Sms);
-    assert_eq!(method.notification_target, "+4712345678");
-    assert!(message.contains("0,5 BTC")); // Norwegian formatting
-    assert_eq!(results[1].0.notification_target, "+4798765432");
-}
-
-#[tokio::test]
-async fn test_email_provider_unconfigured_filters_only_email_methods() {
-    let provider = EmailProvider::new(false);
-    let event = create_test_transaction(EventType::Receive, 100_000_000, true);
-    let notification = TransactionNotification::Confirmed(event);
-
-    let mut first_contact = create_test_contact("Email User");
-    first_contact.notification_methods = vec![
-        create_notification_method(ProviderType::Email, "email@example.com"),
-        create_notification_method(ProviderType::Sms, "+4712345678"),
-    ];
-
-    let mut second_contact = create_test_contact("Second Email User");
-    second_contact.notification_methods = vec![
-        create_notification_method(ProviderType::Ntfy, "second-topic"),
-        create_notification_method(ProviderType::Email, "second@example.com"),
-    ];
-
-    let results = provider
-        .send_notification(
-            &notification,
-            "Test Wallet",
-            &[first_contact, second_contact],
-            &TEST_LANGUAGE,
-            None,
-        )
-        .await;
-
-    assert_eq!(results.len(), 2);
-    assert_eq!(results[0].0.provider_type, ProviderType::Email);
-    assert_eq!(results[0].0.notification_target, "email@example.com");
-    assert_eq!(
-        results[0].1.error_message,
-        Some("Resend not configured".to_string())
-    );
-    assert_eq!(results[1].0.notification_target, "second@example.com");
-    assert_eq!(
-        results[1].1.error_message,
-        Some("Resend not configured".to_string())
-    );
 }
 
 // Mock provider for testing the notification manager

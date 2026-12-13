@@ -53,7 +53,7 @@ impl WalletManager {
         let electrum_client_manager = {
             let manager = Arc::new(ElectrumClientManager::new_with_subscriptions(
                 electrum_url,
-                config.is_self_hosted_mode(),
+                true,
             ));
             if manager.is_connected().await {
                 info!("Connected to Electrum server: {}", electrum_url);
@@ -87,20 +87,17 @@ impl WalletManager {
             notification_sender,
             network,
             config: config.clone(),
-            electrum_work_gate: config
-                .is_self_hosted_mode()
-                .then(|| Arc::new(Semaphore::new(1))),
+            electrum_work_gate: Some(Arc::new(Semaphore::new(1))),
         };
 
-        // Load active wallets on startup (only wallets with active subscriptions)
+        // Load ready wallets on startup
         info!("Loading active wallets into memory...");
         let load_start = Instant::now();
 
-        // Get wallets with active subscriptions from the database
         match manager.load_active_wallets().await {
             Ok(count) => {
                 debug!(
-                    "✅ Loaded {} active wallets into memory in {:?}",
+                    "Loaded {} active wallets into memory in {:?}",
                     count,
                     load_start.elapsed()
                 );
@@ -168,10 +165,8 @@ impl WalletManager {
         self.metadata_db.get_wallet_by_checksum(checksum).await
     }
 
-    /// Load all active wallets from disk into memory
-    /// This is called on startup to pre-load wallets with active subscriptions
+    /// Load all ready wallets from disk into memory on startup.
     async fn load_active_wallets(&mut self) -> Result<usize> {
-        // Get ready wallets from the database (wallets with active subscriptions)
         let active_wallets = self.metadata_db.get_ready_wallets().await?;
 
         let mut loaded_count = 0;

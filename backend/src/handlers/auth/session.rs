@@ -10,7 +10,6 @@ use crate::api::AppServicesState;
 use crate::auth::{
     AuthResponse, AuthService, AuthUserResponse, UpdateUserRequest, UpdateUserResponse,
 };
-use crate::config::{AppConfig, OperatingMode};
 use crate::extractors::AuthenticatedUser;
 use crate::handlers::error::{ApiError, ApiResult, OrInternal};
 use crate::handlers::helpers::get_user_or_error;
@@ -20,7 +19,7 @@ use axum::{
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Json, Response},
 };
-use std::{sync::Arc, time::Instant};
+use std::time::Instant;
 use tracing::info;
 
 pub(super) fn auth_user_response(user: UserRecord) -> AuthUserResponse {
@@ -29,9 +28,6 @@ pub(super) fn auth_user_response(user: UserRecord) -> AuthUserResponse {
         email: user.email,
         name: user.name,
         is_admin: user.is_admin,
-        is_demo: user.is_demo,
-        email_verified: user.email_verified,
-        subscription_tier: user.subscription_tier,
         created_at: user.created_at,
         preferred_fiat_currency: user.preferred_fiat_currency,
         preferred_language: user.preferred_language,
@@ -40,7 +36,7 @@ pub(super) fn auth_user_response(user: UserRecord) -> AuthUserResponse {
 
 pub(super) fn generate_token(auth_service: &AuthService, user: &UserRecord) -> ApiResult<String> {
     auth_service
-        .generate_token(&user.id, &user.email, user.is_admin, user.is_demo)
+        .generate_token(&user.id, &user.email, user.is_admin)
         .or_internal("Failed to generate token")
 }
 
@@ -68,26 +64,24 @@ pub(super) async fn create_session(
 pub(super) fn signed_in_response(
     token: String,
     user: UserRecord,
-    mode: OperatingMode,
     login_device_token: Option<&str>,
 ) -> Response {
     let mut headers = HeaderMap::new();
     headers.append(
         header::SET_COOKIE,
-        HeaderValue::from_str(&build_auth_cookie(&token, mode))
+        HeaderValue::from_str(&build_auth_cookie(&token))
             .expect("invariant: auth cookie uses ASCII token and static attributes"),
     );
     if let Some(device_token) = login_device_token {
         headers.append(
             header::SET_COOKIE,
-            HeaderValue::from_str(&build_login_device_cookie(device_token, mode))
+            HeaderValue::from_str(&build_login_device_cookie(device_token))
                 .expect("invariant: login device cookie uses ASCII token and static attributes"),
         );
     }
     let body = AuthResponse {
         token,
         user: auth_user_response(user),
-        requires_name: None,
     };
     (headers, Json(body)).into_response()
 }
@@ -111,7 +105,6 @@ fn session_token(headers: &HeaderMap) -> ApiResult<String> {
 /// Logout endpoint
 pub async fn logout(
     State(app_services): State<AppServicesState>,
-    State(config): State<Arc<AppConfig>>,
     headers: HeaderMap,
 ) -> ApiResult<Response> {
     let start_time = Instant::now();
@@ -125,7 +118,7 @@ pub async fn logout(
     // Always clear the session cookie, even if session deletion fails.
     // Intentionally leave `login_device` intact so a recognized browser keeps
     // its own login rate-limit bucket when signing back in.
-    let clear_cookie = build_clear_auth_cookie(config.operating_mode);
+    let clear_cookie = build_clear_auth_cookie();
     let body = deleted
         .map(|()| message_json("Logged out successfully"))
         .or_internal("Failed to delete session");
@@ -149,7 +142,6 @@ pub async fn me(
     .await?;
     let user_info = AuthUserResponse {
         is_admin: user.is_admin,
-        is_demo: user.is_demo,
         ..auth_user_response(db_user)
     };
 
@@ -189,7 +181,6 @@ pub async fn update_user(
     .await?;
     let user_info = AuthUserResponse {
         is_admin: user.is_admin,
-        is_demo: user.is_demo,
         ..auth_user_response(db_user)
     };
 
