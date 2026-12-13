@@ -1,32 +1,16 @@
 cmd_mode() {
     local mode="$1"
-    local data_dir backend_env frontend_env
+    local frontend_env
 
     require_tools sed
-    if [[ "$mode" != "self-hosted" && "$mode" != "cloud" ]]; then
-        echo "Usage: $0 mode [self-hosted|cloud]"
-        echo "  self-hosted - Single-user mode without authentication"
-        echo "  cloud       - Multi-user mode with authentication and Stripe billing"
+    if [[ "$mode" != "self-hosted" && "$mode" != "website" ]]; then
+        echo "Usage: $0 mode [self-hosted|website]"
+        echo "  self-hosted - Self-hosted wallet watcher app"
+        echo "  website     - Public canarybitcoin.com marketing site (frontend-only)"
         exit 1
     fi
 
     kill_servers
-    if [[ "$mode" == "self-hosted" ]]; then
-        data_dir="./database/self-hosted"
-    else
-        data_dir="./database/cloud"
-    fi
-
-    backend_env="../backend/.env"
-    if [[ -f "$backend_env" ]]; then
-        sed_in_place "s/^CANARY_MODE=.*/CANARY_MODE=$mode/" "$backend_env"
-        sed_in_place "s|^CANARY_DATA_DIR=.*|CANARY_DATA_DIR=$data_dir|" "$backend_env"
-        echo "Updated $backend_env:"
-        echo "  CANARY_MODE=$mode"
-        echo "  CANARY_DATA_DIR=$data_dir"
-    else
-        echo "Warning: $backend_env not found"
-    fi
 
     frontend_env="../frontend/.env.local"
     if [[ -f "$frontend_env" ]]; then
@@ -38,8 +22,8 @@ cmd_mode() {
     fi
 
     echo ""
-    echo "Mode switched to: $mode"
-    echo "Start backend and frontend to apply changes."
+    echo "Frontend mode switched to: $mode"
+    echo "Restart frontend to apply changes."
 }
 
 cmd_start() {
@@ -148,11 +132,6 @@ cmd_reset() {
     docker-compose down -v
     echo "Cleaning up regtest databases..."
     local found_db=false
-    if [ -d "../backend/database/cloud/regtest" ]; then
-        rm -rf ../backend/database/cloud/regtest
-        echo "✅ Cloud regtest database folder removed"
-        found_db=true
-    fi
     if [ -d "../backend/database/self-hosted/regtest" ]; then
         rm -rf ../backend/database/self-hosted/regtest
         echo "✅ Self-hosted regtest database folder removed"
@@ -285,11 +264,6 @@ cmd_status() {
 cmd_wipe_database() {
     echo "🗑️  Wiping all SQLite databases..."
     local found_db=false
-    if [ -d "../backend/database/cloud" ]; then
-        rm -rf ../backend/database/cloud
-        echo "✅ Cloud database folder removed"
-        found_db=true
-    fi
     if [ -d "../backend/database/self-hosted" ]; then
         rm -rf ../backend/database/self-hosted
         echo "✅ Self-hosted database folder removed"
@@ -318,12 +292,11 @@ cmd_help() {
     echo "  stop                Stop all containers"
     echo "  restart             Restart all containers"
     echo "  reset               Stop containers and delete all data (includes database)"
-    echo "  wipe-database       Remove all database folders (cloud & self-hosted)"
+    echo "  wipe-database       Remove the local database folder"
     echo "  kill                Kill processes on localhost ports 3000 and 3001"
     echo "  logs [service]      Show logs (bitcoin/electrum or all)"
     echo "  status              Show environment status"
-    echo "  mode <mode>         Switch between self-hosted and cloud modes"
-    echo "  btcpay-setup        Set up BTCPay Server (admin, store, API key)"
+    echo "  mode <mode>         Switch frontend between self-hosted and website modes"
     echo ""
     echo "Funded Descriptor Wallets:"
     echo "  segwit-desc  — wpkh (Native SegWit), 1 BTC distributed across 31 addresses"

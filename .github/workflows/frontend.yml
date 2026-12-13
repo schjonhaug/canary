@@ -35,10 +35,22 @@ jobs:
       - name: Run tests
         run: cd frontend && pnpm test
 
-      - name: Build frontend
+      - name: Build frontend (self-hosted)
         run: cd frontend && pnpm build
         env:
-          NEXT_PUBLIC_CANARY_MODE: cloud
+          NEXT_PUBLIC_CANARY_MODE: self-hosted
 
-      - name: Verify production CSP nonce handoff
+      - name: Verify production CSP nonce handoff (self-hosted)
         run: cd frontend && pnpm test:csp
+        env:
+          NEXT_PUBLIC_CANARY_MODE: self-hosted
+
+      - name: Build frontend (website)
+        run: cd frontend && pnpm build
+        env:
+          NEXT_PUBLIC_CANARY_MODE: website
+
+      - name: Verify production CSP nonce handoff (website)
+        run: cd frontend && pnpm test:csp
+        env:
+          NEXT_PUBLIC_CANARY_MODE: website

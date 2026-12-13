@@ -24,7 +24,6 @@ body:
         - Umbrel
         - MyNode
         - Completely self-hosted
-        - canarybitcoin.com
         - Other
     validations:
       required: false
