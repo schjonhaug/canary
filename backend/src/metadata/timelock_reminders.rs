@@ -57,6 +57,22 @@ impl TimelockReminderSettings {
     }
 }
 
+/// Coin status of one timelocked spending path after the latest sync.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TimelockPathStatus {
+    pub path_id: String,
+    /// Coins this path can already spend.
+    pub coins_open: usize,
+    /// Coins still waiting for this path to open.
+    pub coins_waiting: usize,
+    /// Unconfirmed coins, whose relative timelock has not started.
+    pub coins_unconfirmed: usize,
+    /// First block of the earliest waiting coin's opening, for height locks.
+    pub next_opening_height: Option<u32>,
+    /// UNIX time of the earliest waiting coin's opening, for time locks.
+    pub next_opening_unix: Option<u64>,
+}
+
 /// One reminder for one coin and spending path. `stage_days` is the lead time
 /// in days, or 0 for the opening itself.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -113,6 +129,64 @@ impl MetadataDb {
                 params![wallet_checksum, enabled, lead_days],
             )?;
             Ok(())
+        })
+        .await
+    }
+
+    /// Stores the wallet's per-path coin status, writing only when it differs
+    /// from the stored one. Returns whether it wrote.
+    pub async fn set_timelock_path_status(
+        &self,
+        wallet_checksum: &str,
+        paths: &[TimelockPathStatus],
+    ) -> Result<bool> {
+        let wallet_checksum = wallet_checksum.to_string();
+        let paths = serde_json::to_string(paths)?;
+        self.with_conn(move |conn| {
+            let stored: Option<String> = conn
+                .query_row(
+                    "SELECT paths FROM wallet_timelock_path_status WHERE wallet_checksum = ?1",
+                    params![wallet_checksum],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if stored.as_deref() == Some(paths.as_str()) {
+                return Ok(false);
+            }
+            conn.execute(
+                "INSERT INTO wallet_timelock_path_status (wallet_checksum, paths)
+                 VALUES (?1, ?2)
+                 ON CONFLICT (wallet_checksum) DO UPDATE SET
+                     paths = excluded.paths,
+                     updated_at = CURRENT_TIMESTAMP",
+                params![wallet_checksum, paths],
+            )?;
+            Ok(true)
+        })
+        .await
+    }
+
+    /// The wallet's per-path coin status from its latest sync, or `None`
+    /// before the first sync that found timelocked paths.
+    pub async fn get_timelock_path_status(
+        &self,
+        wallet_checksum: &str,
+    ) -> Result<Option<Vec<TimelockPathStatus>>> {
+        let wallet_checksum = wallet_checksum.to_string();
+        self.with_conn(move |conn| {
+            let stored: Option<String> = conn
+                .query_row(
+                    "SELECT paths FROM wallet_timelock_path_status WHERE wallet_checksum = ?1",
+                    params![wallet_checksum],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            stored
+                .map(|paths| {
+                    serde_json::from_str(&paths)
+                        .context("Stored timelock path status is not valid JSON")
+                })
+                .transpose()
         })
         .await
     }
@@ -404,6 +478,35 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(reclaimed.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn path_status_is_written_only_when_it_changes() {
+        let directory = tempfile::tempdir().unwrap();
+        let db = test_db(&directory).await;
+        let wallet = db
+            .insert_wallet("Vault", "descriptor-vault", "foss-user")
+            .await
+            .unwrap();
+        assert_eq!(db.get_timelock_path_status(&wallet).await.unwrap(), None);
+
+        let mut status = vec![TimelockPathStatus {
+            path_id: "0123456789abcdef".to_string(),
+            coins_open: 0,
+            coins_waiting: 2,
+            coins_unconfirmed: 1,
+            next_opening_height: Some(912_345),
+            next_opening_unix: None,
+        }];
+        assert!(db.set_timelock_path_status(&wallet, &status).await.unwrap());
+        assert!(!db.set_timelock_path_status(&wallet, &status).await.unwrap());
+
+        status[0].coins_open = 1;
+        assert!(db.set_timelock_path_status(&wallet, &status).await.unwrap());
+        assert_eq!(
+            db.get_timelock_path_status(&wallet).await.unwrap(),
+            Some(status)
+        );
     }
 
     #[tokio::test]

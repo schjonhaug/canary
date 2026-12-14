@@ -117,8 +117,9 @@ impl Timelock {
 pub(crate) struct SpendingPath {
     /// Stable identifier: the same descriptor always yields the same ids.
     pub id: String,
-    /// Who must sign, with keys shown by master fingerprint, for example
-    /// `"2 of [aabbccdd, 11223344, 55667788]"`.
+    /// Who must sign, with keys shown by master fingerprint, in a notation
+    /// that needs no translation: `"2-of-3 (aabbccdd, 11223344, 55667788)"`,
+    /// `"aabbccdd + 11223344"` when both must sign.
     pub signers: String,
     /// Master fingerprints of every key on this path.
     pub fingerprints: Vec<String>,
@@ -159,11 +160,6 @@ pub(crate) fn spending_paths(descriptor: &str) -> Result<Vec<SpendingPath>, Spen
     }
     paths.sort_by_key(sort_key);
     Ok(paths)
-}
-
-/// Whether a descriptor has at least one timelocked spending path.
-pub(crate) fn has_timelocked_paths(descriptor: &str) -> bool {
-    spending_paths(descriptor).is_ok_and(|paths| paths.iter().any(SpendingPath::is_timelocked))
 }
 
 fn sort_key(path: &SpendingPath) -> (u8, u64, String) {
@@ -285,8 +281,7 @@ impl Condition {
             self.after
                 .map_or_else(String::new, |lock| Timelock::from_absolute(lock)
                     .canonical()),
-            render(&signers_policy, &|key: &DescriptorPublicKey| key
-                .to_string()),
+            render(&signers_policy, &key_identity),
         );
         let digest = sha256::Hash::hash(canonical.as_bytes()).to_string();
 
@@ -299,6 +294,16 @@ impl Condition {
             min_signatures: signers_policy.minimum_n_keys(),
             timelock,
         }
+    }
+}
+
+/// A key without its derivation steps, so the receive and change descriptors
+/// of a wallet, and its multipath form, give their paths the same ids.
+fn key_identity(key: &DescriptorPublicKey) -> String {
+    match key {
+        DescriptorPublicKey::Single(_) => key.to_string(),
+        DescriptorPublicKey::XPub(xpub) => xpub.xkey.to_string(),
+        DescriptorPublicKey::MultiXPub(xpub) => xpub.xkey.to_string(),
     }
 }
 
@@ -392,7 +397,7 @@ fn choose(
 }
 
 /// Renders a timelock-free policy for people: `+` joins requirements that
-/// must all be met, `or` separates alternatives, and `k of [..]` lists keys.
+/// must all be met, and `k-of-n (..)` needs any `k` of the listed items.
 fn render(
     policy: &Policy<DescriptorPublicKey>,
     label: &dyn Fn(&DescriptorPublicKey) -> String,
@@ -407,31 +412,11 @@ fn render(
         Policy::Older(lock) => Timelock::from_relative(*lock).canonical(),
         Policy::After(lock) => Timelock::from_absolute(*lock).canonical(),
         Policy::Thresh(thresh) => {
-            let all_keys = thresh
-                .iter()
-                .all(|sub| matches!(sub.as_ref(), Policy::Key(_)));
-            if all_keys && thresh.n() > 1 {
-                let keys: Vec<String> = thresh.iter().map(|sub| render(sub, label)).collect();
-                return format!("{} of [{}]", thresh.k(), keys.join(", "));
-            }
-            let rendered: Vec<String> = thresh
-                .iter()
-                .map(|sub| {
-                    let text = render(sub, label);
-                    if matches!(sub.as_ref(), Policy::Thresh(inner) if !(inner.iter().all(|s| matches!(s.as_ref(), Policy::Key(_))) && inner.n() > 1))
-                    {
-                        format!("({text})")
-                    } else {
-                        text
-                    }
-                })
-                .collect();
+            let rendered: Vec<String> = thresh.iter().map(|sub| render(sub, label)).collect();
             if thresh.k() == thresh.n() {
                 rendered.join(" + ")
-            } else if thresh.k() == 1 {
-                rendered.join(" or ")
             } else {
-                format!("{} of [{}]", thresh.k(), rendered.join(", "))
+                format!("{}-of-{} ({})", thresh.k(), thresh.n(), rendered.join(", "))
             }
         }
     }
@@ -556,7 +541,6 @@ mod tests {
             let paths = spending_paths(&descriptor).unwrap();
             assert_eq!(paths.len(), 1, "{descriptor}");
             assert!(timelocked(&paths).is_empty(), "{descriptor}");
-            assert!(!has_timelocked_paths(&descriptor));
         }
     }
 
@@ -567,7 +551,7 @@ mod tests {
         assert_eq!(paths[0].min_signatures, Some(2));
         assert_eq!(paths[0].fingerprints.len(), 3);
         assert!(
-            paths[0].signers.starts_with("2 of ["),
+            paths[0].signers.starts_with("2-of-3 ("),
             "{}",
             paths[0].signers
         );
@@ -599,7 +583,7 @@ mod tests {
         assert_eq!(recovery.min_signatures, Some(2));
         assert!(!recovery.fingerprints.contains(&fingerprint(3)));
         assert!(
-            recovery.signers.starts_with("2 of ["),
+            recovery.signers.starts_with("2-of-3 ("),
             "{}",
             recovery.signers
         );
@@ -676,6 +660,21 @@ mod tests {
         assert_eq!(first, second);
         assert_ne!(first[0].id, first[1].id);
         assert_eq!(first[0].id.len(), 16);
+    }
+
+    #[test]
+    fn receive_change_and_multipath_descriptors_share_path_ids() {
+        let with_branch = |branch: &str| {
+            spending_paths(&format!(
+                "wsh(or_d(pk({}/{branch}),and_v(v:pkh({}/{branch}),older(144))))",
+                xpub(1),
+                xpub(2)
+            ))
+            .unwrap()
+        };
+        let receive = with_branch("0/*");
+        assert_eq!(receive, with_branch("1/*"));
+        assert_eq!(receive, with_branch("<0;1>/*"));
     }
 
     #[test]

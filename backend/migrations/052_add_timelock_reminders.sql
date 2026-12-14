@@ -9,6 +9,9 @@
 --   once even across restarts.
 -- * timelock_reminder_notification_logs: delivery audit trail, like
 --   balance_alert_notification_logs.
+-- * wallet_timelock_path_status: coin counts and next opening per timelocked
+--   spending path from the latest sync, for the wallet page. Rewritten only
+--   when it changes.
 --
 -- Every statement is safe to re-run if the process stops before the
 -- migration is recorded.
@@ -57,3 +60,10 @@ CREATE INDEX IF NOT EXISTS idx_timelock_reminder_notification_logs_method
     ON timelock_reminder_notification_logs (notification_method_id);
 CREATE INDEX IF NOT EXISTS idx_timelock_reminder_notification_logs_created_at
     ON timelock_reminder_notification_logs (created_at);
+
+CREATE TABLE IF NOT EXISTS wallet_timelock_path_status (
+    wallet_checksum TEXT PRIMARY KEY,
+    paths TEXT NOT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (wallet_checksum) REFERENCES wallets (checksum) ON DELETE CASCADE
+);

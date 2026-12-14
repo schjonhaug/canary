@@ -1,6 +1,7 @@
-//! Timelock reminders: after each descriptor sync, finds unspent coins whose
-//! timelocked spending path reached a new reminder stage and publishes one
-//! reminder per wallet covering all of them.
+//! Timelock reminders: after each descriptor sync, records how many unspent
+//! coins each timelocked spending path can spend or is waiting for, then finds
+//! coins whose path reached a new reminder stage and publishes one reminder
+//! per wallet covering all of them.
 //!
 //! Stages are the wallet's lead times in days plus the opening itself. Every
 //! absolute timelock is watched; relative timelocks only from 30 days, so short
@@ -9,7 +10,7 @@
 
 use super::{WalletSyncService, current_unix_timestamp_or};
 use crate::metadata::{
-    TimelockReminderKey, TimelockReminderNotification, TimelockReminderStage,
+    TimelockPathStatus, TimelockReminderKey, TimelockReminderNotification, TimelockReminderStage,
     TransactionNotification,
 };
 use crate::utils::amount::sats_to_i64;
@@ -43,13 +44,13 @@ pub(crate) fn is_watched(timelock: Timelock) -> bool {
     }
 }
 
-/// The watched timelocked paths of a descriptor, or none when the descriptor
-/// has no such path or its policy cannot be listed.
-fn watched_paths(descriptor: &str) -> Vec<SpendingPath> {
+/// The timelocked paths of a descriptor, or none when the descriptor has no
+/// such path or its policy cannot be listed.
+fn timelocked_paths(descriptor: &str) -> Vec<SpendingPath> {
     match spending_paths(descriptor) {
         Ok(paths) => paths
             .into_iter()
-            .filter(|path| path.timelock.is_some_and(is_watched))
+            .filter(SpendingPath::is_timelocked)
             .collect(),
         Err(error) => {
             debug!("Skipping timelock reminders: {error}");
@@ -58,7 +59,7 @@ fn watched_paths(descriptor: &str) -> Vec<SpendingPath> {
     }
 }
 
-/// One unspent coin with the watched timelocked paths of its descriptor.
+/// One unspent coin with the timelocked paths of its descriptor.
 #[derive(Debug, Clone)]
 pub(crate) struct WatchedCoin<'a> {
     pub outpoint: String,
@@ -89,11 +90,64 @@ impl ReachedStage {
     }
 }
 
+/// How many coins each path in `path_ids` can spend, is waiting for, or has
+/// not started counting for, with the earliest waiting opening.
+pub(crate) fn path_statuses(
+    coins: &[WatchedCoin<'_>],
+    path_ids: &[String],
+    now: ChainNow,
+) -> Vec<TimelockPathStatus> {
+    let mut statuses: Vec<TimelockPathStatus> = path_ids
+        .iter()
+        .map(|path_id| TimelockPathStatus {
+            path_id: path_id.clone(),
+            coins_open: 0,
+            coins_waiting: 0,
+            coins_unconfirmed: 0,
+            next_opening_height: None,
+            next_opening_unix: None,
+        })
+        .collect();
+    for coin in coins {
+        for path in coin.paths {
+            let (Some(timelock), Some(status)) = (
+                path.timelock,
+                statuses.iter_mut().find(|status| status.path_id == path.id),
+            ) else {
+                continue;
+            };
+            let opening = path_opening(timelock, coin.position);
+            match opening {
+                Opening::NotStarted => status.coins_unconfirmed += 1,
+                _ if opening.is_open(now) => status.coins_open += 1,
+                Opening::Height { height } => {
+                    status.coins_waiting += 1;
+                    status.next_opening_height = Some(
+                        status
+                            .next_opening_height
+                            .map_or(height, |next| next.min(height)),
+                    );
+                }
+                Opening::Time { unix_time } => {
+                    status.coins_waiting += 1;
+                    status.next_opening_unix = Some(
+                        status
+                            .next_opening_unix
+                            .map_or(unix_time, |next| next.min(unix_time)),
+                    );
+                }
+            }
+        }
+    }
+    statuses
+}
+
 /// The reminder stages each coin and path has reached at `now`.
 ///
 /// `lead_days` are the wallet's lead times, largest first. A stage is reached
 /// when the opening is at most that many days away; stage 0 is the opening.
-/// Unconfirmed coins have not started their relative timelocks and are skipped.
+/// Only watched timelocks count (see [`is_watched`]). Unconfirmed coins have
+/// not started their relative timelocks and are skipped.
 pub(crate) fn reached_stages(
     coins: &[WatchedCoin<'_>],
     lead_days: &[u16],
@@ -102,7 +156,7 @@ pub(crate) fn reached_stages(
     let mut reached = Vec::new();
     for coin in coins {
         for path in coin.paths {
-            let Some(timelock) = path.timelock else {
+            let Some(timelock) = path.timelock.filter(|timelock| is_watched(*timelock)) else {
                 continue;
             };
             let opening = path_opening(timelock, coin.position);
@@ -178,8 +232,9 @@ pub(crate) fn build_reminder(
 }
 
 impl WalletSyncService {
-    /// Publishes the wallet's timelock reminder when coins reached a new
-    /// stage, and forgets reminders for spent coins. Returns the reminder.
+    /// Records the coin status of the wallet's timelocked paths, publishes
+    /// its timelock reminder when coins reached a new stage, and forgets
+    /// reminders for spent coins. Returns the reminder.
     pub(crate) async fn check_timelock_reminders(
         &self,
         wallet: &PersistedWallet<Connection>,
@@ -187,17 +242,10 @@ impl WalletSyncService {
     ) -> Result<Option<TimelockReminderNotification>> {
         let paths_by_keychain: HashMap<KeychainKind, Vec<SpendingPath>> = wallet
             .keychains()
-            .map(|(keychain, descriptor)| (keychain, watched_paths(&descriptor.to_string())))
+            .map(|(keychain, descriptor)| (keychain, timelocked_paths(&descriptor.to_string())))
             .filter(|(_, paths)| !paths.is_empty())
             .collect();
         if paths_by_keychain.is_empty() {
-            return Ok(None);
-        }
-        let settings = self
-            .metadata_db
-            .get_timelock_reminder_settings(wallet_checksum)
-            .await?;
-        if !settings.enabled {
             return Ok(None);
         }
         let now = ChainNow {
@@ -226,6 +274,24 @@ impl WalletSyncService {
             })
             .collect();
 
+        let mut path_ids: Vec<String> = paths_by_keychain
+            .values()
+            .flatten()
+            .map(|path| path.id.clone())
+            .collect();
+        path_ids.sort();
+        path_ids.dedup();
+        self.metadata_db
+            .set_timelock_path_status(wallet_checksum, &path_statuses(&coins, &path_ids, now))
+            .await?;
+
+        let settings = self
+            .metadata_db
+            .get_timelock_reminder_settings(wallet_checksum)
+            .await?;
+        if !settings.enabled {
+            return Ok(None);
+        }
         let sent = self
             .metadata_db
             .sent_timelock_reminders(wallet_checksum)
@@ -447,6 +513,55 @@ mod tests {
         assert!(build_reminder("wallet", &[], now(1)).is_none());
     }
 
+    #[test]
+    fn short_relative_timelocks_get_no_reminders() {
+        let paths = [path("decay", Timelock::RelativeBlocks { blocks: 144 })];
+        let coins = [coin("a:0", 1_000, 100, &paths)];
+        assert!(reached_stages(&coins, &[30, 7], now(900_000)).is_empty());
+    }
+
+    #[test]
+    fn path_status_counts_open_waiting_and_unconfirmed_coins() {
+        let paths = [
+            path("decay", Timelock::RelativeBlocks { blocks: 144 }),
+            path("vault", Timelock::RelativeBlocks { blocks: 4_320 }),
+        ];
+        let tip = 10_000;
+        let coins = [
+            coin("old:0", 1, 1_000, &paths),
+            coin("new:0", 1, 9_000, &paths),
+            WatchedCoin {
+                position: CoinPosition::Unconfirmed,
+                ..coin("mempool:0", 1, 0, &paths)
+            },
+        ];
+        let ids = [
+            "decay".to_string(),
+            "vault".to_string(),
+            "unused".to_string(),
+        ];
+        let statuses = path_statuses(&coins, &ids, now(tip));
+
+        let decay = &statuses[0];
+        assert_eq!((decay.coins_open, decay.coins_waiting), (2, 0));
+        assert_eq!(decay.coins_unconfirmed, 1);
+        assert_eq!(decay.next_opening_height, None);
+
+        let vault = &statuses[1];
+        assert_eq!((vault.coins_open, vault.coins_waiting), (1, 1));
+        assert_eq!(vault.next_opening_height, Some(9_000 + 4_320));
+
+        let unused = &statuses[2];
+        assert_eq!(
+            (
+                unused.coins_open,
+                unused.coins_waiting,
+                unused.coins_unconfirmed
+            ),
+            (0, 0, 0)
+        );
+    }
+
     mod with_wallet {
         use super::super::*;
         use crate::config::{AppConfig, NetworkConfig, OperatingMode};
@@ -612,6 +727,15 @@ mod tests {
             assert_eq!(reminder.coin_count, 1);
             assert_eq!(reminder.amount_sats, 50_000);
             assert_eq!(reminder.opens_at_height, Some(opens_at));
+            let status = fixture
+                .metadata_db
+                .get_timelock_path_status(&fixture.checksum)
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(status.len(), 1);
+            assert_eq!(status[0].coins_waiting, 1);
+            assert_eq!(status[0].next_opening_height, Some(opens_at));
             let TransactionNotification::TimelockReminder(published) =
                 fixture.events.try_recv().unwrap()
             else {

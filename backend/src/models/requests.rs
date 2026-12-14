@@ -54,6 +54,14 @@ fn default_true() -> bool {
     true
 }
 
+/// A wallet's timelock reminder switch and lead times in days.
+#[derive(Debug, Deserialize, Serialize)]
+pub struct UpdateTimelockRemindersRequest {
+    pub enabled: bool,
+    #[serde(default)]
+    pub lead_days: Vec<u16>,
+}
+
 #[derive(Deserialize, Serialize)]
 pub struct CreateContactWithMethodsRequest {
     /// The name of the contact person
