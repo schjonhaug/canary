@@ -64,6 +64,7 @@ Docker resources. Add `RUST_LOG=debug` for internal sync logging.
 | `batch_transaction_scenarios` | `test_batch_send_to_bob_and_charlie`: one transaction with several recipients | No |
 | `mempool_chain_scenarios` | `test_chain_of_unconfirmed_transactions`, `test_unconfirmed_chain_with_separate_confirmations`: unconfirmed transactions spending each other's change | No |
 | `address_watch_scenarios` | `test_unused_bech32_address_watch_becomes_ready_after_empty_sync`: a single-address watch with no history | No |
+| `timelock_reminder_scenarios` | `test_reminds_before_and_when_the_recovery_path_opens`: a vault whose recovery path opens 5,000 blocks after a coin confirms gets one reminder 30 days before, one 7 days before and one at the opening, each sent once. Mines about 5,000 blocks | No |
 
 ## Test environment
 
