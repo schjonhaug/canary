@@ -14,6 +14,7 @@ mod limits;
 mod manager;
 mod persistence;
 mod scheduler;
+pub(crate) mod spending_paths;
 mod tier_sync;
 
 #[cfg(test)]
