@@ -824,7 +824,7 @@
         "opensAround": "S'ouvre vers le {date} ({relative})",
         "opensOn": "S'ouvre le {date} ({relative})",
         "openNow": "Ouvert maintenant pour {count} {count, plural, one {pièce} other {pièces}}",
-        "restartAdvice": "Déplacez-les vers une nouvelle adresse de ce portefeuille pour relancer le compte à rebours.",
+        "restartAdvice": "{count, plural, one {Déplacez-la} other {Déplacez-les}} vers une nouvelle adresse de ce portefeuille pour relancer le compte à rebours.",
         "noConfirmedCoins": "Aucune pièce confirmée pour l'instant",
         "noCoins": "Aucune pièce pour l'instant",
         "notCounted": "Les pièces seront comptées à la prochaine synchronisation.",

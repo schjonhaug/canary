@@ -824,7 +824,7 @@
         "opensAround": "Se abre alrededor del {date} ({relative})",
         "opensOn": "Se abre el {date} ({relative})",
         "openNow": "Abierta ahora para {count} {count, plural, one {moneda} other {monedas}}",
-        "restartAdvice": "Muévelas a una nueva dirección de esta billetera para reiniciar la cuenta regresiva.",
+        "restartAdvice": "{count, plural, one {Muévela} other {Muévelas}} a una nueva dirección de esta billetera para reiniciar la cuenta regresiva.",
         "noConfirmedCoins": "Aún no hay monedas confirmadas",
         "noCoins": "Aún no hay monedas",
         "notCounted": "Las monedas se cuentan en la próxima sincronización.",

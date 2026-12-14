@@ -824,7 +824,7 @@
         "opensAround": "Öffnet sich etwa am {date} ({relative})",
         "opensOn": "Öffnet sich am {date} ({relative})",
         "openNow": "Jetzt offen für {count} {count, plural, one {Coin} other {Coins}}",
-        "restartAdvice": "Verschieben Sie sie an eine neue Adresse in dieser Wallet, um den Countdown neu zu starten.",
+        "restartAdvice": "{count, plural, one {Verschieben Sie ihn} other {Verschieben Sie sie}} an eine neue Adresse in dieser Wallet, um den Countdown neu zu starten.",
         "noConfirmedCoins": "Noch keine bestätigten Coins",
         "noCoins": "Noch keine Coins",
         "notCounted": "Die Coins werden bei der nächsten Synchronisierung gezählt.",

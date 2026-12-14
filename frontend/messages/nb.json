@@ -824,7 +824,7 @@
         "opensAround": "Åpnes rundt {date} ({relative})",
         "opensOn": "Åpnes {date} ({relative})",
         "openNow": "Åpen nå for {count} {count, plural, one {mynt} other {mynter}}",
-        "restartAdvice": "Flytt dem til en ny adresse i denne lommeboken for å starte nedtellingen på nytt.",
+        "restartAdvice": "{count, plural, one {Flytt den} other {Flytt dem}} til en ny adresse i denne lommeboken for å starte nedtellingen på nytt.",
         "noConfirmedCoins": "Ingen bekreftede mynter ennå",
         "noCoins": "Ingen mynter ennå",
         "notCounted": "Myntene telles ved neste synkronisering.",

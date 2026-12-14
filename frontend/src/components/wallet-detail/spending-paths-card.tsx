@@ -266,7 +266,7 @@ function SpendingPathRow({ path, coinsCounted }: { path: SpendingPath; coinsCoun
                   <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>
                     {t("status.openNow", { count: path.coins_open })}
-                    {relative && <span className="block font-normal">{t("status.restartAdvice")}</span>}
+                    {relative && <span className="block font-normal">{t("status.restartAdvice", { count: path.coins_open })}</span>}
                   </span>
                 </p>
               )}

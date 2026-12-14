@@ -824,7 +824,7 @@
         "opensAround": "Åbner omkring {date} ({relative})",
         "opensOn": "Åbner {date} ({relative})",
         "openNow": "Åben nu for {count} {count, plural, one {mønt} other {mønter}}",
-        "restartAdvice": "Flyt dem til en ny adresse i denne wallet for at genstarte nedtællingen.",
+        "restartAdvice": "{count, plural, one {Flyt den} other {Flyt dem}} til en ny adresse i denne wallet for at genstarte nedtællingen.",
         "noConfirmedCoins": "Ingen bekræftede mønter endnu",
         "noCoins": "Ingen mønter endnu",
         "notCounted": "Mønterne tælles ved næste synkronisering.",

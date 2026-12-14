@@ -824,7 +824,7 @@
         "opensAround": "Abre por volta de {date} ({relative})",
         "opensOn": "Abre em {date} ({relative})",
         "openNow": "Aberto agora para {count} {count, plural, one {moeda} other {moedas}}",
-        "restartAdvice": "Mova-as para um novo endereço desta carteira para reiniciar a contagem regressiva.",
+        "restartAdvice": "{count, plural, one {Mova-a} other {Mova-as}} para um novo endereço desta carteira para reiniciar a contagem regressiva.",
         "noConfirmedCoins": "Ainda não há moedas confirmadas",
         "noCoins": "Ainda não há moedas",
         "notCounted": "As moedas serão contadas na próxima sincronização.",

@@ -99,7 +99,7 @@ describe("SpendingPathsCard", () => {
     renderCard()
     expect(await screen.findByText("Timelock open")).toBeInTheDocument()
     expect(screen.getByText(/^Open now for 1/)).toBeInTheDocument()
-    expect(screen.getByText("Move them to a new address in this wallet to restart the countdown.")).toBeInTheDocument()
+    expect(screen.getByText(/to a new address in this wallet to restart the countdown\./)).toBeInTheDocument()
     expect(screen.getByText(/^Opens for the next coin around Sep 1, 2027 \(/)).toBeInTheDocument()
   })
 
