@@ -4,7 +4,6 @@ import { useState } from 'react'
 import { useAuth } from '@/contexts/auth-context'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,14 +11,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { User, LogOut, ChevronDown, CreditCard, Settings, MessageSquare } from 'lucide-react'
-import { getTierDisplayName } from '@/lib/pricing-data'
-import { DEMO_USER_EMAIL, SELF_HOSTED_ADMIN_EMAIL } from '@/lib/constants'
+import { User, LogOut, ChevronDown, Settings } from 'lucide-react'
+import { SELF_HOSTED_ADMIN_EMAIL } from '@/lib/constants'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 
 export function UserDropdown() {
-  const { user, isCloudMode, isSelfHostedMode } = useAuth()
+  const { user } = useAuth()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   const tNav = useTranslations('nav')
@@ -28,16 +26,8 @@ export function UserDropdown() {
     return null
   }
 
-  const isSelfHostedAdmin = isSelfHostedMode && user.email.toLowerCase() === SELF_HOSTED_ADMIN_EMAIL.toLowerCase()
+  const isSelfHostedAdmin = user.email.toLowerCase() === SELF_HOSTED_ADMIN_EMAIL.toLowerCase()
   const displayName = isSelfHostedAdmin ? tNav('adminLabel') : (user.name || user.email)
-  const currentTier = user.subscription_tier || 'personal'
-  const isDemoUser = user.email === DEMO_USER_EMAIL
-  const showEmail = !isDemoUser && !isSelfHostedAdmin
-  // Subscription tiers are cloud-only; keep self-hosted account menus minimal.
-  const showTierBadge = isCloudMode && !user.is_admin && !isDemoUser
-  const showSettings = !isDemoUser
-  const showCloudMenuItems = isCloudMode && !isDemoUser
-  const showSignOutSeparator = showSettings || (isCloudMode && isDemoUser)
 
   return (
     <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
@@ -57,55 +47,22 @@ export function UserDropdown() {
             {(user.name || isSelfHostedAdmin) && (
               <p className="text-sm font-medium truncate">{displayName}</p>
             )}
-            {showEmail && (
+            {!isSelfHostedAdmin && (
               <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-            )}
-            {showTierBadge && (
-              <div className="flex items-center gap-2 mt-1">
-                <Badge variant="secondary" className="text-xs">
-                  {getTierDisplayName(currentTier)}
-                </Badge>
-              </div>
             )}
           </div>
         </div>
         
-        {showSettings && (
-          <>
-            <DropdownMenuSeparator />
+        <DropdownMenuSeparator />
 
-            <Link href="/settings" className="block">
-              <DropdownMenuItem className="cursor-pointer">
-                <Settings className="mr-2 h-4 w-4" />
-                <span>{tNav('settings')}</span>
-              </DropdownMenuItem>
-            </Link>
+        <Link href="/settings" className="block">
+          <DropdownMenuItem className="cursor-pointer">
+            <Settings className="mr-2 h-4 w-4" />
+            <span>{tNav('settings')}</span>
+          </DropdownMenuItem>
+        </Link>
 
-            {showCloudMenuItems && (
-              <>
-                <Link href="/contact" className="block">
-                  <DropdownMenuItem className="cursor-pointer">
-                    <MessageSquare className="mr-2 h-4 w-4" />
-                    <span>{tNav('contact')}</span>
-                  </DropdownMenuItem>
-                </Link>
-
-                {!user.is_admin && (
-                  <Link href="/subscription" className="block">
-                    <DropdownMenuItem className="cursor-pointer">
-                      <CreditCard className="mr-2 h-4 w-4" />
-                      <span>{tNav('subscription')}</span>
-                    </DropdownMenuItem>
-                  </Link>
-                )}
-              </>
-            )}
-          </>
-        )}
-
-        {showSignOutSeparator && (
-          <DropdownMenuSeparator />
-        )}
+        <DropdownMenuSeparator />
 
         <DropdownMenuItem
           className="cursor-pointer"

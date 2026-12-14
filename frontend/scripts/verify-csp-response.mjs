@@ -5,6 +5,8 @@ import process from 'node:process'
 
 const host = '127.0.0.1'
 const port = Number(process.env.CSP_TEST_PORT ?? 3412)
+const mode = process.env.NEXT_PUBLIC_CANARY_MODE || 'self-hosted'
+const testPath = process.env.CSP_TEST_PATH || (mode === 'website' ? '/' : '/sign-in')
 const origin = `http://${host}:${port}`
 const nextBin = path.join(process.cwd(), 'node_modules', 'next', 'dist', 'bin', 'next')
 const output = []
@@ -12,7 +14,7 @@ const output = []
 const server = spawn(process.execPath, [nextBin, 'start', '--hostname', host, '--port', String(port)], {
   env: {
     ...process.env,
-    NEXT_PUBLIC_CANARY_MODE: 'cloud',
+    NEXT_PUBLIC_CANARY_MODE: mode,
   },
   stdio: ['ignore', 'pipe', 'pipe'],
 })
@@ -30,7 +32,7 @@ async function fetchPage() {
     }
 
     try {
-      const response = await fetch(`${origin}/sign-in`)
+      const response = await fetch(`${origin}${testPath}`)
 
       if (response.ok) {
         return { response, html: await response.text() }
@@ -53,6 +55,14 @@ function verifyNonceHandoff(response, html) {
 
   if (!nonce) {
     throw new Error('The production response did not include a script nonce in its CSP header')
+  }
+
+  const hasUpgradeInsecureRequests = contentSecurityPolicy.includes('upgrade-insecure-requests')
+  if (mode === 'website' && !hasUpgradeInsecureRequests) {
+    throw new Error('Website mode CSP response must include upgrade-insecure-requests')
+  }
+  if (mode === 'self-hosted' && hasUpgradeInsecureRequests) {
+    throw new Error('Self-hosted mode CSP response must not include upgrade-insecure-requests')
   }
 
   const inlineExecutableTags = [
@@ -79,7 +89,7 @@ function verifyNonceHandoff(response, html) {
 try {
   const { response, html } = await fetchPage()
   verifyNonceHandoff(response, html)
-  console.log('Production CSP nonce handoff verified')
+  console.log(`Production CSP nonce handoff verified (${mode} mode, ${testPath})`)
 } finally {
   if (server.exitCode === null) {
     const exitPromise = once(server, 'exit')

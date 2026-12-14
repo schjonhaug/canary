@@ -22,10 +22,9 @@ describe('AppHeader', () => {
     mockUsePathname.mockReturnValue('/wallets')
   })
 
-  it('does not render a standalone settings button in self-hosted mode', () => {
+  it('does not render a standalone settings button', () => {
     mockUseAuth.mockReturnValue({
-      isCloudMode: false,
-      user: { id: 1, email: 'admin@local', is_admin: true, is_demo: false, email_verified: true },
+      user: { id: 1, email: 'admin@local', is_admin: true },
     })
 
     render(<AppHeader />)
@@ -34,14 +33,32 @@ describe('AppHeader', () => {
     expect(screen.getByTestId('user-dropdown')).toBeInTheDocument()
   })
 
-  it('keeps the add wallet button available for authenticated self-hosted users', () => {
+  it('keeps the add wallet button available for authenticated users', () => {
     mockUseAuth.mockReturnValue({
-      isCloudMode: false,
-      user: { id: 1, email: 'admin@local', is_admin: true, is_demo: false, email_verified: true },
+      user: { id: 1, email: 'admin@local', is_admin: true },
     })
 
     render(<AppHeader />)
 
     expect(screen.getByRole('button', { name: 'Add Wallet' })).toBeInTheDocument()
+  })
+
+  it('hides the add wallet button on the add wallet page', () => {
+    mockUsePathname.mockReturnValue('/wallets/add')
+    mockUseAuth.mockReturnValue({
+      user: { id: 1, email: 'admin@local', is_admin: true },
+    })
+
+    render(<AppHeader />)
+
+    expect(screen.queryByRole('button', { name: 'Add Wallet' })).not.toBeInTheDocument()
+  })
+
+  it('hides the add wallet button while signed out', () => {
+    mockUseAuth.mockReturnValue({ user: null })
+
+    render(<AppHeader />)
+
+    expect(screen.queryByRole('button', { name: 'Add Wallet' })).not.toBeInTheDocument()
   })
 })

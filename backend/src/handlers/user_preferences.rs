@@ -4,7 +4,7 @@ use crate::api::{AppServicesState, ConfigState};
 use crate::auth::{UpdateUserPreferencesRequest, UserPreferencesResponse};
 use crate::config::AppConfig;
 use crate::exchange_rates;
-use crate::extractors::{AuthenticatedUser, require_non_demo};
+use crate::extractors::AuthenticatedUser;
 use crate::handlers::{ApiError, ApiResult, OrInternal};
 use crate::metadata::{NtfyCredentials, PreferenceChanges};
 use crate::outbound_target::validate_outbound_url;
@@ -56,7 +56,6 @@ pub async fn update_user_preferences(
     State(config): State<ConfigState>,
     Json(request): Json<UpdateUserPreferencesRequest>,
 ) -> ApiResult<Json<UserPreferencesResponse>> {
-    require_non_demo(&user)?;
     let changes = validated_preference_changes(&config, &request).await?;
     app_services
         .metadata_db
@@ -164,11 +163,10 @@ fn validated_tx_explorer_id(config: &AppConfig, explorer_id: &str) -> ApiResult<
         explorer_id,
         "mempool-space" | "bitfeed-public" | "btc-rpc-explorer-public"
     );
-    let is_configured_local_explorer = config.is_self_hosted_mode()
-        && config
-            .tx_explorers()
-            .iter()
-            .any(|explorer| explorer.id == explorer_id);
+    let is_configured_local_explorer = config
+        .tx_explorers()
+        .iter()
+        .any(|explorer| explorer.id == explorer_id);
     if is_supported_public_explorer || is_configured_local_explorer {
         Ok(Some(explorer_id.to_string()))
     } else {
@@ -180,12 +178,6 @@ fn validated_tx_explorer_id(config: &AppConfig, explorer_id: &str) -> ApiResult<
 }
 
 async fn validate_ntfy_server_url(config: &AppConfig, ntfy_url: &str) -> ApiResult<()> {
-    if config.is_cloud_mode() {
-        return Err(ApiError::bad_request(
-            "custom_ntfy_server_unsupported",
-            "Custom ntfy servers are only available in self-hosted mode",
-        ));
-    }
     if !ntfy_url.starts_with("http://") && !ntfy_url.starts_with("https://") {
         return Err(ApiError::uncoded(
             StatusCode::BAD_REQUEST,

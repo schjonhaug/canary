@@ -1,8 +1,6 @@
 # JSON webhook notifications
 
-Canary's self-hosted mode can send every contact notification to an HTTP or HTTPS endpoint. Add a contact, enable **JSON Webhook**, enter the endpoint URL, and use the inline **Test** button before saving.
-
-Webhook contacts are not available on canarybitcoin.com. The create, update, test, and provider-discovery APIs enforce that boundary on the server.
+Canary can send every contact notification to an HTTP or HTTPS endpoint. Add a contact, enable **JSON Webhook**, enter the endpoint URL, and use the inline **Test** button before saving.
 
 ## Delivery behavior
 
@@ -12,7 +10,7 @@ Webhook contacts are not available on canarybitcoin.com. The create, update, tes
 - Redirects are not followed.
 - Canary delivers at most four webhook requests concurrently.
 - Failed deliveries are recorded but are not retried automatically.
-- URLs must be absolute HTTP or HTTPS URLs, no longer than 2,048 characters, with a host and without user information (`user:password@host`) or a fragment (`#section`). Localhost and private-network destinations are allowed on self-hosted installs because the operator controls the host and network; cloud mode rejects webhooks entirely. Link-local, CGNAT, and other special-use ranges remain blocked.
+- URLs must be absolute HTTP or HTTPS URLs, no longer than 2,048 characters, with a host and without user information (`user:password@host`) or a fragment (`#section`). Localhost and private-network destinations are allowed because the operator controls the host and network. Link-local, CGNAT, and other special-use ranges remain blocked.
 
 The complete URL, including its path and query string, is stored so Canary can deliver to it and show it to the authenticated administrator while editing. Treat path segments and query parameters as secrets. Collapsed contact summaries, notification snapshots, and application logs show only the URL origin, such as `https://hooks.example.com:8443`.
 
@@ -20,7 +18,7 @@ Version 1 does not add bearer-token fields, custom headers or templates, HMAC si
 
 ### Test endpoint
 
-Authenticated self-hosted administrators can test an endpoint without saving a contact:
+Authenticated administrators can test an endpoint without saving a contact:
 
 ```http
 POST /api/webhook/test
@@ -29,7 +27,7 @@ Content-Type: application/json
 {"url":"https://hooks.example.com/canary?token=secret"}
 ```
 
-The response is `{"success":true}` when the receiver returns any `2xx` status. Delivery failures still return an HTTP `200` response with `{"success":false,"error":"..."}` so the UI can show endpoint feedback. Invalid URLs use HTTP `400`; cloud-mode requests use HTTP `403` with the `webhook_self_hosted_only` error code.
+The response is `{"success":true}` when the receiver returns any `2xx` status. Delivery failures still return an HTTP `200` response with `{"success":false,"error":"..."}` so the UI can show endpoint feedback. Invalid URLs use HTTP `400`.
 
 A destination-only request sends a generic connectivity payload (`event` is `test`, and `wallet`, `contact`, `transaction`, `balance_alert`, and `config` are omitted). To confirm a saved contact's configuration, include the saved identifiers. The test still delivers to the request URL, which must match the saved method:
 

@@ -15,8 +15,6 @@
     "back": "Back",
     "next": "Next",
     "submit": "Submit",
-    "verify": "Verify",
-    "verifying": "Verifying...",
     "send": "Send",
     "sending": "Sending...",
     "retry": "Retry",
@@ -35,13 +33,10 @@
     "info": "Info",
     "savedSuccessfully": "Saved successfully!",
     "connectingToNetwork": "Connecting to network...",
-    "emailPlaceholder": "your@email.com",
-    "emailLabel": "Email",
     "passwordLabel": "Password",
     "name": "Name",
     "new": "New",
-    "backToWallets": "Back to Wallets",
-    "backToSignIn": "Back to sign in"
+    "backToWallets": "Back to Wallets"
   },
   "errorBoundary": {
     "title": "Something went wrong",
@@ -50,43 +45,11 @@
     "reload": "Reload"
   },
   "nav": {
-    "signIn": "Sign in",
     "signOut": "Sign out",
     "settings": "Settings",
     "wallets": "Wallets",
     "addWallet": "Add Wallet",
-    "alreadyUser": "Already a user? Sign in",
-    "contact": "Contact",
-    "subscription": "Subscription",
     "adminLabel": "Admin"
-  },
-  "contactPage": {
-    "title": "Contact",
-    "intro": {
-      "what": "Questions and feedback about Canary Wallet and Canary Cloud are welcome here: setting up a watch-only wallet, notifications that do not arrive, your subscription and billing, or anything else about the service.",
-      "reply": "Enter the email address the reply should go to and describe what you need in the message. We get back to you by email.",
-      "github": "Bug reports and feature requests for the self-hosted app can also be opened as issues in the Canary repository on GitHub.",
-      "githubLink": "Open an issue on GitHub"
-    },
-    "form": {
-      "title": "Get in Touch",
-      "description": "Have a question or feedback? We'd love to hear from you.",
-      "messageLabel": "Message",
-      "messagePlaceholder": "How can we help you?",
-      "characterCount": "{count}/{max} characters",
-      "submit": "Send Message"
-    },
-    "validation": {
-      "emailRequired": "Email is required",
-      "emailInvalid": "Please enter a valid email address",
-      "emailTooLong": "Email must be less than {max} characters",
-      "messageRequired": "Message is required",
-      "messageTooShort": "Message must be at least {min} characters",
-      "messageTooLong": "Message must be less than {max} characters"
-    },
-    "errors": {
-      "sendFailed": "Failed to send message"
-    }
   },
   "landing": {
     "nav": {
@@ -94,21 +57,17 @@
       "install": "Install",
       "howItWorks": "How it works",
       "features": "Features",
-      "cloud": "Cloud",
-      "signIn": "Sign in",
       "openMenu": "Open navigation menu"
     },
     "hero": {
       "eyebrow": "Private Bitcoin monitoring",
       "title": "Know when your bitcoin moves.",
-      "description": "Canary alerts you when your bitcoin moves, without ever needing your private keys. Self-hosting is the Bitcoin way. Use Canary Cloud if you do not have a node, or do not want to run it yourself.",
-      "install": "Install Canary",
-      "cloud": "Use Canary Cloud",
-      "demo": "Try the demo"
+      "description": "Canary alerts you when your bitcoin moves, without ever needing your private keys. Self-hosting is the Bitcoin way.",
+      "install": "Install Canary"
     },
     "install": {
       "title": "Install on your node",
-      "description": "Canary is free to self host. Choose your node platform, use Canary Cloud, or set it up from source.",
+      "description": "Canary is free to self host. Choose your node platform, or set it up from source.",
       "options": {
         "umbrel": {
           "description": "Install from the Umbrel App Store"
@@ -119,10 +78,6 @@
         "mynode": {
           "description": "Available in the myNode Marketplace"
         }
-      },
-      "cloud": {
-        "name": "Canary Cloud",
-        "description": "No node? Get email and SMS alerts instead"
       },
       "manual": "View source and manual setup information on GitHub"
     },
@@ -140,11 +95,7 @@
         },
         "choice": {
           "title": "Choose notifications",
-          "description": "Use ntfy, Nostr, or webhooks according to your setup and privacy needs."
-        },
-        "cloud": {
-          "title": "No node required",
-          "description": "Canary Cloud is for people who do not run a node, or do not want to operate Canary themselves."
+          "description": "Use ntfy, Telegram, Nostr, or webhooks according to your setup and privacy needs."
         }
       }
     },
@@ -155,7 +106,7 @@
       "steps": {
         "install": {
           "title": "Install Canary",
-          "description": "Add Canary from your node platform marketplace, or follow the source-available manual setup. Use Canary Cloud if you are not installing on a node."
+          "description": "Add Canary from your node platform marketplace, or follow the source-available manual setup."
         },
         "wallet": {
           "title": "Add watch-only wallet information",
@@ -163,7 +114,7 @@
         },
         "notifications": {
           "title": "Choose notifications",
-          "description": "Configure ntfy, Nostr, or webhooks and decide where alerts should be delivered."
+          "description": "Configure ntfy, Telegram, Nostr, or webhooks and decide where alerts should be delivered."
         }
       }
     },
@@ -192,11 +143,11 @@
     "privacy": {
       "eyebrow": "Understand the boundaries",
       "title": "Privacy is more than private keys",
-      "description": "Self hosting reduces what you share with Canary, but every notification route has its own exposure.",
+      "description": "Canary runs on infrastructure you control, but every notification route has its own exposure.",
       "items": {
         "walletData": {
           "title": "Wallet data privacy",
-          "description": "When self hosted, Canary stores descriptors, XPUBs, addresses, balances, and transaction history on infrastructure you control. A configured notification can still send selected event details to its delivery service."
+          "description": "Canary stores descriptors, XPUBs, addresses, balances, and transaction history on infrastructure you control. A configured notification can still send selected event details to its delivery service."
         },
         "spendingKeys": {
           "title": "Spending key safety",
@@ -204,19 +155,8 @@
         },
         "notifications": {
           "title": "Notification privacy varies",
-          "description": "Notification services can learn connection metadata and, depending on configuration, message content. ntfy servers, Nostr relays, and webhook operators each see different information."
+          "description": "Notification services can learn connection metadata and, depending on configuration, message content. ntfy servers, Telegram, Nostr relays, and webhook operators each see different information."
         }
-      }
-    },
-    "cloud": {
-      "eyebrow": "Hosted option",
-      "title": "Do not have a node, or prefer not to run Canary yourself?",
-      "description": "Canary Cloud runs the same watch-only monitoring for you, with email and SMS alerts that are not available when you self-host.",
-      "action": "Use Canary Cloud",
-      "features": {
-        "email": "Email alerts",
-        "sms": "SMS alerts",
-        "noNode": "No node to run"
       }
     },
     "faq": {
@@ -224,7 +164,7 @@
       "items": {
         "operation": {
           "question": "Where does Canary run?",
-          "answer": "The self-hosted edition runs on your Bitcoin node or server and connects to the Bitcoin infrastructure configured by that deployment."
+          "answer": "Canary runs on your Bitcoin node or server and connects to the Bitcoin infrastructure configured by that deployment."
         },
         "privateKeys": {
           "question": "Does Canary need my private keys?",
@@ -236,24 +176,18 @@
         },
         "methods": {
           "question": "How can Canary notify me?",
-          "answer": "Self-hosted Canary supports ntfy, Nostr, and webhooks. Canary Cloud adds email and SMS, which are not available when you self-host, and also supports ntfy."
+          "answer": "Canary supports ntfy, Nostr, Telegram, and webhooks."
         },
         "privacy": {
           "question": "Are notifications completely private?",
-          "answer": "No notification channel is automatically private. ntfy servers, Nostr relays, and webhook operators expose different connection metadata and may receive message content depending on your configuration."
-        },
-        "cloud": {
-          "question": "How is Canary Cloud different?",
-          "answer": "Cloud is a hosted paid service for people who do not have a node or do not want to run Canary themselves. It includes email and SMS alerts, stores the watch-only wallet data you provide, and can connect it to account and billing identity, but it never receives private keys and cannot spend funds."
+          "answer": "No notification channel is automatically private. ntfy servers, Telegram, Nostr relays, and webhook operators expose different connection metadata and may receive message content depending on your configuration."
         }
       }
     },
     "final": {
       "title": "Put a canary on your bitcoin.",
-      "description": "Self-host on your node, or use Canary Cloud if you do not want to run it yourself.",
+      "description": "Free to self host on your own node. Your XPUBs never leave it.",
       "install": "Install Canary",
-      "cloud": "Use Canary Cloud",
-      "demo": "Try the demo",
       "donate": "Donate"
     },
     "footer": {
@@ -268,60 +202,7 @@
       "passwordPlaceholder": "Enter your password",
       "submit": "Sign in",
       "submitting": "Signing in...",
-      "noAccount": "Don't have an account? Sign up",
-      "forgotPassword": "Forgot your password?",
-      "devMode": "Development Mode",
-      "loginFailed": "Login failed",
-      "authenticatorCode": "Authenticator code"
-    },
-    "signUp": {
-      "title": "Start your 30-day free trial",
-      "subtitle": "30 days free, then continue with the plan of your choice",
-      "nameLabel": "Name",
-      "namePlaceholder": "Enter your name",
-      "passwordPlaceholder": "Enter a strong password",
-      "passwordHint": "Password must be at least 6 characters long",
-      "marketingConsent": "I'd like to receive occasional emails about updates to the service",
-      "submit": "Create account",
-      "submitting": "Creating account...",
-      "hasAccount": "Already have an account? Sign in",
-      "registrationFailed": "Registration failed"
-    },
-    "signUpSuccess": {
-      "title": "Check your email",
-      "description": "We've sent a verification link to your email address. Please click the link to verify your account.",
-      "didntReceive": "Didn't receive the email?",
-      "checkSpam": "Check your spam folder",
-      "resend": "Resend verification email"
-    },
-    "forgotPassword": {
-      "title": "Forgot your password?",
-      "subtitle": "Enter your email and we'll send you a reset link",
-      "submit": "Send reset link",
-      "successTitle": "Check your email",
-      "successMessage": "If an account exists with that email, you'll receive a password reset link."
-    },
-    "resetPassword": {
-      "title": "Reset your password",
-      "subtitle": "Enter your new password below",
-      "passwordLabel": "New password",
-      "passwordPlaceholder": "Enter your new password",
-      "confirmLabel": "Confirm password",
-      "confirmPlaceholder": "Confirm your new password",
-      "submit": "Reset password",
-      "submitting": "Resetting...",
-      "passwordMismatch": "Passwords do not match",
-      "successTitle": "Password reset",
-      "successMessage": "Your password has been reset. You can now sign in.",
-      "invalidToken": "Invalid or expired reset link"
-    },
-    "verifyEmail": {
-      "verifying": "Verifying your email...",
-      "successTitle": "Email verified",
-      "successMessage": "Your email has been verified. You can now sign in.",
-      "errorTitle": "Verification failed",
-      "invalidToken": "Invalid or expired verification link",
-      "signIn": "Sign in"
+      "loginFailed": "Login failed"
     }
   },
   "settings": {
@@ -535,25 +416,7 @@
   "wallets": {
     "title": "Wallets",
     "summary": "Tracking {count} {count, plural, one {wallet} other {wallets}} with a total balance of {balance}",
-    "usage": {
-      "wallets": "{count} of {limit} wallets used",
-      "contacts": "{count} of {limit} contacts used"
-    },
     "onboarding": {
-      "trial": {
-        "title": "Ready to Start Your Trial",
-        "titleWithName": "Ready to Start Your Trial, {name}?",
-        "description": "Add your first wallet to activate your <highlight>30-day Team trial</highlight>. You'll get instant access to all features including real-time sync, unlimited notifications, and priority support.",
-        "whatYouGet": "What you'll get:",
-        "features": {
-          "wallets": "5 wallets with 2-minute sync",
-          "contacts": "5 contacts per wallet",
-          "emailSms": "Email & SMS notifications",
-          "push": "Push notifications via ntfy"
-        },
-        "button": "Add Your First Wallet & Start Trial",
-        "note": "Trial starts when you add your wallet"
-      },
       "simple": {
         "title": "Add Your First Wallet",
         "description": "Add a wallet descriptor to start monitoring your Bitcoin transactions.",
@@ -582,9 +445,6 @@
       "stuck": "Sync Stuck",
       "stuckDescription": "If syncing stays stuck, delete and add again.",
       "lastSynced": "Last synced {time}",
-      "inactive": "Inactive",
-      "inactiveExpired": "Your subscription has expired - wallet won't sync automatically",
-      "inactiveTierLimit": "This wallet exceeds your subscription tier limits and won't sync automatically",
       "balance": "Balance",
       "lastActivity": "Last activity: {date}",
       "noRecentActivity": "No recent activity",
@@ -722,12 +582,7 @@
             "Copy the XPUB string"
           ]
         }
-      },
-      "limitReached": {
-        "title": "Wallet Limit Reached",
-        "description": "You've reached your {tier} plan limit of {count} {count, plural, one {wallet} other {wallets}}. Upgrade to add more wallets."
-      },
-      "checkoutError": "Failed to start checkout. Please try again."
+      }
     },
     "detail": {
       "balance": "Balance",
@@ -779,13 +634,6 @@
       "stuck": {
         "title": "Wallet Sync Appears Stuck",
         "description": "{name} has been waiting for its initial sync for more than 10 minutes. You can delete this wallet and add it again."
-      },
-      "inactive": {
-        "title": "Wallet Inactive",
-        "descriptionExpired": "Your subscription has expired - wallet won't sync automatically.",
-        "descriptionTierLimit": "This wallet exceeds your subscription tier limits and won't sync automatically.",
-        "outdatedWarning": "Transaction history and balance shown may be outdated.",
-        "upgradePlan": "Upgrade Plan"
       }
     },
     "delete": {
@@ -808,11 +656,6 @@
       "description": "Add contacts to receive notifications about this wallet",
       "list": "No contacts added yet"
     },
-    "inactive": {
-      "badge": "Inactive",
-      "expired": "Your subscription has expired - contact won't receive notifications",
-      "tierLimit": "This contact exceeds your subscription tier limits and won't receive notifications"
-    },
     "add": {
       "title": "Add New Contact",
       "description": "Set up a new contact to receive Bitcoin transaction notifications.",
@@ -821,8 +664,6 @@
       "methodTitle": "Notification Methods",
       "providers": {
         "ntfy": "ntfy Notifications",
-        "twilio": "SMS Notifications",
-        "email": "Email Notifications",
         "nostr": "Nostr DM",
         "webhook": "JSON Webhook",
         "telegram": "Telegram"
@@ -833,12 +674,6 @@
         "topicPrivacyGenerated": "You can change this topic. We generated a hard-to-guess name to help keep your notifications private. If you choose your own, make it hard to guess too.",
         "topicPrivacyCustom": "You can change this topic. Choose a hard-to-guess name to help keep your notifications private.",
         "localServer": "local ntfy"
-      },
-      "sms": {
-        "phoneHint": "Include country code"
-      },
-      "email": {
-        "emailHint": "Enter valid email address"
       },
       "nostr": {
         "recipientLabel": "Nostr recipient",
@@ -882,44 +717,12 @@
       "description": "Are you sure you want to delete this contact? <bold>{name}</bold> will no longer receive notifications.",
       "failed": "Failed to delete contact"
     },
-    "verification": {
-      "codeLabel": "Verification Code",
-      "codePlaceholder": "Enter 6-digit code",
-      "sendCode": "Verify",
-      "sendingCode": "Sending...",
-      "verify": "Verify",
-      "verifying": "Verifying...",
-      "resend": "Resend",
-      "codeSentTo": "Code sent to {target}",
-      "expiresIn": "Expires in {time}",
-      "expired": "Verification code expired. Please try again.",
-      "expiredRequest": "Verification code expired. Please request a new code.",
-      "invalid": "Invalid verification code. Please try again.",
-      "smsVerified": "SMS verified successfully",
-      "emailVerified": "Email verified successfully",
-      "smsRequired": "Phone number is required for SMS verification",
-      "emailRequired": "Email address is required for email verification",
-      "enterCode": "Please enter the verification code",
-      "verifySmsFirst": "Please verify the SMS code before saving the contact",
-      "verifyNewSms": "Please verify the new SMS phone number before saving the contact",
-      "verifyEmailFirst": "Please verify the email code before saving the contact",
-      "verifyNewEmail": "Please verify the new email address before saving the contact"
-    },
     "errors": {
       "nameRequired": "Contact name is required",
       "ntfyTopicRequired": "ntfy topic is required",
-      "phoneRequired": "Phone number is required",
-      "emailRequired": "Email address is required",
       "nostrRecipientRequired": "Nostr recipient is required",
       "webhookUrlRequired": "Webhook URL is required",
       "telegramChatIdRequired": "Telegram chat ID is required"
-    },
-    "wizard": {
-      "nameStep": "Contact Name",
-      "methodStep": "Notification Method",
-      "verificationStep": "Verify Contact",
-      "next": "Next",
-      "back": "Back"
     }
   },
   "balanceAlerts": {
@@ -1049,184 +852,6 @@
     "importLabels": "Import labels",
     "labelActionFailed": "Could not update transaction labels. Please try again."
   },
-  "billing": {
-    "title": "Subscription",
-    "currentPlan": "Current Plan",
-    "status": {
-      "active": "Active",
-      "trialing": "Trial",
-      "canceled": "Canceled",
-      "expired": "Expired"
-    },
-    "trial": {
-      "daysLeft": "{days} days left",
-      "endsOn": "Trial ends on {date}"
-    },
-    "manage": "Manage Billing",
-    "upgrade": "Upgrade",
-    "subscribe": "Subscribe",
-    "plans": {
-      "personal": {
-        "name": "Personal",
-        "description": "For individual Bitcoin holders",
-        "features": {
-          "wallets": "1 wallet",
-          "contacts": "1 contact per wallet",
-          "sync": "10-minute sync",
-          "notifications": "All notification types"
-        }
-      },
-      "team": {
-        "name": "Team",
-        "description": "For Uncle Jims & family guardians",
-        "features": {
-          "wallets": "5 wallets",
-          "contacts": "5 contacts per wallet",
-          "sync": "2-minute sync",
-          "notifications": "All notification types"
-        }
-      },
-      "selfHosted": {
-        "name": "Self-hosted",
-        "description": "Run on your own infrastructure",
-        "features": {
-          "wallets": "Unlimited wallets",
-          "contacts": "Unlimited contacts",
-          "sync": "Custom sync intervals",
-          "notifications": "ntfy push notifications"
-        }
-      }
-    },
-    "features": {
-      "wallets": {
-        "label": "Bitcoin wallets",
-        "selfhosted": "Unlimited wallets",
-        "personal": "1 wallet",
-        "team": "5 wallets"
-      },
-      "contacts": {
-        "label": "Contacts per wallet",
-        "selfhosted": "Unlimited contacts",
-        "personal": "1 contact",
-        "team": "5 contacts per wallet"
-      },
-      "sync": {
-        "label": "Sync interval",
-        "selfhosted": "Configurable sync time",
-        "personal": "10 minute sync time",
-        "team": "2 minute sync time"
-      },
-      "trial": "30-day free trial",
-      "email": "Email notifications",
-      "sms": "SMS notifications",
-      "push": "Push notifications",
-      "balanceAlerts": "Custom balance alerts",
-      "analysis": "Transaction analysis (RBF/CPFP)",
-      "ownNode": "Your own Bitcoin node",
-      "privacy": "Complete privacy & control",
-      "noSubscription": "No subscription fees"
-    },
-    "perMonth": "/month",
-    "perYear": "/year",
-    "saveYearly": "Save {percent}% yearly",
-    "popular": "POPULAR",
-    "currentPlanBadge": "CURRENT PLAN",
-    "trialPlanBadge": "TRIAL PLAN",
-    "freeToSelfHost": "Free to Self-host",
-    "plusTaxes": "Plus applicable taxes",
-    "changePlan": "Change Plan",
-    "subscribeTo": "Subscribe to {plan}",
-    "upgradeTo": "Upgrade to {plan}",
-    "startTrial": "Start 30-Day Free Trial",
-    "loadingPricing": "Loading pricing...",
-    "errorTitle": "Unable to load pricing",
-    "errorDescription": "Please refresh the page or try again later.",
-    "selfHosted": {
-      "description": "Prefer to self-host? Canary Wallet is free to run on your own infrastructure with push notifications via ntfy.",
-      "installUmbrel": "Install on Umbrel",
-      "installStart9": "Install on Start9",
-      "installMyNode": "Install on myNode",
-      "viewGithub": "View the code on GitHub",
-      "installPlatform": "Install on {platform}"
-    }
-  },
-  "subscriptionPage": {
-    "title": "Subscription",
-    "loading": "Loading billing information...",
-    "notSignedIn": {
-      "message": "You need to be signed in to manage your subscription.",
-      "signIn": "Sign In"
-    },
-    "manageBilling": "Manage Billing",
-    "currentPlan": {
-      "title": "Current Plan",
-      "description": "Your active subscription and usage"
-    },
-    "alerts": {
-      "limitExceeded": {
-        "title": "Subscription Limit Exceeded",
-        "description": "You have {walletCount} wallets but your {tierName} plan allows only {maxWallets}. Excess wallets won't sync automatically and some contacts may be inactive.",
-        "upgrade": "Upgrade Plan"
-      },
-      "pending": {
-        "title": "Trial Not Started",
-        "description": "Your 30-day Team trial will begin when you add your first wallet. No syncing is active until then.",
-        "addWallet": "Add Your First Wallet"
-      },
-      "cancelled": {
-        "title": "Subscription Canceled",
-        "description": "Your subscription has been canceled. You have access until {date} ({daysRemaining} days remaining).",
-        "reactivate": "Reactivate Subscription"
-      },
-      "expired": {
-        "title": "Subscription Expired",
-        "description": "Your subscription has expired. Wallet syncing has stopped completely, but your data is preserved.",
-        "reactivate": "Reactivate Subscription"
-      },
-      "pastDue": {
-        "title": "Payment Failed - Syncing Stopped",
-        "description": "Your last payment failed and wallet syncing has been stopped immediately. Update your payment method to resume service.",
-        "updatePayment": "Update Payment Method"
-      }
-    },
-    "badges": {
-      "trialDaysLeft": "Trial: {days} days left",
-      "accessDaysLeft": "Access until: {days} days left"
-    },
-    "buttons": {
-      "subscribe": "Subscribe",
-      "reactivate": "Reactivate"
-    },
-    "usage": {
-      "wallets": "Wallets",
-      "contacts": "Contacts",
-      "totalContactsAcrossWallets": "{count} total across wallets",
-      "contactLimitPerWallet": "Limit: {limit} per wallet",
-      "overLimit": "(over limit)",
-      "walletsInactive": "Some wallets are inactive",
-      "syncInterval": "Sync Interval",
-      "features": "Features",
-      "featuresList": "SMS, Push, Email, Transaction Analysis"
-    },
-    "errors": {
-      "portalFailed": "Failed to open billing management. Please try again."
-    }
-  },
-  "upgrade": {
-    "title": "Upgrade Your Plan",
-    "choosePlan": "Choose Your Plan",
-    "trialDescription": "Subscribe today to ensure your wallet notifications continue uninterrupted when your trial ends. Keep your Bitcoin secure with continuous monitoring.",
-    "limitReachedDescription": "You've reached your {limitType} limit of {limit} on the {tierName} plan. Compare plans and upgrade to add more.",
-    "currentUsage": "Current usage: {count} / {limit}",
-    "walletLimit": {
-      "title": "Wallet Limit Reached",
-      "description": "You've reached the maximum number of wallets for your plan. Upgrade to add more wallets."
-    },
-    "contactLimit": {
-      "title": "Contact Limit Reached",
-      "description": "You've reached the maximum number of contacts for this wallet. Upgrade to add more contacts."
-    }
-  },
   "errors": {
     "generic": "Something went wrong. Please try again.",
     "network": "Network error. Please check your connection.",
@@ -1241,12 +866,7 @@
       "invalid_credentials": "Invalid email or password.",
       "invalid_self_hosted_password": "Incorrect password.",
       "account_locked": "Account temporarily locked due to too many failed login attempts. Please try again later.",
-      "email_not_verified": "Email not verified. Please check your email and click the verification link.",
-      "invalid_verification_token": "Invalid or expired verification token.",
-      "invalid_reset_token": "Invalid or expired password reset token.",
       "name_required": "Name cannot be empty.",
-      "message_too_short": "Message must be at least 10 characters.",
-      "message_too_long": "Message must be less than 5000 characters.",
       "electrum_unavailable": "Electrum server is unavailable. Please try again later.",
       "network_mismatch": "The key does not match the server's network. Please use the correct key type.",
       "script_type_required": "Script type selection is required for this wallet configuration.",
@@ -1254,7 +874,6 @@
       "invalid_descriptor": "Invalid descriptor. Please check the format and try again.",
       "invalid_descriptor_not_multipath": "Descriptor must include receive and change paths, for example xpub.../<0;1>/*.",
       "invalid_descriptor_hardened_derivation": "Invalid descriptor: hardened account paths must be before the xpub, for example [fingerprint/84h/0h/0h]xpub.../<0;1>/*.",
-      "wallet_limit_reached": "You've reached the maximum number of wallets for your plan. Upgrade to add more.",
       "wallet_not_found": "Wallet not found.",
       "wallet_name_required": "Wallet name cannot be empty.",
       "wallet_already_exists": "This wallet has already been added. Ask the owner to add you as a contact.",
@@ -1262,18 +881,9 @@
       "access_denied": "You do not have permission to access this resource.",
       "invalid_request_origin": "Open Canary from your node dashboard and try again.",
       "missing_request_origin": "Open Canary from your node dashboard and try again.",
-      "contact_limit_reached": "You've reached the maximum number of contacts for this wallet. Upgrade to add more.",
-      "invalid_phone_number": "Invalid phone number. Please include the country code (e.g., +1...).",
-      "phone_not_verified": "Phone number must be verified before saving.",
-      "email_not_verified_contact": "Email address must be verified before saving.",
       "no_notification_method": "At least one notification method must be provided.",
       "duplicate_notification_targets": "This notification target is already in use for this wallet.",
       "contact_not_found": "Contact not found.",
-      "duplicate_phone_number": "This phone number is already in use for this wallet.",
-      "duplicate_email_address": "This email address is already in use for this wallet.",
-      "verification_rate_limit": "Too many verification attempts. Please try again later.",
-      "no_pending_verification": "No pending verification found. Please request a new code.",
-      "verification_input_required": "Either a phone number or email address must be provided.",
       "invalid_threshold_config": "Exactly one threshold type must be provided: either BTC or fiat.",
       "negative_btc_threshold": "Threshold amount must be positive.",
       "below_zero_alert": "Cannot create alert for \"below 0\" — balance cannot go below zero.",
@@ -1281,17 +891,12 @@
       "alert_would_trigger_immediately": "This alert would trigger immediately based on the current balance. Try a different threshold or alert type.",
       "unsupported_currency": "Unsupported currency.",
       "alert_not_found": "Balance alert not found.",
-      "invalid_subscription_tier": "Invalid subscription tier.",
-      "no_stripe_customer": "No Stripe customer found. Please create a subscription first.",
-      "demo_read_only": "Demo account is read-only. Sign up to create your own wallet.",
       "user_not_found": "User not found.",
       "negative_fiat_threshold": "Fiat threshold amount must be positive.",
       "fiat_amount_too_small": "The fiat amount is too small to convert to satoshis.",
       "invalid_ntfy_topic": "Invalid ntfy topic. Use only letters, numbers, dashes, and underscores.",
       "invalid_nostr_recipient": "Invalid Nostr recipient. Enter an npub or hex public key.",
-      "nostr_self_hosted_only": "Nostr notifications are only available in self-hosted mode.",
       "invalid_webhook_url": "Invalid webhook URL. Use an absolute HTTP or HTTPS URL without user information or a fragment.",
-      "webhook_self_hosted_only": "Webhook notifications are only available in self-hosted mode.",
       "nostr_discovery_failed": "Could not connect to Nostr discovery relays. Check your network connection and try again.",
       "nostr_inbox_discovery_timeout": "Could not find the recipient's Nostr DM inbox relays in time.",
       "nostr_inbox_connect_failed": "Could not connect to the recipient's Nostr DM inbox relays.",
@@ -1302,20 +907,8 @@
       "nostr_auth_failed": "A Nostr inbox relay rejected authentication. Check that the recipient's DM relay URL matches the relay's advertised address.",
       "nostr_nip04_failed": "Could not send the legacy NIP-04 Nostr DM. Check relay connectivity and try again.",
       "nostr_onion_socks_required": "This recipient's Nostr inbox uses .onion relays. Set CANARY_NOSTR_SOCKS_PROXY to a local Tor SOCKS port, typically 127.0.0.1:9050.",
-      "admin_mfa_required": "Enter your authenticator code to sign in.",
-      "admin_mfa_invalid": "Authenticator verification failed. Try a fresh code or contact the operator.",
-      "admin_mfa_rate_limited": "Too many authenticator attempts. Try again in five minutes.",
-      "admin_reauthentication_required": "Sign in again with your password and authenticator code.",
-      "admin_wallets_unsupported": "Cloud administrators cannot add wallets. Use support access to view a customer account.",
-      "support_target_not_found": "No customer matches that email.",
-      "support_target_invalid": "Support access is only for customer accounts.",
-      "support_reason_required": "Describe why you need this access.",
-      "support_reason_too_long": "Reason must be at most 280 characters.",
-      "support_access_rate_limited": "Too many support lookups. Try again in a few minutes.",
       "invalid_telegram_chat_id": "Invalid Telegram chat ID. Enter a numeric chat ID or an @username.",
-      "telegram_not_configured": "Telegram notifications are not configured on this server.",
-      "telegram_test_self_hosted_only": "Telegram test messages are only available in self-hosted mode.",
-      "telegram_self_hosted_only": "Telegram notifications are only available in self-hosted mode."
+      "telegram_not_configured": "Telegram notifications are not configured on this server."
     }
   },
   "footer": {
@@ -1324,58 +917,6 @@
     "version": "Version {version}",
     "blockInfo": "Block {height}",
     "donations": "Donations"
-  },
-  "subscriptionSuccess": {
-    "loading": "Loading payment details...",
-    "errorTitle": "Payment Status Unknown",
-    "errorDescription": "We could not verify your payment status. Please check your email for confirmation or contact support.",
-    "viewSubscription": "View Subscription",
-    "goToWallets": "Go to Wallets",
-    "titleSuccess": "Payment Successful!",
-    "titleProcessing": "Payment Processing",
-    "descriptionSuccess": "Your subscription has been updated successfully.",
-    "descriptionProcessing": "Your payment is being processed. This may take a few minutes.",
-    "plan": "Plan",
-    "yearly": "(Yearly)",
-    "monthly": "(Monthly)",
-    "amountPaid": "Amount Paid",
-    "perYear": "/year",
-    "perMonth": "/month",
-    "status": "Status",
-    "statusActive": "Active",
-    "statusProcessing": "Processing",
-    "whatsNext": "What's next?",
-    "activated": "Your subscription has been activated",
-    "accessFeatures": "You now have access to {tierName} features",
-    "receiptSent": "A receipt has been sent to your email",
-    "savingYearly": "You're saving {percent}% with yearly billing",
-    "startUsing": "Start Using Your Plan",
-    "manageSubscription": "Manage Subscription",
-    "supportMessage": "Need help? Contact us at <link>{email}</link>",
-    "unknownPlan": "Unknown"
-  },
-  "subscriptionCancel": {
-    "title": "Payment Canceled",
-    "description": "You canceled the payment process. No charges have been made to your account.",
-    "whatHappenedTitle": "What happened?",
-    "whatHappenedDescription": "You closed the payment window or clicked the back button during checkout. Your subscription remains unchanged, and no payment was processed.",
-    "optionsTitle": "What would you like to do?",
-    "tryAgain": "Try Again",
-    "continueCurrent": "Continue with Current Plan",
-    "contactSupport": "Contact Support",
-    "mailtoSubject": "Billing Question",
-    "mailtoBody": "Hi, I was trying to upgrade my plan but canceled the payment. Can you help me with...",
-    "helpTitle": "Need help choosing a plan?",
-    "personalDescription": "<strong>{planName}:</strong> Perfect for individual users managing their own Bitcoin",
-    "teamDescription": "<strong>{planName}:</strong> Great for family guardians managing multiple wallets",
-    "supportQuestion": "Questions about our plans? We're here to help!",
-    "supportEmail": "Email us at <link>{email}</link>"
-  },
-  "demoBanner": {
-    "title": "Demo Mode",
-    "description": "You're viewing a read-only demo wallet. All features are view-only.",
-    "signUp": "Sign Up to Create Your Own Wallet",
-    "dismiss": "Dismiss banner"
   },
   "donation": {
     "title": "Support Canary Wallet",
@@ -1392,7 +933,7 @@
       "whatTitle": "What Canary Wallet is",
       "what": "Canary Wallet is a Bitcoin monitoring and early warning system for cold storage. It watches your wallets with watch-only information (descriptors, XPUBs or addresses) and alerts you the moment your coins move, without ever needing your private keys. It is free to self-host on Umbrel, Start9 or myNode, and the source is available on GitHub under the Elastic License 2.0.",
       "whyTitle": "What donations support",
-      "why": "Self-hosted Canary Wallet has no subscription fees. Donations fund the continued development and maintenance of Canary Wallet, so it can stay free to self-host.",
+      "why": "Canary Wallet has no subscription fees. Donations fund the continued development and maintenance of Canary Wallet, so it can stay free to self-host.",
       "howTitle": "How donating works",
       "how": "Choose a one-time donation of any amount or ongoing support at $5 a month. The button opens a BTCPay Server checkout in a new tab, where you pay with bitcoin on-chain or over Lightning. The recurring checkout asks for an email address, which is used for receipts and to manage the donation. Donations are never linked to a Canary Wallet account."
     },
@@ -1713,163 +1254,5 @@
       "equals": "equals",
       "below": "below"
     }
-  },
-  "cloudPage": {
-    "nav": {
-      "label": "Cloud page navigation",
-      "demo": "Demo",
-      "signIn": "Sign in"
-    },
-    "hero": {
-      "eyebrow": "Hosted Bitcoin monitoring",
-      "title": "Canary Cloud",
-      "description": "Canary Cloud runs the monitoring service for you if you do not have a node, or do not want to run Canary yourself. Get email and SMS alerts, plus ntfy push. It never needs your private keys.",
-      "signUp": "Start free trial",
-      "demo": "Try the demo",
-      "selfHost": "Prefer to self host? Install Canary on your node",
-      "features": {
-        "email": "Email notifications",
-        "sms": "SMS notifications",
-        "noNode": "No node to run"
-      }
-    },
-    "about": {
-      "title": "What is Canary Cloud?",
-      "what": "Canary Cloud is the hosted version of Canary Wallet, a Bitcoin monitoring and early warning system for cold storage. You add a watch-only wallet as an output descriptor, an XPUB or individual addresses, single-sig or multisig, and Canary Cloud checks it for you and alerts you when bitcoin moves in or out, when a transaction confirms, and when the balance crosses a threshold you set.",
-      "whoTitle": "Who is it for?",
-      "who": "Canary Cloud is for people who keep bitcoin in cold storage, seldom check on it and want to know the moment it moves, but do not have a Bitcoin node or do not want to run Canary themselves. Canary Wallet is free to self-host on Umbrel, Start9 or myNode; Canary Cloud is the same monitoring as a subscription, with email and SMS alerts in addition to ntfy push.",
-      "howTitle": "How does it work?",
-      "how": "Create an account with an email address and a password, add the watch-only information exported from your wallet (Sparrow, BlueWallet, Electrum, ColdCard, Ledger, Trezor and others, with step-by-step instructions for each) and choose where alerts go: email, SMS or ntfy push. Canary Cloud syncs each wallet at a fixed interval set by the plan. It never asks for a seed phrase or a private key, so it cannot sign transactions or spend your funds.",
-      "costTitle": "What does it cost?",
-      "cost": "Canary Cloud has two plans, Personal and Team, billed monthly or yearly in US dollars plus applicable taxes. Both include a 30-day free trial with no credit card required.",
-      "planCost": "{plan} ({description}): {monthly} a month or {yearly} a year. {wallets}, {contacts}, {sync}.",
-      "monthlyOffer": "{plan}, billed monthly",
-      "yearlyOffer": "{plan}, billed yearly"
-    },
-    "pricing": {
-      "title": "Canary Cloud plans",
-      "description": "The existing hosted plans, limits, billing, and signup flow.",
-      "trial": "Cloud plans include a 30-day free trial. No credit card required."
-    },
-    "faq": {
-      "title": "Privacy questions",
-      "description": "Hosted monitoring needs watch-only wallet data to do its job. These are the important details.",
-      "items": {
-        "walletData": {
-          "question": "What wallet data does Canary Cloud store?",
-          "answer": "Canary Cloud stores the descriptors, XPUBs, or addresses you supply, including single-sig and multisig wallets."
-        },
-        "visibility": {
-          "question": "Can Canary Cloud see wallet activity?",
-          "answer": "Yes. That watch-only information can reveal wallet addresses, balances, and transaction history."
-        },
-        "identity": {
-          "question": "Is wallet data linked to my account?",
-          "answer": "Your Canary account and subscription can connect wallet information to your account and billing identity."
-        },
-        "privateKeys": {
-          "question": "Does Canary Cloud get my private keys?",
-          "answer": "No. Canary Cloud never receives private keys and cannot sign transactions or spend your funds."
-        },
-        "selfHost": {
-          "question": "Does self-hosting avoid these tradeoffs?",
-          "answer": "Yes. Self-hosted Canary runs on your own Bitcoin node or server, so the wallet information stays with you. It is free, with ntfy, Nostr, webhook and Telegram notifications, but without the email and SMS alerts of Canary Cloud."
-        }
-      }
-    },
-    "final": {
-      "title": "Ready for hosted monitoring?",
-      "description": "Create an account, try the demo, or sign in to an existing Canary Cloud account.",
-      "signUp": "Sign up",
-      "demo": "Try the demo",
-      "signIn": "Sign in"
-    },
-    "footer": {
-      "selfHost": "Self host Canary instead"
-    }
-  },
-  "privatePage": {
-    "name": "Canary Private",
-    "nav": "Private",
-    "tagline": "Your own Bitcoin node. Hosted for you.",
-    "description": "A dedicated Canary instance and full Bitcoin node in your own hosting account, with personal onboarding and ongoing maintenance and upgrade support.",
-    "price": "From {price}/month",
-    "terms": "Hosting included. One-time setup quoted separately. Applicable taxes extra.",
-    "availability": "Available by arrangement. We agree your setup, access controls, and maintenance arrangements before activation.",
-    "contact": "Contact us",
-    "learnMore": "Explore Canary Private",
-    "audience": "For individuals with substantial cold storage, family guardians, and small Bitcoin treasuries.",
-    "benefitsTitle": "A setup built around you",
-    "benefits": {
-      "monitoring": {
-        "title": "Dedicated monitoring",
-        "description": "The proposed setup runs Canary and its Bitcoin backend together, without querying Canary’s shared Electrum service."
-      },
-      "control": {
-        "title": "Customer control",
-        "description": "You own the hosting account. We agree access and upgrade arrangements before setup."
-      },
-      "service": {
-        "title": "Personal service",
-        "description": "Personal onboarding and ongoing support, with the scope confirmed in your quote."
-      },
-      "watchOnly": {
-        "title": "Watch-only operation",
-        "description": "Canary monitors your wallets without needing seed phrases or private keys."
-      }
-    },
-    "stepsTitle": "How it works",
-    "steps": {
-      "needs": {
-        "title": "Tell us what you need",
-        "description": "Describe your monitoring needs and the kind of help you are looking for."
-      },
-      "quote": {
-        "title": "Agree your setup and quote",
-        "description": "Together we confirm hosting, access controls, maintenance arrangements, and pricing."
-      },
-      "setup": {
-        "title": "Set up your instance",
-        "description": "Once the arrangements are agreed, we help you get your dedicated instance running."
-      }
-    },
-    "faqTitle": "Frequently asked questions",
-    "faq": {
-      "cloud": {
-        "question": "How is Canary Private different from Cloud?",
-        "answer": "Cloud offers managed monitoring on shared infrastructure. Canary Private is a dedicated Canary instance and full Bitcoin node in your own hosting account, with personal onboarding and support agreed in advance."
-      },
-      "privacy": {
-        "question": "Who owns the hosting account, and what does that mean for privacy?",
-        "answer": "You own the hosting account. The proposed setup uses its own Bitcoin backend instead of Canary’s shared Electrum service. Hosting and notification providers remain part of the trust model, and owning the account does not remove any operator access agreed for setup and maintenance."
-      },
-      "maintenance": {
-        "question": "How are maintenance and upgrades handled?",
-        "answer": "We agree access controls, maintenance responsibilities, upgrade arrangements, and the scope of ongoing support before activation. Your quote confirms what is included."
-      },
-      "pricing": {
-        "question": "What does it cost, and when is it available?",
-        "answer": "Canary Private is available by arrangement from {price}/month, hosting included. A one-time setup fee is quoted separately, and applicable taxes are extra. We confirm the scope, final price, and availability before activation."
-      }
-    },
-    "form": {
-      "title": "Enquire about Canary Private",
-      "description": "Tell us briefly about your monitoring needs. Do not include wallet details, balances, seed phrases, or private keys.",
-      "placeholder": "Briefly describe your monitoring needs and the support you are looking for.",
-      "success": "Thanks for your enquiry. We have received your message and will be in touch."
-    }
-  },
-  "supportPage": {
-    "title": "Support access",
-    "description": "Look up one customer at a time. Access expires in 15 minutes and is recorded.",
-    "emailLabel": "Customer email",
-    "reasonLabel": "Reason",
-    "reasonPlaceholder": "Why you need to view this account",
-    "submit": "Open account",
-    "endAccess": "End access",
-    "activeTitle": "Viewing {email}",
-    "expires": "Access ends at {time}",
-    "empty": "This customer has no wallets.",
-    "readOnly": "Read only"
   }
 }

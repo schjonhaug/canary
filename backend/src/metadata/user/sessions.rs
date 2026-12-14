@@ -1,8 +1,8 @@
-//! Login sessions and administrator MFA state: session lifetime, role binding and TOTP replay protection.
+//! Login sessions: creation, lookup bound to the user and role, and expiry.
 
 use crate::metadata::pool::MetadataDb;
 use anyhow::Result;
-use bdk_wallet::rusqlite::{OptionalExtension, params};
+use bdk_wallet::rusqlite::params;
 
 impl MetadataDb {
     pub async fn create_session(
@@ -67,13 +67,12 @@ impl MetadataDb {
         .await
     }
 
-    /// Bind a session to its subject and current role flags, not only its token hash.
+    /// Bind a session to its subject and current role, not only its token hash.
     pub async fn has_active_session_for_user(
         &self,
         token_hash: &str,
         user_id: &str,
         is_admin: bool,
-        is_demo: bool,
     ) -> Result<bool> {
         let token_hash = token_hash.to_string();
         let user_id = user_id.to_string();
@@ -81,113 +80,8 @@ impl MetadataDb {
             Ok(conn.query_row(
                 "SELECT EXISTS(SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id
                  WHERE s.token_hash = ?1 AND s.user_id = ?2 AND s.expires_at >= datetime('now')
-                 AND u.is_admin = ?3 AND u.is_demo = ?4)",
-                params![token_hash, user_id, is_admin, is_demo],
-                |row| row.get(0),
-            )?)
-        })
-        .await
-    }
-
-    /// Atomically reject repeated or older TOTP steps, including parallel requests.
-    pub async fn consume_admin_mfa_step(
-        &self,
-        user_id: &str,
-        version: &str,
-        step: i64,
-    ) -> Result<bool> {
-        let user_id = user_id.to_string();
-        let version = version.to_string();
-        self.with_conn(move |conn| {
-            let changed = conn.execute(
-                "INSERT INTO admin_mfa_replay (user_id, key_version, last_step) VALUES (?1, ?2, ?3)
-                 ON CONFLICT (user_id, key_version) DO UPDATE SET last_step = excluded.last_step
-                 WHERE admin_mfa_replay.last_step < excluded.last_step",
-                params![user_id, version, step],
-            )?;
-            Ok(changed == 1)
-        })
-        .await
-    }
-
-    pub async fn verify_admin_session(
-        &self,
-        user_id: &str,
-        token_hash: &str,
-        version: &str,
-    ) -> Result<()> {
-        let user_id = user_id.to_string();
-        let token_hash = token_hash.to_string();
-        let version = version.to_string();
-        self.with_conn(move |conn| {
-            let tx = conn.transaction()?;
-            let changed = tx.execute(
-                "UPDATE sessions SET admin_mfa_verified_at = unixepoch(), admin_mfa_key_version = ?3
-                 WHERE token_hash = ?1 AND user_id = ?2
-                 AND EXISTS (SELECT 1 FROM users WHERE id = ?2 AND is_admin = 1 AND is_demo = 0)",
-                params![token_hash, user_id, version],
-            )?;
-            if changed != 1 {
-                return Err(anyhow::anyhow!("Administrator session unavailable"));
-            }
-            tx.execute(
-                "UPDATE admin_support_grants SET revoked_at = unixepoch()
-                 WHERE actor_user_id = ?1 AND revoked_at IS NULL AND expires_at > unixepoch()",
-                params![user_id],
-            )?;
-            tx.execute(
-                "INSERT INTO admin_audit_log (id, actor_user_id, operation, target, details_json)
-                 VALUES (?1, ?2, 'admin_mfa_login', 'own_session',
-                 ?3)",
-                params![
-                    uuid::Uuid::new_v4().to_string(),
-                    user_id,
-                    serde_json::json!({"reason":"administrator sign-in", "result":"verified"})
-                        .to_string()
-                ],
-            )?;
-            tx.commit()?;
-            Ok(())
-        })
-        .await
-    }
-
-    pub async fn remaining_admin_mfa_seconds(
-        &self,
-        user_id: &str,
-        max_age: i64,
-    ) -> Result<Option<i64>> {
-        let user_id = user_id.to_string();
-        self.with_conn(move |conn| {
-            conn.query_row(
-                "SELECT admin_mfa_verified_at + ?2 - unixepoch()
-                 FROM sessions
-                 WHERE user_id = ?1
-                   AND admin_mfa_verified_at BETWEEN unixepoch() - ?2 AND unixepoch()
-                 ORDER BY admin_mfa_verified_at DESC LIMIT 1",
-                params![user_id, max_age],
-                |row| row.get(0),
-            )
-            .optional()
-            .map_err(Into::into)
-        })
-        .await
-    }
-
-    pub async fn has_recent_admin_mfa_session(
-        &self,
-        token_hash: &str,
-        version: &str,
-        max_age: i64,
-    ) -> Result<bool> {
-        let token_hash = token_hash.to_string();
-        let version = version.to_string();
-        self.with_conn(move |conn| {
-            Ok(conn.query_row(
-                "SELECT EXISTS(SELECT 1 FROM sessions WHERE token_hash = ?1
-                 AND admin_mfa_key_version = ?2
-                 AND admin_mfa_verified_at BETWEEN unixepoch() - ?3 AND unixepoch())",
-                params![token_hash, version, max_age],
+                 AND u.is_admin = ?3)",
+                params![token_hash, user_id, is_admin],
                 |row| row.get(0),
             )?)
         })

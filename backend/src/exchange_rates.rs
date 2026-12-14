@@ -12,7 +12,7 @@ use tokio::time::{Duration, interval, sleep};
 use unic_langid::LanguageIdentifier;
 
 #[cfg(test)]
-use crate::config::{AppConfig, NetworkConfig, OperatingMode};
+use crate::config::{AppConfig, NetworkConfig};
 use crate::metadata::MetadataDb;
 
 // All supported fiat currencies from CoinGecko
@@ -444,7 +444,6 @@ mod tests {
             Some("tcp://127.0.0.1:50001".to_string()),
             "127.0.0.1:3000".to_string(),
             temp_dir.path().to_string_lossy().to_string(),
-            OperatingMode::SelfHosted,
             None,
             None,
         );

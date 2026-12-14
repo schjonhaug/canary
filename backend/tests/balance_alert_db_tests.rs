@@ -6,7 +6,7 @@
 mod common;
 
 use canary::{
-    config::{AppConfig, OperatingMode},
+    config::AppConfig,
     exchange_rates::ExchangeRate,
     metadata::{BalanceAlertType, MetadataDb, TransactionNotification},
     sync::WalletSyncService,
@@ -30,7 +30,7 @@ async fn create_test_user_and_wallet(metadata_db: &MetadataDb) -> (String, Strin
     // Create test user with unique email
     let unique_email = format!("test-{}@example.com", uuid::Uuid::new_v4());
     let user_id = metadata_db
-        .create_user(&unique_email, "hash", Some("Test User"), false, None, None)
+        .create_user(&unique_email, "hash", Some("Test User"), None, None)
         .await
         .unwrap();
 
@@ -248,14 +248,7 @@ async fn test_balance_alert_wallet_isolation() {
 
     // Create two different wallets
     let user1_id = metadata_db
-        .create_user(
-            "user1@example.com",
-            "hash",
-            Some("User 1"),
-            false,
-            None,
-            None,
-        )
+        .create_user("user1@example.com", "hash", Some("User 1"), None, None)
         .await
         .unwrap();
     let wallet1_checksum = metadata_db
@@ -264,14 +257,7 @@ async fn test_balance_alert_wallet_isolation() {
         .unwrap();
 
     let user2_id = metadata_db
-        .create_user(
-            "user2@example.com",
-            "hash",
-            Some("User 2"),
-            false,
-            None,
-            None,
-        )
+        .create_user("user2@example.com", "hash", Some("User 2"), None, None)
         .await
         .unwrap();
     let wallet2_checksum = metadata_db
@@ -610,7 +596,7 @@ async fn test_fiat_alert_fires_on_exchange_rate_change() {
     assert!(alert.is_active, "Alert should be active initially");
 
     // Create sync service and config
-    let config = test_config(temp_dir.path(), OperatingMode::SelfHosted, None, None);
+    let config = test_config(temp_dir.path(), None, None);
     let sync_service = create_sync_service(&metadata_db, &config);
 
     // The first check records the fiat value (50k NOK) as the baseline and
@@ -721,7 +707,7 @@ async fn test_balance_alert_threshold_crossing_detection() {
     let (_user_id, wallet_checksum) = create_test_user_and_wallet(&metadata_db).await;
 
     // Create test config
-    let config = test_config(temp_dir.path(), OperatingMode::SelfHosted, None, None);
+    let config = test_config(temp_dir.path(), None, None);
 
     let sync_service = create_sync_service(&metadata_db, &config);
 

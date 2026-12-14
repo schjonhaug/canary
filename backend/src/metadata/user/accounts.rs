@@ -1,9 +1,7 @@
-//! User account rows: creation, lookup by email, ID or Stripe customer, and profile updates.
+//! User account rows: creation, lookup by email or ID, and profile updates.
 
 use crate::metadata::pool::MetadataDb;
-use crate::metadata::status::SubscriptionStatus;
 use crate::metadata::types::UserRecord;
-use crate::subscription::SubscriptionTier;
 use anyhow::Result;
 use bdk_wallet::rusqlite::{Row, TransactionBehavior, params};
 use uuid::Uuid;
@@ -14,7 +12,6 @@ impl MetadataDb {
         email: &str,
         password_hash: &str,
         name: Option<&str>,
-        email_verified: bool,
         preferred_currency: Option<&str>,
         preferred_language: Option<&str>,
     ) -> Result<String> {
@@ -45,8 +42,8 @@ impl MetadataDb {
 
             // Create new user
             tx.execute(
-                "INSERT INTO users (id, email, password_hash, name, is_admin, is_demo, email_verified, subscription_tier, subscription_status, preferred_fiat_currency, preferred_language) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
-                params![&user_id, &email, &password_hash, user_name, false, false, email_verified, "team", SubscriptionStatus::Pending, preferred_currency.as_deref().unwrap_or("USD"), preferred_language.as_deref().unwrap_or("en-US")],
+                "INSERT INTO users (id, email, password_hash, name, is_admin, preferred_fiat_currency, preferred_language) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![&user_id, &email, &password_hash, user_name, false, preferred_currency.as_deref().unwrap_or("USD"), preferred_language.as_deref().unwrap_or("en-US")],
             )?;
 
             tx.commit()?;
@@ -77,24 +74,6 @@ impl MetadataDb {
             let result = conn
                 .prepare(&format!("SELECT {USER_COLUMNS} FROM users WHERE id = ?1"))?
                 .query_row(params![user_id], user_record_from_row)
-                .ok();
-            Ok(result)
-        })
-        .await
-    }
-
-    pub async fn get_user_by_stripe_customer_id(
-        &self,
-        stripe_customer_id: &str,
-    ) -> Result<Option<UserRecord>> {
-        let stripe_customer_id = stripe_customer_id.to_string();
-
-        self.with_conn(move |conn| {
-            let result = conn
-                .prepare(&format!(
-                    "SELECT {USER_COLUMNS} FROM users WHERE stripe_customer_id = ?1"
-                ))?
-                .query_row(params![stripe_customer_id], user_record_from_row)
                 .ok();
             Ok(result)
         })
@@ -147,7 +126,7 @@ impl MetadataDb {
 }
 
 /// Columns read by [`user_record_from_row`], in the order it expects them.
-const USER_COLUMNS: &str = "id, email, password_hash, name, is_admin, is_demo, email_verified, subscription_tier, trial_ends_at, subscription_status, stripe_customer_id, stripe_subscription_id, subscription_started_at, subscription_ends_at, created_at, preferred_fiat_currency, preferred_language";
+const USER_COLUMNS: &str = "id, email, password_hash, name, is_admin, created_at, preferred_fiat_currency, preferred_language";
 
 /// Maps a row selected with [`USER_COLUMNS`] to a [`UserRecord`].
 fn user_record_from_row(row: &Row<'_>) -> bdk_wallet::rusqlite::Result<UserRecord> {
@@ -157,17 +136,8 @@ fn user_record_from_row(row: &Row<'_>) -> bdk_wallet::rusqlite::Result<UserRecor
         password_hash: row.get(2)?,
         name: row.get(3)?,
         is_admin: row.get(4)?,
-        is_demo: row.get(5)?,
-        email_verified: row.get(6)?,
-        subscription_tier: SubscriptionTier::from(row.get::<_, String>(7)?),
-        trial_ends_at: row.get(8)?,
-        subscription_status: row.get(9)?,
-        stripe_customer_id: row.get(10)?,
-        stripe_subscription_id: row.get(11)?,
-        subscription_started_at: row.get(12)?,
-        subscription_ends_at: row.get(13)?,
-        created_at: row.get(14)?,
-        preferred_fiat_currency: row.get(15)?,
-        preferred_language: row.get(16)?,
+        created_at: row.get(5)?,
+        preferred_fiat_currency: row.get(6)?,
+        preferred_language: row.get(7)?,
     })
 }

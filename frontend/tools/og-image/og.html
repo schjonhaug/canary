@@ -26,7 +26,7 @@ p{font-size:27px;line-height:1.38;color:#5b6472;margin:0;width:540px}
   <h1 id="h">Know when your bitcoin moves.</h1>
   <p id="p">Watch-only alerts from your own node. Your private keys stay with you.</p>
 </div>
-<div class="chips" id="chips">Runs on <b>Umbrel</b><b>Start9</b><b>myNode</b>or <b>Canary Cloud</b></div>
+<div class="chips" id="chips">Runs on <b>Umbrel</b><b>Start9</b><b>myNode</b><b>Docker</b></div>
 <div class="phone"><div class="screen">
   <div class="time">9:41</div>
   <div class="n"><img src="../../public/images/canary.svg" alt=""><div class="t"><b>Incoming: +0.0125 BTC</b><span>Cold storage · 1 confirmation</span></div><div class="w">now</div></div>
@@ -35,11 +35,6 @@ p{font-size:27px;line-height:1.38;color:#5b6472;margin:0;width:540px}
 <script>
 // Each page's own headline (its H1) and words from its first paragraph. Keep in sync with the page.
 const PAGES = {
-  cloud: {pill: "◉ Hosted Bitcoin wallet monitoring", h: "Canary Cloud", p: "Email and SMS alerts, plus ntfy push. It never needs your private keys.",
-    chips: "<b>Email notifications</b><b>SMS notifications</b><b>No node to run</b>"},
-  private: {pill: "◉ Available by arrangement", h: "Your own Bitcoin node. Hosted for you.", size: 62,
-    p: "A dedicated Canary instance and full Bitcoin node in your own hosting account.",
-    chips: "<b>From US$499/month</b>Hosting included"},
   donations: {pill: "◉ Free to self-host", h: "Support Canary Wallet", size: 68, p: "Your donation helps keep Canary Wallet free and actively developed.",
     chips: "<b>One-time donation</b><b>Ongoing support</b>"},
 };

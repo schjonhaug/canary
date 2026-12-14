@@ -9,6 +9,7 @@ import {
 } from '../types'
 import { useAuth } from '../contexts/auth-context'
 import { api } from '../lib/api'
+import { getSyncIntervalMs } from '../lib/sync-interval'
 
 const DEFAULT_PAGE_SIZE = 100
 const POLLING_PAGE_SIZE = 250
@@ -57,7 +58,7 @@ export function useWalletDetail(walletChecksum: string | null) {
   const [transactionNotifications, setTransactionNotifications] = useState<Record<string, NotificationStatus[]>>({})
   const [loadingTransactionNotifications, setLoadingTransactionNotifications] = useState<Record<string, boolean>>({})
   const [transactionNotificationErrors, setTransactionNotificationErrors] = useState<Record<string, string | null>>({})
-  const { isAuthenticated, billingStatus } = useAuth()
+  const { isAuthenticated } = useAuth()
 
   const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null)
   const historyCursorRef = useRef<string | null>(null)
@@ -87,11 +88,6 @@ export function useWalletDetail(walletChecksum: string | null) {
       isMountedRef.current = false
     }
   }, [])
-
-  const getPollingInterval = useCallback(() => {
-    const syncIntervalSeconds = billingStatus?.limits?.sync_interval_seconds || 60
-    return syncIntervalSeconds * 1000
-  }, [billingStatus?.limits?.sync_interval_seconds])
 
   const clearNotificationCaches = useCallback(() => {
     setTransactionNotifications({})
@@ -367,7 +363,7 @@ export function useWalletDetail(walletChecksum: string | null) {
 
     fetchWalletDetail()
 
-    const intervalMs = getPollingInterval()
+    const intervalMs = getSyncIntervalMs()
     pollingIntervalRef.current = setInterval(() => {
       pollWalletDetail()
     }, intervalMs)
@@ -377,7 +373,7 @@ export function useWalletDetail(walletChecksum: string | null) {
         clearInterval(pollingIntervalRef.current)
       }
     }
-  }, [clearNotificationCaches, fetchWalletDetail, walletChecksum, getPollingInterval, pollWalletDetail])
+  }, [clearNotificationCaches, fetchWalletDetail, walletChecksum, pollWalletDetail])
 
   return {
     wallet,

@@ -1,4 +1,4 @@
-use crate::config::{AppConfig, NetworkConfig, OperatingMode};
+use crate::config::{AppConfig, NetworkConfig};
 use crate::metadata::{
     BalanceAlertType, ContactNotificationSettings, CreateBalanceAlertInput, MetadataDb,
     NotificationContentFields, ProviderType,
@@ -18,7 +18,6 @@ async fn create_test_db() -> (MetadataDb, tempfile::TempDir) {
         Some("tcp://127.0.0.1:50001".to_string()),
         "127.0.0.1:3000".to_string(),
         temp_dir.path().to_string_lossy().to_string(),
-        OperatingMode::SelfHosted,
         None,
         None,
     );
@@ -42,7 +41,6 @@ async fn setup_ntfy_contact(db: &MetadataDb) -> Fixture {
             "owner@example.com",
             "hashedpassword",
             Some("Owner"),
-            true,
             None,
             None,
         )
@@ -53,7 +51,6 @@ async fn setup_ntfy_contact(db: &MetadataDb) -> Fixture {
             "other@example.com",
             "hashedpassword",
             Some("Other"),
-            true,
             None,
             None,
         )

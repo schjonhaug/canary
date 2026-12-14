@@ -1,12 +1,10 @@
-//! Wallet contacts, their notification methods, contact verification and OTP rate limits.
+//! Wallet contacts and their notification methods.
 //!
 //! The submodules add `impl MetadataDb` blocks; this module owns the per-contact
 //! notification settings type they share.
 
 mod duplicates;
-mod otp_rate_limit;
 mod query;
-mod verification;
 mod write;
 
 #[derive(Debug, Clone, Copy)]

@@ -4,47 +4,12 @@ use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
-use canary::config::OperatingMode;
 use common::{
-    PERSONAL_USER_EMAIL, SECOND_TESTNET_DESCRIPTOR, TEAM_USER_EMAIL, TEST_JWT_SECRET, TestApp,
-    VALID_TESTNET_DESCRIPTOR, body_to_json, create_test_app, create_wallet, login_admin_user,
-    login_user, self_hosted_admin_token,
+    SECOND_TESTNET_DESCRIPTOR, TEST_JWT_SECRET, TestApp, VALID_TESTNET_DESCRIPTOR, body_to_json,
+    create_test_app, create_wallet, self_hosted_admin_token,
 };
-use nostr_sdk::prelude::{Keys, ToBech32};
 use serde_json::{Value, json};
-use tokio::time::{Duration, sleep};
 use tower::ServiceExt;
-
-async fn login_personal_user(app: &axum::Router) -> String {
-    login_user(app, PERSONAL_USER_EMAIL).await
-}
-
-async fn login_team_user(app: &axum::Router) -> String {
-    login_user(app, TEAM_USER_EMAIL).await
-}
-
-async fn wait_for_auto_contact(app: &axum::Router, token: &str, checksum: &str) {
-    for _ in 0..100 {
-        let request = Request::builder()
-            .uri(format!("/api/wallets/{checksum}/contacts"))
-            .method("GET")
-            .header("authorization", format!("Bearer {token}"))
-            .body(Body::empty())
-            .unwrap();
-
-        let response = app.clone().oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::OK);
-
-        let body = body_to_json(response.into_body()).await;
-        if body.as_array().is_some_and(|contacts| !contacts.is_empty()) {
-            return;
-        }
-
-        sleep(Duration::from_millis(50)).await;
-    }
-
-    panic!("timed out waiting for auto-created contact");
-}
 
 async fn create_contact(
     app: &axum::Router,
@@ -217,104 +182,12 @@ fn provider_names(body: &Value) -> Vec<&str> {
 }
 
 #[tokio::test]
-async fn test_personal_user_wallet_limit_is_enforced() {
-    let TestApp {
-        router: app,
-        temp_dir: _temp_dir,
-        ..
-    } = create_test_app(OperatingMode::Cloud).await;
-    let token = login_personal_user(&app).await;
-
-    create_wallet(&app, &token, "First Wallet", VALID_TESTNET_DESCRIPTOR).await;
-
-    let request = Request::builder()
-        .uri("/api/wallets")
-        .method("POST")
-        .header("authorization", format!("Bearer {token}"))
-        .header("content-type", "application/json")
-        .body(Body::from(
-            json!({
-                "name": "Second Wallet",
-                "descriptor": SECOND_TESTNET_DESCRIPTOR,
-            })
-            .to_string(),
-        ))
-        .unwrap();
-
-    let response = app.oneshot(request).await.unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-
-    let body = body_to_json(response.into_body()).await;
-    assert_eq!(body["error_code"], "wallet_limit_reached");
-    assert!(
-        body["error"]
-            .as_str()
-            .unwrap()
-            .contains("Wallet limit reached"),
-    );
-}
-
-#[tokio::test]
-async fn test_personal_user_contact_limit_is_enforced() {
-    let TestApp {
-        router: app,
-        temp_dir: _temp_dir,
-        ..
-    } = create_test_app(OperatingMode::Cloud).await;
-    let token = login_personal_user(&app).await;
-
-    let wallet = create_wallet(
-        &app,
-        &token,
-        "Wallet For Contacts",
-        VALID_TESTNET_DESCRIPTOR,
-    )
-    .await;
-    let checksum = wallet["wallet"]["checksum"].as_str().unwrap();
-    wait_for_auto_contact(&app, &token, checksum).await;
-
-    // Wallet creation auto-creates a "Me" email contact, which already fills the Personal tier's
-    // one-contact-per-wallet limit. Any additional contact should now be rejected through the
-    // shared helper.
-    let request = Request::builder()
-        .uri(format!("/api/wallets/{checksum}/contacts"))
-        .method("POST")
-        .header("authorization", format!("Bearer {token}"))
-        .header("content-type", "application/json")
-        .body(Body::from(
-            json!({
-                "name": "Extra Contact",
-                "notification_methods": [
-                    {
-                        "provider_type": "ntfy",
-                        "notification_target": "personal-limit-topic-extra",
-                    }
-                ]
-            })
-            .to_string(),
-        ))
-        .unwrap();
-
-    let response = app.oneshot(request).await.unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-
-    let body = body_to_json(response.into_body()).await;
-    assert_eq!(body["error_code"], "contact_limit_reached");
-    assert!(
-        body["error"]
-            .as_str()
-            .unwrap()
-            .contains("Contact limit reached"),
-    );
-}
-
-#[tokio::test]
 async fn test_self_hosted_mode_bypasses_wallet_limits() {
     let TestApp {
         router: app,
         temp_dir: _temp_dir,
         ..
-    } = create_test_app(OperatingMode::SelfHosted).await;
+    } = create_test_app().await;
     let token = self_hosted_admin_token(TEST_JWT_SECRET);
 
     let first_request = Request::builder()
@@ -358,7 +231,7 @@ async fn test_self_hosted_mode_bypasses_contact_limits() {
         router: app,
         temp_dir: _temp_dir,
         ..
-    } = create_test_app(OperatingMode::SelfHosted).await;
+    } = create_test_app().await;
     let token = self_hosted_admin_token(TEST_JWT_SECRET);
 
     let wallet_request = Request::builder()
@@ -394,161 +267,12 @@ async fn test_self_hosted_mode_bypasses_contact_limits() {
 }
 
 #[tokio::test]
-async fn test_cloud_admin_cannot_add_contacts_to_customer_wallets() {
-    let TestApp {
-        router: app,
-        db_path,
-        temp_dir: _temp_dir,
-        ..
-    } = create_test_app(OperatingMode::Cloud).await;
-    let owner = login_personal_user(&app).await;
-    let admin = login_admin_user(&app, &db_path).await;
-
-    let wallet = create_wallet(
-        &app,
-        &owner,
-        "Customer Contact Wallet",
-        VALID_TESTNET_DESCRIPTOR,
-    )
-    .await;
-    let checksum = wallet["wallet"]["checksum"].as_str().unwrap();
-
-    let status = create_contact(
-        &app,
-        Some(&admin),
-        checksum,
-        "Admin Extra Contact",
-        "admin-extra-topic",
-    )
-    .await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-}
-
-#[tokio::test]
-async fn test_cloud_mode_rejects_nostr_contact_method() {
-    let TestApp {
-        router: app,
-        temp_dir: _temp_dir,
-        ..
-    } = create_test_app(OperatingMode::Cloud).await;
-    let token = login_team_user(&app).await;
-
-    let wallet = create_wallet(&app, &token, "Cloud Nostr Wallet", VALID_TESTNET_DESCRIPTOR).await;
-    let checksum = wallet["wallet"]["checksum"].as_str().unwrap();
-    let valid_npub = Keys::generate().public_key().to_bech32().unwrap();
-
-    let (status, body) =
-        create_contact_with_provider(&app, &token, checksum, "nostr", &valid_npub).await;
-
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(body["error_code"], "nostr_self_hosted_only");
-
-    let (status, created_contact) =
-        create_contact_with_provider(&app, &token, checksum, "ntfy", "cloud-safe-topic").await;
-    assert_eq!(status, StatusCode::CREATED);
-    let contact_id = created_contact["contact_id"].as_str().unwrap();
-
-    let (status, body) =
-        update_contact_with_provider(&app, &token, checksum, contact_id, "nostr", &valid_npub)
-            .await;
-
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(body["error_code"], "nostr_self_hosted_only");
-}
-
-#[tokio::test]
-async fn test_cloud_mode_rejects_webhook_create_update_and_test() {
-    let TestApp {
-        router: app,
-        temp_dir: _temp_dir,
-        ..
-    } = create_test_app(OperatingMode::Cloud).await;
-    let token = login_team_user(&app).await;
-    let wallet = create_wallet(
-        &app,
-        &token,
-        "Cloud Webhook Wallet",
-        VALID_TESTNET_DESCRIPTOR,
-    )
-    .await;
-    let checksum = wallet["wallet"]["checksum"].as_str().unwrap();
-
-    let (status, body) = create_contact_with_provider(
-        &app,
-        &token,
-        checksum,
-        "webhook",
-        "https://example.com/canary?token=secret",
-    )
-    .await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(body["error_code"], "webhook_self_hosted_only");
-
-    let (status, created_contact) =
-        create_contact_with_provider(&app, &token, checksum, "ntfy", "cloud-webhook-update").await;
-    assert_eq!(status, StatusCode::CREATED);
-    let contact_id = created_contact["contact_id"].as_str().unwrap();
-    let (status, body) = update_contact_with_provider(
-        &app,
-        &token,
-        checksum,
-        contact_id,
-        "webhook",
-        "https://example.com/canary?token=secret",
-    )
-    .await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(body["error_code"], "webhook_self_hosted_only");
-
-    let (status, body) = post_webhook_test(&app, Some(&token), "https://example.com/canary").await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(body["error_code"], "webhook_self_hosted_only");
-}
-
-#[tokio::test]
-async fn test_cloud_mode_rejects_telegram_contacts_and_settings() {
-    let TestApp {
-        router: app,
-        temp_dir: _temp_dir,
-        ..
-    } = create_test_app(OperatingMode::Cloud).await;
-    let token = login_team_user(&app).await;
-    let wallet = create_wallet(
-        &app,
-        &token,
-        "Cloud Telegram Wallet",
-        VALID_TESTNET_DESCRIPTOR,
-    )
-    .await;
-    let checksum = wallet["wallet"]["checksum"].as_str().unwrap();
-
-    let (status, body) =
-        create_contact_with_provider(&app, &token, checksum, "telegram", "123456789").await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(body["error_code"], "telegram_self_hosted_only");
-
-    let (status, body) = telegram_settings(&app, &token, "GET", None).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(body["error_code"], "telegram_self_hosted_only");
-
-    let (status, body) = telegram_settings(
-        &app,
-        &token,
-        "PUT",
-        Some(json!({ "bot_token": "123456:ABC-DEF" })),
-    )
-    .await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(body["error_code"], "telegram_self_hosted_only");
-}
-
-#[tokio::test]
 async fn test_self_hosted_telegram_settings_gate_provider_and_never_echo_token() {
     let TestApp {
         router: app,
         temp_dir: _temp_dir,
         ..
-    } = create_test_app(OperatingMode::SelfHosted).await;
+    } = create_test_app().await;
     let token = self_hosted_admin_token(TEST_JWT_SECRET);
 
     let (status, providers) = get_providers(&app).await;
@@ -624,7 +348,7 @@ async fn test_self_hosted_webhook_provider_validation_reuse_and_redacted_display
         router: app,
         temp_dir: _temp_dir,
         ..
-    } = create_test_app(OperatingMode::SelfHosted).await;
+    } = create_test_app().await;
     let token = self_hosted_admin_token(TEST_JWT_SECRET);
     let wallet = create_wallet(
         &app,
@@ -739,7 +463,7 @@ async fn test_legacy_privacy_and_custom_fields_follow_independent_methods() {
         router: app,
         temp_dir: _temp_dir,
         ..
-    } = create_test_app(OperatingMode::SelfHosted).await;
+    } = create_test_app().await;
     let token = self_hosted_admin_token(TEST_JWT_SECRET);
     let wallet = create_wallet(
         &app,
@@ -863,34 +587,4 @@ async fn test_legacy_privacy_and_custom_fields_follow_independent_methods() {
                     "balance_alert_balance": false,
                 })
     }));
-}
-
-#[tokio::test]
-async fn test_cloud_admin_cannot_create_wallets() {
-    let TestApp {
-        router: app,
-        db_path,
-        temp_dir: _temp_dir,
-        ..
-    } = create_test_app(OperatingMode::Cloud).await;
-    let token = login_admin_user(&app, &db_path).await;
-
-    let request = Request::builder()
-        .uri("/api/wallets")
-        .method("POST")
-        .header("authorization", format!("Bearer {token}"))
-        .header("content-type", "application/json")
-        .body(Body::from(
-            json!({
-                "name": "Admin Wallet",
-                "descriptor": VALID_TESTNET_DESCRIPTOR,
-            })
-            .to_string(),
-        ))
-        .unwrap();
-
-    let response = app.clone().oneshot(request).await.unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-    let body = body_to_json(response.into_body()).await;
-    assert_eq!(body["error_code"], "admin_wallets_unsupported");
 }

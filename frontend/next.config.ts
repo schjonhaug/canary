@@ -1,5 +1,9 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from 'next-intl/plugin';
+import { getModeRedirects, parseCanaryMode } from './src/lib/canary-mode';
+
+// Fail the build (and `next dev`/`next start`) early on a missing or unknown mode.
+const canaryMode = parseCanaryMode(process.env.NEXT_PUBLIC_CANARY_MODE);
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
@@ -47,6 +51,9 @@ const nextConfig: NextConfig = {
         ],
       },
     ];
+  },
+  async redirects() {
+    return getModeRedirects(canaryMode);
   },
 };
 

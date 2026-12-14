@@ -29,8 +29,7 @@ The webhook signature authenticates the event, while the exact SHA and check
 gate authenticate the source revision and its evidence. Manual updates and
 rollback use the same full-SHA path. Emergency operations remain subject to the
 operator audit process and must record actor, reason, scope, approval, result,
-and the exact deployed commit without putting credentials or customer data in
-the record.
+and the exact deployed commit without putting credentials in the record.
 
 Staging validation must exercise absent, pending, failed, mismatched and
 successful check sets, a branch advance after delivery, token/API failure, and

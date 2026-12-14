@@ -1,11 +1,8 @@
 //! Records and parameter types shared by the metadata database and its callers:
-//! users, wallets, contacts, notification methods, transactions, balance alerts and
-//! billing, plus small enums such as [`EventType`] and [`Language`].
+//! users, wallets, contacts, notification methods, transactions and balance
+//! alerts, plus small enums such as [`EventType`] and [`Language`].
 
-use super::status::{
-    NotificationDeliveryStatus, SubscriptionStatus, TransactionStatus, WalletStatus, WalletType,
-};
-use crate::subscription::SubscriptionTier;
+use super::status::{NotificationDeliveryStatus, TransactionStatus, WalletStatus, WalletType};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -74,27 +71,6 @@ impl Language {
             Language::Swedish => "sv",
         }
     }
-
-    /// Returns the Twilio Verify locale code for this language.
-    ///
-    /// Note: Twilio uses lowercase locale codes (e.g., `pt-br`) while our i18n
-    /// system uses standard BCP 47 codes (e.g., `pt-BR`). This method returns
-    /// the Twilio-specific format.
-    ///
-    /// See: <https://www.twilio.com/docs/verify/supported-languages>
-    pub fn twilio_locale(self) -> &'static str {
-        match self {
-            Language::English => "en",
-            Language::Norwegian => "nb",
-            Language::Spanish => "es",
-            Language::Portuguese => "pt-br",
-            Language::German => "de",
-            Language::French => "fr",
-            Language::Japanese => "ja",
-            Language::Danish => "da",
-            Language::Swedish => "sv",
-        }
-    }
 }
 
 impl From<&str> for Language {
@@ -121,23 +97,11 @@ pub struct UserRecord {
     pub password_hash: String,
     pub name: Option<String>,
     pub is_admin: bool,
-    pub is_demo: bool,
-    pub email_verified: bool,
-    // Subscription fields
-    pub subscription_tier: SubscriptionTier,
-    pub trial_ends_at: Option<String>,
-    pub subscription_status: SubscriptionStatus,
-    pub stripe_customer_id: Option<String>,
-    pub stripe_subscription_id: Option<String>,
-    pub subscription_started_at: Option<String>,
-    pub subscription_ends_at: Option<String>,
     pub created_at: String,
     // User preferences
     pub preferred_fiat_currency: Option<String>,
     pub preferred_language: Option<String>,
 }
-
-impl UserRecord {}
 
 /// Convert browser locale to language code for emails and notifications
 /// Returns the exact locale code that matches our YAML translation files
@@ -154,16 +118,6 @@ pub fn locale_to_language(locale: &str) -> &'static str {
         "sv" => "sv",
         _ => "en-US",
     }
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct TwilioConfig {
-    pub id: Option<i64>,
-    pub account_sid: String,
-    pub auth_token: String,
-    pub sender_id: String,
-    pub verify_service_sid: Option<String>,
-    pub created_at: String,
 }
 
 impl EventType {
@@ -351,6 +305,11 @@ impl From<&str> for ContentPrivacyLevel {
     }
 }
 
+/// A notification channel.
+///
+/// `Sms` and `Email` belonged to the removed hosted mode. They stay decodable
+/// so contacts and notification history stored by older versions still load,
+/// but no provider is registered for them and new methods cannot use them.
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
 pub enum ProviderType {
     #[serde(rename = "sms")]
@@ -375,16 +334,6 @@ pub enum BalanceAlertType {
     Below,
     #[serde(rename = "equals")]
     Equals,
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct AdminSupportGrant {
-    pub id: String,
-    pub actor_user_id: String,
-    pub target_user_id: String,
-    pub reason: String,
-    pub created_at: i64,
-    pub expires_at: i64,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -655,16 +604,6 @@ pub struct WalletDetailPagination {
 }
 
 #[derive(Debug, Clone)]
-pub struct NonSyncingWalletsSummary {
-    pub expired_trials: usize,
-    pub cancelled_subscriptions: usize,
-    pub expired_subscriptions: usize,
-    pub past_due_subscriptions: usize,
-    pub inactive_wallets: usize,
-    pub total_non_syncing: usize,
-}
-
-#[derive(Debug, Clone)]
 pub struct TransactionInsert {
     pub txid: String, // Bitcoin transaction ID (hash)
     pub wallet_checksum: String,
@@ -797,51 +736,6 @@ pub struct BalanceAlertTriggerParams {
     pub threshold_currency: Option<String>,
     pub threshold_fiat_amount: Option<f64>,
     pub exchange_rate_snapshot: Option<f64>,
-}
-
-/// Parameters for updating a user's subscription
-#[derive(Debug, Clone)]
-pub struct SubscriptionUpdateParams<'a> {
-    pub subscription_tier: &'a str,
-    pub subscription_status: SubscriptionStatus,
-    pub stripe_subscription_id: Option<&'a str>,
-    pub subscription_started_at: Option<&'a str>,
-    pub subscription_ends_at: Option<&'a str>,
-    pub trial_ends_at: Option<&'a str>,
-}
-
-#[derive(Debug, Clone)]
-pub struct PendingBillingCheckout {
-    pub token: String,
-    pub user_id: String,
-    pub provider: String,
-    pub subscription_tier: String,
-    pub billing_period: String,
-    pub completed_at: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BtcPayEventApplyResult {
-    Applied,
-    Duplicate,
-    Stale,
-    Superseded,
-    CheckoutNotFound,
-}
-
-#[derive(Debug, Clone)]
-pub struct BtcPaySubscriptionEventParams<'a> {
-    pub delivery_id: &'a str,
-    pub event_type: &'a str,
-    pub event_timestamp: i64,
-    pub event_priority: i64,
-    pub checkout_token: &'a str,
-    pub customer_id: &'a str,
-    pub plan_id: &'a str,
-    pub subscription_tier: &'a str,
-    pub subscription_status: SubscriptionStatus,
-    pub subscription_started_at: Option<&'a str>,
-    pub subscription_ends_at: Option<&'a str>,
 }
 
 #[cfg(test)]

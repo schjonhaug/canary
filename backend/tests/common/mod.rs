@@ -17,8 +17,8 @@ use axum::{
 use canary::{
     TelegramProvider, WebhookProvider,
     api::{AppServices, create_router_with_services},
-    auth::{AuthService, Claims, DEV_TEST_PASSWORD},
-    config::{AppConfig, NetworkConfig, OperatingMode},
+    auth::{AuthService, Claims},
+    config::{AppConfig, NetworkConfig},
     electrum::ElectrumClientManager,
     metadata::{MetadataDb, TransactionNotification},
     notifications::NotificationManager,
@@ -35,7 +35,7 @@ use tower::ServiceExt;
 
 /// JWT secret for apps built with an explicit secret.
 pub const TEST_JWT_SECRET: &str = "test-jwt-secret";
-/// JWT secret that `AppConfig::new_for_test` falls back to in self-hosted mode.
+/// JWT secret that `AppConfig::new_for_test` falls back to by default.
 pub const TEST_SELF_HOSTED_JWT_SECRET: &str = "test-self-hosted-jwt-secret";
 
 /// User ID of the built-in self-hosted administrator.
@@ -43,20 +43,12 @@ pub const SELF_HOSTED_USER_ID: &str = "foss-user";
 /// Email of the built-in self-hosted administrator.
 pub const SELF_HOSTED_ADMIN_EMAIL: &str = "admin@local";
 
-// Seeded cloud users. They all share `DEV_TEST_PASSWORD`.
-pub const ADMIN_USER_EMAIL: &str = "delivered+admin@resend.dev";
-pub const PERSONAL_USER_EMAIL: &str = "delivered+alice@resend.dev";
-pub const TEAM_USER_EMAIL: &str = "delivered+bob@resend.dev";
-
 // Two unrelated testnet descriptors that the regtest app accepts.
 pub const VALID_TESTNET_DESCRIPTOR: &str = "wpkh(tpubDDDa5znrsZrYc3yVHe1iGrmsdrfSELKXK9AkkJL9LNQB2FwTbgtZBdVEunSv5qdLADWyTDXcA5scsjGBjPGsrWmxHuanS6nH5iRh3uZ4Uj5/<0;1>/*)";
 pub const SECOND_TESTNET_DESCRIPTOR: &str = "wpkh(tpubDCMRAYcH71Gagskm7E5peNMYB5sKaLLwtn2c4Rb3CMUTRVUk5dkpsskhspa5MEcVZ11LwTcM7R5mzndUCG9WabYcT5hfQHbYVoaLFBZHPCi/<0;1>/*)";
 
 /// Frontend origin used by tests that exercise browser provenance checks.
 pub const LOCAL_FRONTEND_URL: &str = "http://localhost:3001";
-
-/// File name of the admin MFA secrets file that [`login_admin_user`] writes.
-pub const ADMIN_MFA_SECRETS_FILE: &str = "admin-mfa.json";
 
 /// Nothing listens here. Tests that need a connected Electrum use the mock manager.
 const TEST_ELECTRUM_URL: &str = "tcp://127.0.0.1:50001";
@@ -93,7 +85,6 @@ impl TestApp {
 /// Returns a regtest config rooted at `data_dir`.
 pub fn test_config(
     data_dir: &Path,
-    mode: OperatingMode,
     frontend_url: Option<&str>,
     jwt_secret: Option<&str>,
 ) -> AppConfig {
@@ -102,7 +93,6 @@ pub fn test_config(
         Some(TEST_ELECTRUM_URL.to_string()),
         "127.0.0.1:3000".to_string(),
         data_dir.to_str().unwrap().to_string(),
-        mode,
         frontend_url.map(str::to_string),
         jwt_secret.map(str::to_string),
     )
@@ -122,13 +112,7 @@ pub async fn test_metadata_db(config: &AppConfig) -> MetadataDb {
 
 /// Opens a fresh self-hosted metadata database inside `temp_dir`.
 pub async fn self_hosted_metadata_db(temp_dir: &TempDir) -> MetadataDb {
-    test_metadata_db(&test_config(
-        temp_dir.path(),
-        OperatingMode::SelfHosted,
-        None,
-        None,
-    ))
-    .await
+    test_metadata_db(&test_config(temp_dir.path(), None, None)).await
 }
 
 /// Builds the wallet manager and app services with their database in `data_dir`.
@@ -159,7 +143,7 @@ pub async fn create_app_services(data_dir: &Path, config: &AppConfig) -> Arc<App
     })
 }
 
-/// Builds the router without Stripe billing.
+/// Builds the router with optional mock Electrum connectivity.
 ///
 /// With `mock_electrum` the router sees an Electrum manager that reports
 /// itself as connected; without it there is no Electrum manager at all.
@@ -174,34 +158,25 @@ pub fn create_router(
     create_router_with_services(
         app_services,
         &Arc::new(notification_manager),
-        &None,
         config,
         electrum_manager,
     )
 }
 
-/// Builds an app the way a deployment in `mode` would run.
-///
-/// It uses [`TEST_JWT_SECRET`] and the [`ADMIN_MFA_SECRETS_FILE`] that
-/// [`login_admin_user`] writes. In self-hosted mode it also creates a session
-/// for [`self_hosted_admin_token`] and registers the self-hosted webhook and
-/// Telegram providers.
-pub async fn create_test_app(mode: OperatingMode) -> TestApp {
+/// Builds a self-hosted test app with [`TEST_JWT_SECRET`], a session for
+/// [`self_hosted_admin_token`], and the webhook and Telegram providers registered.
+pub async fn create_test_app() -> TestApp {
     let temp_dir = tempdir().unwrap();
-    let config = test_config(temp_dir.path(), mode, None, Some(TEST_JWT_SECRET))
-        .with_admin_mfa_secrets_file(temp_dir.path().join(ADMIN_MFA_SECRETS_FILE));
+    let config = test_config(temp_dir.path(), None, Some(TEST_JWT_SECRET));
     let app_services = create_app_services(temp_dir.path(), &config).await;
 
     let mut notification_manager = NotificationManager::new();
-    if config.is_self_hosted_mode() {
-        create_self_hosted_admin_session(&app_services, TEST_JWT_SECRET).await;
-        notification_manager.register_provider(Arc::new(WebhookProvider::new()));
-        if let Some(telegram_provider) =
-            TelegramProvider::for_self_hosted(app_services.metadata_db.clone(), &config)
-        {
-            notification_manager.register_provider(Arc::new(telegram_provider));
-        }
-    }
+    create_self_hosted_admin_session(&app_services, TEST_JWT_SECRET).await;
+    notification_manager.register_provider(Arc::new(WebhookProvider::new()));
+    notification_manager.register_provider(Arc::new(TelegramProvider::new(
+        app_services.metadata_db.clone(),
+        &config,
+    )));
 
     let router = create_router(&app_services, notification_manager, config, true);
     TestApp {
@@ -227,7 +202,6 @@ pub fn test_token(secret: &str, user_id: &str, email: &str, is_admin: bool) -> S
         sub: user_id.to_string(),
         email: email.to_string(),
         is_admin,
-        is_demo: false,
         exp: 4_102_444_800,
         iat: 1_700_000_000,
         jti: format!("test-{user_id}-{email}-{is_admin}"),
@@ -280,77 +254,6 @@ pub async fn create_self_hosted_admin_session(app_services: &AppServices, secret
         true,
     )
     .await;
-}
-
-async fn login(app: &Router, credentials: Value) -> String {
-    let request = Request::builder()
-        .uri("/api/auth/login")
-        .method("POST")
-        .header("content-type", "application/json")
-        .body(Body::from(credentials.to_string()))
-        .unwrap();
-    let response = app.clone().oneshot(request).await.unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    body_to_json(response.into_body()).await["token"]
-        .as_str()
-        .unwrap()
-        .to_string()
-}
-
-/// Logs a seeded cloud user in with the shared development password.
-pub async fn login_user(app: &Router, email: &str) -> String {
-    login(
-        app,
-        json!({
-            "email": email,
-            "password": DEV_TEST_PASSWORD,
-        }),
-    )
-    .await
-}
-
-/// Provisions a TOTP factor for [`ADMIN_USER_EMAIL`] and logs in with it.
-///
-/// Cloud administrators need an externally provisioned factor. The factor is
-/// written to [`ADMIN_MFA_SECRETS_FILE`] next to the database at `db_path`, so
-/// the app must be configured to read it from there.
-pub async fn login_admin_user(app: &Router, db_path: &str) -> String {
-    use bdk_wallet::rusqlite::{Connection, params};
-    use std::os::unix::fs::PermissionsExt;
-
-    let connection = Connection::open(db_path).unwrap();
-    let user_id: String = connection
-        .query_row(
-            "SELECT id FROM users WHERE email = ?1",
-            params![ADMIN_USER_EMAIL],
-            |row| row.get(0),
-        )
-        .unwrap();
-    // Synthetic fixture secret; it never leaves the temporary test directory.
-    let secret = totp_rs::Secret::new(Box::from(*b"12345678901234567890"));
-    let factor_path = Path::new(db_path).with_file_name(ADMIN_MFA_SECRETS_FILE);
-    std::fs::write(
-        &factor_path,
-        json!({user_id: secret.to_base32()}).to_string(),
-    )
-    .unwrap();
-    std::fs::set_permissions(&factor_path, std::fs::Permissions::from_mode(0o600)).unwrap();
-
-    let code = totp_rs::Builder::new()
-        .with_secret(secret)
-        .build()
-        .unwrap()
-        .generate(u64::try_from(chrono::Utc::now().timestamp()).unwrap())
-        .to_string();
-    login(
-        app,
-        json!({
-            "email": ADMIN_USER_EMAIL,
-            "password": DEV_TEST_PASSWORD,
-            "mfa_code": code,
-        }),
-    )
-    .await
 }
 
 /// Creates a wallet through the API, asserts `201 Created` and returns the body.

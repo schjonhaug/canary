@@ -1,7 +1,7 @@
 # Project Reference
 
 ## Project Overview
-Canary Wallet is a Bitcoin wallet management service built in Rust that provides REST API endpoints for creating and managing Bitcoin wallets using BDK (Bitcoin Development Kit). Features include multipath descriptors, Electrum sync, transaction analysis, background sync, multi-language support (9 languages: English, Norwegian, Spanish, Portuguese, German, French, Japanese, Danish, Swedish) for both UI and notifications via configurable providers, optional email/password authentication with email verification, Stripe subscription billing, and balance alert notifications.
+Canary Wallet is a self-hosted Bitcoin wallet monitoring service built in Rust that provides REST API endpoints for creating and managing watch-only Bitcoin wallets using BDK (Bitcoin Development Kit). Features include multipath descriptors, Electrum sync, transaction analysis, background sync, multi-language support (9 languages: English, Norwegian, Spanish, Portuguese, German, French, Japanese, Danish, Swedish) for both UI and notifications via ntfy, Nostr DMs, JSON webhooks, and Telegram, optional single-user password authentication, and balance alert notifications.
 
 ## Architecture
 The backend separates web serving from wallet sync: HTTP handlers read the
@@ -10,6 +10,10 @@ syncs in background tasks and publishes transaction and balance alert events
 to the notification dispatcher. The frontend polls the API rather than using
 server-sent events. See [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md)
 for the process layout, data flow, storage and error handling.
+
+The frontend supports two build-time modes via `NEXT_PUBLIC_CANARY_MODE`:
+- `self-hosted`: the self-hosted wallet watcher application shipped for Docker, Umbrel, StartOS, and myNode.
+- `website`: the public marketing site for `canarybitcoin.com` (frontend-only, no backend or database).
 
 ## Development Commands
 
@@ -42,35 +46,32 @@ See [scripts/README.md](scripts/README.md) for all `dev.sh` commands.
 ```
 canary/
 ├── backend/          # Rust service; module map in backend/ARCHITECTURE.md
-├── frontend/        # Next.js app with React components
+├── frontend/         # Next.js app with React components
 │   ├── messages/       # i18n translation files (en-US.json, nb.json, es-419.json, pt-BR.json, de-DE.json, fr-FR.json, ja.json, da.json, sv.json)
 │   ├── src/
-│   │   ├── app/        # Next.js App Router (pages, layouts, API routes)
-│   │   ├── components/ # UI components (plan-comparison.tsx, plans-modal.tsx, contact-modal.tsx)
-│   │   ├── lib/        # Shared utilities (pricing-data.ts, utils.ts, api.ts)
+│   │   ├── app/        # Next.js App Router (pages, layouts, API proxy route)
+│   │   ├── components/ # UI components
+│   │   ├── lib/        # Shared utilities (canary-mode.ts, sync-interval.ts, utils.ts, api.ts)
 │   │   ├── contexts/   # React contexts (auth-context.tsx, wallets-context.tsx)
-│   │   ├── hooks/      # Custom React hooks (useWalletDetail.ts, usePricing.ts, useRelativeTime.ts)
+│   │   ├── hooks/      # Custom React hooks (useWalletDetail.ts, useRelativeTime.ts)
 │   │   ├── i18n/       # Internationalization config (config.ts, request.ts)
 │   │   └── types/      # TypeScript type definitions
-├── scripts/        # Development scripts and Docker setup
+├── scripts/          # Development scripts and Docker setup
 ├── AGENTS.md
 └── agent-reference.md  # This file
 ```
 
 ## Key Dependencies
-- **Backend**: BDK wallet 3 with Electrum, SQLite with r2d2 pooling, Axum web framework, ntfy.sh + Twilio + Resend email notifications
+- **Backend**: BDK wallet 3 with Electrum, SQLite with r2d2 pooling, Axum web framework, ntfy / Nostr / JSON webhook / Telegram notifications
 - **Frontend**: Next.js 16, React 19, Tailwind CSS 4, Radix UI with shadcn/ui components, next-intl for i18n, date-fns for localized dates, JWT authentication support
 
 ## API Endpoints
 
-### Authentication (Optional)
-- `POST /api/auth/register` - Register with email/password (sends verification email)
-- `POST /api/auth/login` - Login with email/password
-- `GET /api/auth/verify-email/{token}` - Verify email address
-- `POST /api/auth/forgot-password` - Send password reset email
-- `POST /api/auth/reset-password/{token}` - Reset password with token
-- `POST /api/auth/logout` - Logout current user
+### Authentication
+- `POST /api/auth/login` - Sign in to the self-hosted admin account (`foss-user`)
+- `POST /api/auth/logout` - Logout current session
 - `GET /api/auth/me` - Get current user info
+- `PUT /api/auth/user` - Update user display name
 
 ### Wallet Management
 - `POST /api/wallets` - Create wallet (name + descriptor)
@@ -81,20 +82,13 @@ canary/
 - `DELETE /api/wallets/{checksum}` - Delete wallet
 
 ### Contact Management (Wallet-specific)
-- `POST /api/wallets/{checksum}/contacts` - Add contact with automatic provider detection (name + contact_address + language)
-- `GET /api/wallets/{checksum}/contacts` - List contacts with notification methods  
+- `POST /api/wallets/{checksum}/contacts` - Add contact with notification methods (ntfy, Nostr, webhook, Telegram)
+- `GET /api/wallets/{checksum}/contacts` - List contacts with notification methods
 - `PUT /api/wallets/{checksum}/contacts/{contact_id}` - Update contact with atomic transaction support
 - `DELETE /api/wallets/{wallet_checksum}/contacts/{contact_id}` - Remove contact and all notification methods
 
-### Contact Verification System
-- `POST /api/wallets/{checksum}/contacts/send-verification` - Send SMS/email verification codes
-- `POST /api/wallets/{checksum}/contacts/verify` - Verify SMS/email codes for contact creation/updates
-- **Security**: All SMS and email contacts require OTP verification within 30-minute window
-- **Atomic Updates**: PUT operations use database transactions to prevent data loss
-- **Verification Persistence**: Completed verifications are marked with timestamps, not deleted
-
 ### Application Config
-- `GET /api/config` - Get public application configuration (mempool URL/port for self-hosted mode)
+- `GET /api/config` - Get public application configuration (mempool URL/port, auth requirement)
 
 ### Blockchain Data
 - `GET /api/block-headers/current` - Get current block header from database
@@ -109,18 +103,9 @@ canary/
 - **Notification Integration**: Balance alerts use existing contact notification system
 - **Audit Trail**: Complete history of triggered alerts in `balance_alert_notifications` table
 
-### Billing & Subscription Management  
-- `POST /api/stripe/checkout` - Create Stripe Checkout session for plan upgrades
-- `POST /api/stripe/portal` - Create Stripe Customer Portal session for subscription management
-- `GET /api/billing/status` - Get current subscription status and billing information
-- `POST /api/stripe/webhook` - Process Stripe webhook events (subscription lifecycle)
-- `GET /api/billing/pricing` - Get current subscription pricing information
-- `GET /api/billing/session/{session_id}` - Get Stripe Checkout session details
-
 ### Notification System
 - `GET /api/providers` - List available and configured notification providers
-- **Multiple Notification Methods**: Contacts can receive notifications through multiple providers simultaneously
-- **Auto-detection**: Phone numbers (starting with +) → SMS, topics → ntfy, email addresses → email
+- **Multiple Notification Methods**: Contacts can receive notifications through multiple providers simultaneously (ntfy, Nostr DM, JSON webhook, Telegram)
 - **Normalized Database**: Separate tables for contacts and notification methods for extensibility
 - Generic notification logs with delivery status tracking for all providers
 
@@ -133,8 +118,8 @@ canary/
 ## Configuration
 
 **Configuration templates:**
-- **self-hosted mode**: Copy `backend/.env.example.self-hosted` → `backend/.env` and `frontend/.env.example.self-hosted` → `frontend/.env.local`
-- **cloud mode**: Copy `backend/.env.example.cloud` → `backend/.env` and `frontend/.env.example.cloud` → `frontend/.env.local`
+- **self-hosted app**: Copy `backend/.env.example.self-hosted` → `backend/.env` and `frontend/.env.example.self-hosted` → `frontend/.env.local`
+- **marketing website**: Copy `frontend/.env.example.website` → `frontend/.env.local` (no backend required)
 
 Backend environment variables, network defaults and transaction explorer
 settings are in [backend/agent-reference.md](backend/agent-reference.md#environment-configuration).
@@ -143,26 +128,15 @@ Frontend polling: 60 seconds (configurable via `NEXT_PUBLIC_SYNC_INTERVAL`).
 
 ## Key Features
 
-### Authentication & User Management
-- **Optional Authentication**: Email/password authentication with email verification
-- **Multi-user Support**: JWT-based sessions with user isolation when auth is enabled
-- **Development Mode**: Pre-configured test accounts (delivered+admin@resend.dev, delivered+alice@resend.dev, delivered+bob@resend.dev) with password `password123`
-- **Clean Registration Flow**: Dedicated success page (/sign-up/success) with clear email verification instructions
-
-### Subscription & Billing
-- **Two-tier System**: Personal ($9/month) and Team ($29/month) with capacity-based limits
-- **Stripe Integration**: Native trial subscriptions, webhook-driven status updates, Customer Portal for management
-- **Proactive Limit Enforcement**: Smart upgrade modals prevent users from hitting limits after form completion
-- **Trial Management**: 30-day Team tier trial with automatic Stripe webhook transitions
-- **Never Downgrade Policy**: Users keep tier after expiration but lose wallet syncing
-- See [backend/agent-reference.md](backend/agent-reference.md#stripe-webhook-requirement) for the local Stripe webhook setup
+### Authentication
+- **Single-user Self-Hosted Auth**: Built-in `foss-user` admin account; password login is optional and enabled when `CANARY_SELF_HOSTED_ADMIN_PASSWORD` is configured
+- **JWT Sessions**: HttpOnly cookie-based sessions backed by SQLite
 
 ### Wallet Management
 - **Deep Scanning & Script Detection**: Detects funds at high address indexes (200+) with fast API responses
 - **Async Wallet Creation**: Fast POST responses (~1.5s) with background deep scanning and skeleton UI states
 - **Dynamic Address Revelation**: Automatically reveals addresses to maintain 20 unused stop gap
 - **Script Type Detection**: Intelligent detection of P2WPKH, P2SH, P2TR, P2PKH from XPUBs
-- **Tier-based Sync**: Individual wallet sync intervals based on subscription tier (Personal: 10min mainnet, Team: 2min mainnet; 30s regtest Personal, 15s regtest Team)
 - **Wallet Deletion**: Soft delete with automatic cleanup during sync cycles
 - **Transaction Analysis**: RBF/CPFP detection, accurate timestamps with blockchain confirmation tracking
 - **Network Isolation**: Separate databases per Bitcoin network
@@ -170,20 +144,14 @@ Frontend polling: 60 seconds (configurable via `NEXT_PUBLIC_SYNC_INTERVAL`).
 
 ### Notifications & Alerts
 - **Balance Alerts**: User-configurable alerts for above/below/equals threshold monitoring with auto-disable and manual reactivation
-- **Plugin-based Notifications**: Extensible provider system supporting ntfy.sh, Twilio SMS, and Resend email
-- **Multiple Notification Methods**: Each contact can have multiple notification methods (SMS + email + ntfy)
-- **Auto-detection**: Automatically detects provider type from contact address format
+- **Plugin-based Notifications**: Extensible provider system supporting ntfy, Nostr DMs, JSON webhooks, and Telegram
+- **Multiple Notification Methods**: Each contact can have multiple notification methods simultaneously
 - **Multi-language Support**: 9 languages (English, Norwegian, Spanish, Portuguese, German, French, Japanese, Danish, Swedish) with proper Bitcoin amount formatting
 - **Notification Tracking**: Delivery status tracking with ✅/❌ UI indicators for all providers
-- **Secure Verification System**: OTP verification for SMS/email with 30-minute validity windows
-- **Admin Notifications**: Infrastructure alerts for trial expirations, non-syncing wallets, and system issues
 
 ### Security Features
-- **Login Rate Limiting**: 5 failed attempts trigger 15-minute account lockout; email-based tracking in `login_attempts` table
-- **OTP Verification Rate Limiting**: 5 failed OTP attempts trigger 30-minute block per notification target
-- **Email Enumeration Prevention**: Registration endpoint returns consistent responses regardless of whether email exists
-- **HTML Escaping**: `html_escape()` applied consistently across all email templates to prevent XSS
-- **Machine-readable Error Codes**: `error_code` field in API error responses for frontend i18n translation (45+ error codes)
+- **Login Rate Limiting**: 5 failed attempts trigger 15-minute account lockout; tracked in `login_attempts` table
+- **Machine-readable Error Codes**: `error_code` field in API error responses for frontend i18n translation
 
 ### Technical Features
 - **Non-blocking Web Architecture**: API handlers avoid wallet mutex locks
@@ -192,8 +160,6 @@ Frontend polling: 60 seconds (configurable via `NEXT_PUBLIC_SYNC_INTERVAL`).
 - **Normalized Database**: SQL migrations in `backend/migrations/`
 - **Environment Configuration**: Provider selection and network config via .env variables
 - **Atomic Updates**: Database transactions prevent data loss during modifications
-- **Email Queue**: Background email queue with batching (up to 100 per batch), retry logic, and rate limiting
-- **Notification Failure Tracking**: Consecutive failure monitoring for SMS/email providers with throttled admin alerts
 
 ### Internationalization (i18n)
 - **9 Supported Languages**: English (US), Norwegian (Bokmål), Spanish (Latin America), Portuguese (Brazil), German, French, Japanese, Danish, Swedish
@@ -238,27 +204,6 @@ frontend/messages/
 3. Use in components: `const t = useTranslations('namespace'); t('key')`
 4. For variables: `t('greeting', { name: 'John' })` with `"greeting": "Hello, {name}"`
 
-## Subscription Tiers & Limits
-
-### Tier Structure
-- **Personal ($9/month)**: For individual Bitcoin holders - 1 wallet, 1 contact per wallet, 10-minute sync, all features enabled
-- **Team ($29/month)**: For Uncle Jims & family guardians - 5 wallets, 5 contacts per wallet, 2-minute sync, all features enabled
-
-**Note**: All features (email/SMS/push notifications, transaction analysis) are available on both tiers. The difference is only in capacity limits and sync frequency.
-
-### Limit Enforcement
-- **Proactive Checking**: Limits checked before form display (not after submission)
-- **Smart Upgrade Modals**: Professional plan comparison with monthly pricing and yearly savings display
-- **Tier-based Sync**: Individual wallet sync intervals based on subscription tier
-- **Contact Priority**: When subscription limits are exceeded, oldest contacts remain active (first-in-first-out principle)
-- **Admin Bypass**: Admin users have unlimited access regardless of subscription tier
-
-### Frontend Components
-- **Shared Pricing Data**: Single source of truth in `/src/lib/pricing-data.ts`
-- **Reusable Components**: `PlanComparison` and `PlansModal` components
-- **Upgrade Modal**: Wide modal (85vw) with comprehensive feature comparison
-- **Current Plan Highlighting**: Blue highlighting with "CURRENT PLAN" badge
-
 ### Database Schema
 See [backend/agent-reference.md](backend/agent-reference.md#database-schema) and [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md#storage).
 
@@ -271,7 +216,7 @@ See [backend/agent-reference.md](backend/agent-reference.md#database-schema) and
 - **Backend**: see [backend/agent-reference.md](backend/agent-reference.md#testing) and [backend/system_tests/README.md](backend/system_tests/README.md)
 
 ## Code Standards
-- No commented-out code (use git history)  
+- No commented-out code (use git history)
 - Clean, maintainable codebase
 - Plugin architecture for extensibility
 - Generic database design supporting multiple notification providers
@@ -289,4 +234,4 @@ until later changes or evidence invalidate them. Required CI still gates PR read
 Never amend existing commits. Always create new commits for follow-up changes, review feedback fixes, etc. Only amend if explicitly asked to.
 
 ---
-*Last updated: February 2026*
+*Last updated: December 2026*

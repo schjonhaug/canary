@@ -288,14 +288,6 @@ export async function handleApiResponse(response: Response): Promise<unknown> {
       errorMessage = getDefaultErrorMessage(response.status)
     }
 
-    // Only a server-confirmed stale administrator step-up should invalidate
-    // the whole client session. Generic 401/403 responses also cover public
-    // getMe probes and permission errors such as demo_read_only/access_denied.
-    if (typeof window !== 'undefined' && errorCode === 'admin_reauthentication_required') {
-      window.dispatchEvent(new CustomEvent('canary-auth-expired', {
-        detail: { status: response.status, errorCode },
-      }))
-    }
     throw new ApiError(errorMessage, errorType, response.status, errorCode)
   }
 
@@ -384,46 +376,6 @@ export function getTranslatedApiError(
 // Common error styles
 export const errorStyles = "p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700"
 export const successStyles = "p-3 bg-green-50 border border-green-200 rounded-lg text-sm text-green-700"
-
-// Subscription tier utilities
-export const SUBSCRIPTION_LIMITS = {
-  personal: { wallets: 1, contacts: 1 },
-  team: { wallets: 5, contacts: 5 },
-} as const
-
-export type SubscriptionTier = keyof typeof SUBSCRIPTION_LIMITS
-
-export function getWalletLimit(tier: string): number {
-  const tierData = SUBSCRIPTION_LIMITS[tier.toLowerCase() as SubscriptionTier]
-  return tierData ? tierData.wallets : 1 // Default to personal limit for unknown tiers
-}
-
-export function hasReachedWalletLimit(currentWalletCount: number, tier: string): boolean {
-  const limit = getWalletLimit(tier)
-  return currentWalletCount >= limit
-}
-
-export function getContactLimit(tier: string): number {
-  const tierData = SUBSCRIPTION_LIMITS[tier.toLowerCase() as SubscriptionTier]
-  return tierData ? tierData.contacts : 1 // Default to personal limit for unknown tiers
-}
-
-export function hasReachedContactLimit(currentContactCount: number, tier: string): boolean {
-  const limit = getContactLimit(tier)
-  return currentContactCount >= limit
-}
-
-
-export function getTierDisplayName(tier: string): string {
-  switch (tier.toLowerCase()) {
-    case 'personal':
-      return 'Personal'
-    case 'team':
-      return 'Team'
-    default:
-      return tier
-  }
-}
 
 // Bitcoin amount input utilities
 export function satsToBtc(sats: number): number {

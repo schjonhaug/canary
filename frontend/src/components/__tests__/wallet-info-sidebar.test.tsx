@@ -46,7 +46,6 @@ describe('WalletInfoSidebar', () => {
       <WalletInfoSidebar
         wallet={wallet}
         onDeleteClick={jest.fn()}
-        showActions
       />
     )
 
@@ -64,7 +63,6 @@ describe('WalletInfoSidebar', () => {
       <WalletInfoSidebar
         wallet={wallet}
         onDeleteClick={onDeleteClick}
-        showActions
         onExportLabels={onExportLabels}
         onImportLabels={onImportLabels}
       />
@@ -72,25 +70,6 @@ describe('WalletInfoSidebar', () => {
 
     expect(walletDetailsSectionMock).toHaveBeenCalledWith(
       expect.objectContaining({ wallet, onDeleteClick, onExportLabels, onImportLabels })
-    )
-  })
-
-  it('hides the delete action when actions are disabled', () => {
-    render(
-      <WalletInfoSidebar
-        wallet={wallet}
-        onDeleteClick={jest.fn()}
-        showActions={false}
-      />
-    )
-
-    expect(walletDetailsSectionMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        wallet,
-        onDeleteClick: undefined,
-        onExportLabels: undefined,
-        onImportLabels: undefined,
-      })
     )
   })
 })

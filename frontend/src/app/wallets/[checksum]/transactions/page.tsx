@@ -23,13 +23,7 @@ export default function WalletDetailPage() {
   const params = useParams()
   const router = useRouter()
   const checksum = params.checksum as string
-  const {
-    isAuthenticated,
-    isLoading: authLoading,
-    user,
-    billingStatus,
-    isCloudMode,
-  } = useAuth()
+  const { isLoading: authLoading } = useAuth()
   const t = useTranslations("wallets")
   const tTransactions = useTranslations("transactions")
   const tCommon = useTranslations("common")
@@ -40,13 +34,6 @@ export default function WalletDetailPage() {
   const [recoveryDeleteError, setRecoveryDeleteError] = useState<string | null>(null)
   const [labelActionError, setLabelActionError] = useState<string | null>(null)
   const [relativeTimeNow, setRelativeTimeNow] = useState(() => Date.now())
-
-  // Redirect unauthenticated users to sign-in when in cloud mode
-  useEffect(() => {
-    if (isCloudMode && !authLoading && !isAuthenticated) {
-      router.push("/sign-in")
-    }
-  }, [isCloudMode, isAuthenticated, authLoading, router])
 
   // Get wallet detail data directly using checksum
   const {
@@ -176,25 +163,19 @@ export default function WalletDetailPage() {
     )
   }
 
-  // Return null while redirecting unauthenticated users in cloud mode
-  if (isCloudMode && !isAuthenticated) {
-    return null
-  }
-
   // Show skeleton while loading
   if (isLoading && !wallet) {
     return <WalletDetailSkeleton />
   }
 
   // Check for error states (error, not found, pending sync)
-  const showActions = !(isCloudMode && user?.is_admin) && !user?.is_demo
   const errorState = getWalletDetailErrorState({
     error,
     wallet,
     checksum,
     t,
     tCommon,
-    canDelete: showActions,
+    canDelete: true,
     onDeleteWallet: wallet ? () => handleRecoveryDeleteWallet(wallet.checksum) : undefined,
     isDeleting: isRecoveryDeleting,
     deleteError: recoveryDeleteError,
@@ -211,8 +192,6 @@ export default function WalletDetailPage() {
         isConnected={isConnected}
         error={error}
         lastUpdate={lastUpdate}
-        isCloudMode={isCloudMode}
-        billingStatus={billingStatus}
         t={t}
       />
 
@@ -229,9 +208,8 @@ export default function WalletDetailPage() {
             <WalletInfoSidebar
               wallet={wallet!}
               onDeleteClick={() => setIsDeleteModalOpen(true)}
-              showActions={showActions}
-              onExportLabels={showActions ? exportLabels : undefined}
-              onImportLabels={showActions ? importLabels : undefined}
+              onExportLabels={exportLabels}
+              onImportLabels={importLabels}
               labelActionError={labelActionError}
             />
 
@@ -250,7 +228,7 @@ export default function WalletDetailPage() {
                 loadingTransactionNotifications={loadingTransactionNotifications}
                 transactionNotificationErrors={transactionNotificationErrors}
                 loadTransactionNotifications={loadTransactionNotifications}
-                onLabelChange={showActions ? handleLabelChange : undefined}
+                onLabelChange={handleLabelChange}
               />
             </div>
           </div>

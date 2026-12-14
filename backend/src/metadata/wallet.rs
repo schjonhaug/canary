@@ -3,7 +3,7 @@
 
 use super::pool::MetadataDb;
 use super::status::{WalletStatus, WalletType};
-use super::types::{NonSyncingWalletsSummary, WalletMetadata, calculate_wallet_color};
+use super::types::{WalletMetadata, calculate_wallet_color};
 use anyhow::{Result, anyhow};
 use bdk_wallet::rusqlite::{OptionalExtension, Row, ToSql, params};
 
@@ -438,178 +438,50 @@ impl MetadataDb {
         .await
     }
 
-    /// Get all wallets for a specific tier that are due for sync.
+    /// Active wallets the background sync should visit: ready wallets plus
+    /// pending address watches.
     ///
-    /// The operator's tier interval overrides were loaded for the configured
-    /// network, which is the only network this process syncs.
-    pub async fn get_wallets_for_tier_sync(
-        &self,
-        tier: &crate::subscription::SubscriptionTier,
-        network: &crate::config::NetworkConfig,
-    ) -> Result<Vec<WalletMetadata>> {
-        let sync_intervals = crate::subscription::TierSyncIntervals::defaults_for(network)
-            .with_overrides(self.sync_interval_overrides);
-        let tier_str = match tier {
-            crate::subscription::SubscriptionTier::Personal => "personal",
-            crate::subscription::SubscriptionTier::Team => "team",
-        }
-        .to_string();
-
+    /// Failed wallets are terminal until they are deleted and recreated.
+    /// Pending descriptor wallets are synced by their creation task; only
+    /// address watches can safely enter the shared sync before they are ready.
+    pub async fn get_wallets_for_sync(&self) -> Result<Vec<WalletMetadata>> {
         self.with_conn(move |conn| {
-            let tier_limits =
-                crate::subscription::SubscriptionTier::from(tier_str.clone()).limits(sync_intervals);
-
             let mut stmt = conn.prepare(
                 "SELECT w.checksum, w.name, w.descriptor, w.hex_color, w.balance_total,
                         (SELECT MAX(COALESCE(t.confirmed_at, t.first_seen_at)) FROM transactions t WHERE t.wallet_checksum = w.checksum) as last_activity,
                         w.last_synced_at, w.status, w.user_id, w.created_at, w.wallet_type
                  FROM wallets w
-                 JOIN users u ON w.user_id = u.id
-                 -- Failed wallets are terminal until users delete and recreate them.
-                 -- Descriptor wallets are synced by their creation task while pending; only
-                 -- address watches can safely enter tier sync before they are ready.
                  WHERE w.is_active = 1
                    AND (
                     w.status = 'ready'
                     OR (w.status = 'pending' AND w.wallet_type = 'address')
                  )
-                   AND u.subscription_tier = ?1
-                   AND (
-                    -- Admin users bypass all subscription checks
-                    u.is_admin = 1
-                    OR
-                    -- Regular users need valid subscription
-                    (
-                      -- Active subscriptions
-                      u.subscription_status = 'active'
-                      OR
-                      -- Trial users within trial period
-                      (u.subscription_status = 'trialing' AND datetime(u.trial_ends_at) > datetime('now'))
-                      OR
-                      -- Cancelled users still within their paid period
-                      (u.subscription_status = 'canceled' AND u.subscription_ends_at IS NOT NULL AND datetime(u.subscription_ends_at) > datetime('now'))
-                    )
-                 )
-                 AND (
-                    -- Admin users bypass timing restrictions
-                    u.is_admin = 1
-                    OR
-                    -- Regular users follow timing rules
-                    (
-                      -- Never synced before
-                      w.last_synced_at IS NULL
-                      OR
-                      -- Or due for sync based on tier interval
-                      datetime(w.last_synced_at) <= datetime('now', '-' || ?2 || ' seconds')
-                    )
-                 )
                  ORDER BY w.checksum",
             )?;
 
-            let wallet_rows =
-                stmt.query_map(params![tier_str, tier_limits.sync_interval_secs], |row| {
-                    Ok(WalletMetadata {
-                        checksum: row.get(0)?,
-                        name: row.get(1)?,
-                        descriptor: row.get(2)?,
-                        hex_color: row.get(3)?,
-                        balance_total: row.get(4)?,
-                        last_activity: row.get::<_, Option<i64>>(5)?.map(|t| t.to_string()),
-                        last_synced_at: row.get(6)?,
-                        status: row.get(7)?,
-                        contact_count: None, // Not counting contacts in this query
-                        user_id: row.get(8)?,
-                        created_at: row.get(9)?,
-                        is_active: true, // Query already filters for active wallets
-                        balance_fiat: None,
-                        fiat_currency: None,
-                        wallet_type: row.get(10)?,
-                    })
-                })?;
+            let wallet_rows = stmt.query_map([], |row| {
+                Ok(WalletMetadata {
+                    checksum: row.get(0)?,
+                    name: row.get(1)?,
+                    descriptor: row.get(2)?,
+                    hex_color: row.get(3)?,
+                    balance_total: row.get(4)?,
+                    last_activity: row.get::<_, Option<i64>>(5)?.map(|t| t.to_string()),
+                    last_synced_at: row.get(6)?,
+                    status: row.get(7)?,
+                    contact_count: None,
+                    user_id: row.get(8)?,
+                    created_at: row.get(9)?,
+                    is_active: true, // The query only returns active wallets.
+                    balance_fiat: None,
+                    fiat_currency: None,
+                    wallet_type: row.get(10)?,
+                })
+            })?;
 
             wallet_rows
                 .collect::<std::result::Result<Vec<_>, _>>()
                 .map_err(Into::into)
-        })
-        .await
-    }
-
-    /// Get summary of wallets that are not being synced due to subscription issues
-    pub async fn get_non_syncing_wallets_summary(&self) -> Result<NonSyncingWalletsSummary> {
-        self.with_conn(move |conn| {
-            // Count expired trials (trialing but past trial_ends_at)
-            let expired_trials: usize = conn.query_row(
-                "SELECT COUNT(DISTINCT w.checksum)
-                 FROM wallets w
-                 JOIN users u ON w.user_id = u.id
-                 WHERE w.is_active = 1 AND w.status = 'ready'
-                   AND u.is_admin = 0
-                   AND u.subscription_status = 'trialing'
-                   AND datetime(u.trial_ends_at) <= datetime('now')",
-                [],
-                |row| row.get(0),
-            )?;
-
-            // Count cancelled subscriptions (cancelled and past subscription_ends_at)
-            let cancelled_subscriptions: usize = conn.query_row(
-                "SELECT COUNT(DISTINCT w.checksum)
-                 FROM wallets w
-                 JOIN users u ON w.user_id = u.id
-                 WHERE w.is_active = 1 AND w.status = 'ready'
-                   AND u.is_admin = 0
-                   AND u.subscription_status = 'canceled'
-                   AND (u.subscription_ends_at IS NULL OR datetime(u.subscription_ends_at) <= datetime('now'))",
-                [],
-                |row| row.get(0),
-            )?;
-
-            // Count expired subscriptions
-            let expired_subscriptions: usize = conn.query_row(
-                "SELECT COUNT(DISTINCT w.checksum)
-                 FROM wallets w
-                 JOIN users u ON w.user_id = u.id
-                 WHERE w.is_active = 1 AND w.status = 'ready'
-                   AND u.is_admin = 0
-                   AND u.subscription_status = 'expired'",
-                [],
-                |row| row.get(0),
-            )?;
-
-            // Count past_due subscriptions
-            let past_due_subscriptions: usize = conn.query_row(
-                "SELECT COUNT(DISTINCT w.checksum)
-                 FROM wallets w
-                 JOIN users u ON w.user_id = u.id
-                 WHERE w.is_active = 1 AND w.status = 'ready'
-                   AND u.is_admin = 0
-                   AND u.subscription_status = 'past_due'",
-                [],
-                |row| row.get(0),
-            )?;
-
-            // Count inactive wallets (due to tier limits)
-            let inactive_wallets: usize = conn.query_row(
-                "SELECT COUNT(*)
-                 FROM wallets w
-                 WHERE w.is_active = 0 AND w.status = 'ready'",
-                [],
-                |row| row.get(0),
-            )?;
-
-            let total_non_syncing = expired_trials
-                + cancelled_subscriptions
-                + expired_subscriptions
-                + past_due_subscriptions
-                + inactive_wallets;
-
-            Ok(NonSyncingWalletsSummary {
-                expired_trials,
-                cancelled_subscriptions,
-                expired_subscriptions,
-                past_due_subscriptions,
-                inactive_wallets,
-                total_non_syncing,
-            })
         })
         .await
     }

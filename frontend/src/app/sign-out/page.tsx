@@ -5,24 +5,22 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/contexts/auth-context'
 
 export default function SignOutPage() {
-  const { logout, isSelfHostedMode } = useAuth()
+  const { logout } = useAuth()
   const router = useRouter()
 
   useEffect(() => {
     const performSignOut = async () => {
-      const redirectTo = isSelfHostedMode ? '/sign-in' : '/'
-
       try {
         await logout()
       } catch (error) {
         console.error('Sign out error:', error)
       } finally {
-        router.push(redirectTo)
+        router.push('/sign-in')
       }
     }
 
     performSignOut()
-  }, [logout, isSelfHostedMode, router])
+  }, [logout, router])
 
   return null
 }

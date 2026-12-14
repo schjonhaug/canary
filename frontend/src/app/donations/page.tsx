@@ -9,13 +9,10 @@ const aboutKeys = ["what", "why", "how"] as const
 export default function DonationsPage() {
   const t = useTranslations("donation")
 
-  // Cloud authentication redirects live in protected page components. Keep
-  // this page free of an auth guard so external sponsor links work without a session.
-  // Points to the backend API which handles BTCPay redirects.
-  // In development this is localhost:3000 (backend), not localhost:3001 (frontend dev server).
-  const donationsBaseUrl = process.env.NODE_ENV === "development"
-    ? "http://localhost:3000"
-    : "https://canarybitcoin.com"
+  // Donation redirect URLs are served by Caddy on canarybitcoin.com, which
+  // redirects to static BTCPay checkout links for both the website and
+  // self-hosted installations without requiring a local backend endpoint.
+  const donationsBaseUrl = "https://canarybitcoin.com"
 
   return (
     <div className="max-w-2xl mx-auto py-16">

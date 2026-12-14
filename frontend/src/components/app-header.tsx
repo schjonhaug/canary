@@ -10,18 +10,13 @@ import { useAuth } from "@/contexts/auth-context"
 import { useTranslations } from "next-intl"
 
 export function AppHeader() {
-  const { isCloudMode, user } = useAuth()
+  const { user } = useAuth()
   const pathname = usePathname()
   const tNav = useTranslations('nav')
 
-  // Show Add Wallet button on most pages, except:
-  // - On the add wallet page itself
-  // - For admin users in cloud mode
-  // - For demo users
-  // - For logged-out users in cloud mode
+  // Show Add Wallet button for signed-in users, except on the add wallet page itself
   const isAddWalletPage = pathname.startsWith('/wallets/add')
-  const isLoggedOut = isCloudMode && !user
-  const showAddWallet = !isAddWalletPage && !isLoggedOut && !(isCloudMode && user?.is_admin) && !user?.is_demo
+  const showAddWallet = !!user && !isAddWalletPage
 
   return (
     <div className="mb-4 sm:mb-6 flex items-center justify-between">

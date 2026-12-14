@@ -17,7 +17,7 @@ describe('sitemap', () => {
   const paths = entries.map((entry) => new URL(entry.url).pathname)
 
   it('lists the public marketing pages on the canonical origin', () => {
-    expect(paths).toEqual(['/', '/cloud', '/private', '/contact', '/donations'])
+    expect(paths).toEqual(['/', '/donations'])
     for (const entry of entries) {
       const url = new URL(entry.url)
       expect(url.origin).toBe('https://canarybitcoin.com')
@@ -27,7 +27,7 @@ describe('sitemap', () => {
 
   it('never lists routes disallowed in robots.txt', () => {
     const disallowed = robotsDisallowedPaths()
-    expect(disallowed).toEqual(expect.arrayContaining(['/api/', '/wallets/', '/settings/', '/sign-in', '/sign-up', '/forgot-password']))
+    expect(disallowed).toEqual(expect.arrayContaining(['/api/', '/wallets/', '/settings/', '/sign-in', '/sign-out']))
     for (const pathname of paths) {
       for (const prefix of disallowed) {
         expect(pathname.startsWith(prefix)).toBe(false)
@@ -45,9 +45,6 @@ describe('sitemap', () => {
 describe('sitemap canonicals', () => {
   // A sitemap URL whose canonical points elsewhere tells Google not to index it.
   const metadataModules: Record<string, () => Promise<{ metadata?: { alternates?: { canonical?: unknown } } }>> = {
-    '/cloud': () => import('./cloud/page'),
-    '/private': () => import('./private/page'),
-    '/contact': () => import('./contact/layout'),
     '/donations': () => import('./donations/layout'),
   }
 

@@ -26,7 +26,6 @@ required_libs=(
     wallet-ops.sh
     backend.sh
     environment.sh
-    btcpay.sh
     stress.sh
     init.sh
 )
@@ -110,9 +109,6 @@ case "$1" in
         ;;
     kill)
         cmd_kill
-        ;;
-    btcpay-setup)
-        cmd_btcpay_setup
         ;;
     *)
         cmd_help

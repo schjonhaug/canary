@@ -343,4 +343,39 @@ describe('API Proxy Route', () => {
       jest.useRealTimers();
     }
   });
+
+  describe('website mode', () => {
+    const originalMode = process.env.NEXT_PUBLIC_CANARY_MODE;
+    const originalApiUrl = process.env.API_URL;
+    const originalPublicApiUrl = process.env.NEXT_PUBLIC_API_URL;
+
+    beforeEach(() => {
+      process.env.NEXT_PUBLIC_CANARY_MODE = 'website';
+      delete process.env.API_URL;
+      delete process.env.NEXT_PUBLIC_API_URL;
+      global.fetch = jest.fn();
+    });
+
+    afterEach(() => {
+      process.env.NEXT_PUBLIC_CANARY_MODE = originalMode;
+      if (originalApiUrl === undefined) {
+        delete process.env.API_URL;
+      } else {
+        process.env.API_URL = originalApiUrl;
+      }
+      if (originalPublicApiUrl === undefined) {
+        delete process.env.NEXT_PUBLIC_API_URL;
+      } else {
+        process.env.NEXT_PUBLIC_API_URL = originalPublicApiUrl;
+      }
+    });
+
+    it.each(['GET', 'POST', 'PUT', 'DELETE'])('returns 404 for %s requests without requiring API_URL', async (method) => {
+      const request = makeRequest(method, 'wallets');
+      const response = await callHandler(method, request, ['wallets']);
+
+      expect(response.status).toBe(404);
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -9,7 +9,6 @@ import type { Wallet } from "@/types"
 interface WalletInfoSidebarProps {
   wallet: Wallet
   onDeleteClick: () => void
-  showActions: boolean
   onExportLabels?: () => void
   onImportLabels?: (file: File) => void
   labelActionError?: string | null
@@ -18,7 +17,6 @@ interface WalletInfoSidebarProps {
 export function WalletInfoSidebar({
   wallet,
   onDeleteClick,
-  showActions,
   onExportLabels,
   onImportLabels,
   labelActionError,
@@ -52,10 +50,10 @@ export function WalletInfoSidebar({
         <CardContent>
           <WalletDetailsSection
             wallet={wallet}
-            onDeleteClick={showActions ? onDeleteClick : undefined}
-            onExportLabels={showActions ? onExportLabels : undefined}
-            onImportLabels={showActions ? onImportLabels : undefined}
-            labelActionError={showActions ? labelActionError : undefined}
+            onDeleteClick={onDeleteClick}
+            onExportLabels={onExportLabels}
+            onImportLabels={onImportLabels}
+            labelActionError={labelActionError}
           />
         </CardContent>
       </Card>

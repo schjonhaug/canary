@@ -3,6 +3,7 @@ import { Wallet } from '../types';
 import { useAuth } from '../contexts/auth-context';
 import { getApiBaseUrl } from '../lib/utils';
 import { isStalePendingWallet } from '../lib/wallet-status';
+import { getSyncIntervalMs } from '../lib/sync-interval';
 
 interface WalletsListResponse {
   timestamp: number;
@@ -15,9 +16,9 @@ export function useWalletsList(shouldFetch: boolean = true) {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(shouldFetch); // Start as true if we should fetch
   const [isConnected, setIsConnected] = useState(true);
-  const [currentPollingInterval, setCurrentPollingInterval] = useState(60000); // Default 60 seconds
+  const [currentPollingInterval, setCurrentPollingInterval] = useState(getSyncIntervalMs);
   const [hasInitialData, setHasInitialData] = useState(false); // Track if we've ever loaded data
-  const { isAuthenticated, billingStatus } = useAuth();
+  const { isAuthenticated } = useAuth();
 
   const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -68,7 +69,7 @@ export function useWalletsList(shouldFetch: boolean = true) {
     }
   }, [isAuthenticated, shouldFetch, hasInitialData]);
 
-  // Update polling interval when wallets or billing status changes
+  // Update polling interval when wallets change
   useEffect(() => {
     const hasPendingWallets = wallets.some(wallet =>
       wallet.status === 'pending' && !isStalePendingWallet(wallet)
@@ -78,15 +79,14 @@ export function useWalletsList(shouldFetch: boolean = true) {
     if (hasPendingWallets) {
       newInterval = 1000; // 1 second when wallets are syncing
     } else {
-      const syncIntervalSeconds = billingStatus?.limits?.sync_interval_seconds || 60;
-      newInterval = syncIntervalSeconds * 1000; // Convert to milliseconds
+      newInterval = getSyncIntervalMs();
     }
 
     // Only update if interval actually changed to avoid unnecessary re-renders
     if (newInterval !== currentPollingInterval) {
       setCurrentPollingInterval(newInterval);
     }
-  }, [wallets, billingStatus?.limits?.sync_interval_seconds, currentPollingInterval]);
+  }, [wallets, currentPollingInterval]);
 
   const refresh = useCallback(() => {
     fetchWallets();

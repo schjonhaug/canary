@@ -24,72 +24,68 @@ jest.mock('../../components/ui/loading-spinner', () => ({
 }))
 
 describe('HomePage', () => {
+  const originalMode = process.env.NEXT_PUBLIC_CANARY_MODE
+
   beforeEach(() => {
     jest.clearAllMocks()
   })
 
-  it('shows the cloud landing page while the session probe is still loading', () => {
-    mockUseAuth.mockReturnValue({
-      isAuthenticated: false,
-      isLoading: true,
-      isCloudMode: true,
-      isSelfHostedMode: false,
-      user: null,
-    })
-
-    render(<HomePage />)
-
-    expect(screen.getByTestId('landing-page')).toBeInTheDocument()
-    expect(screen.queryByTestId('loading-spinner')).not.toBeInTheDocument()
-    expect(mockPush).not.toHaveBeenCalled()
+  afterEach(() => {
+    process.env.NEXT_PUBLIC_CANARY_MODE = originalMode
   })
 
-  it('keeps unauthenticated cloud visitors on the landing page', async () => {
-    mockUseAuth.mockReturnValue({
-      isAuthenticated: false,
-      isLoading: false,
-      isCloudMode: true,
-      isSelfHostedMode: false,
-      user: null,
+  describe('website mode', () => {
+    beforeEach(() => {
+      process.env.NEXT_PUBLIC_CANARY_MODE = 'website'
     })
 
-    render(<HomePage />)
+    it('renders the landing page without probing a session', () => {
+      render(<HomePage />)
 
-    expect(screen.getByTestId('landing-page')).toBeInTheDocument()
-    await waitFor(() => {
+      expect(screen.getByTestId('landing-page')).toBeInTheDocument()
+      expect(screen.queryByTestId('loading-spinner')).not.toBeInTheDocument()
+      expect(mockUseAuth).not.toHaveBeenCalled()
       expect(mockPush).not.toHaveBeenCalled()
     })
   })
 
-  it('sends unauthenticated self-hosted visitors to sign-in', async () => {
-    mockUseAuth.mockReturnValue({
-      isAuthenticated: false,
-      isLoading: false,
-      isCloudMode: false,
-      isSelfHostedMode: true,
-      user: null,
+  describe('self-hosted mode', () => {
+    beforeEach(() => {
+      process.env.NEXT_PUBLIC_CANARY_MODE = 'self-hosted'
     })
 
-    render(<HomePage />)
+    it('shows a spinner while the session probe is loading', () => {
+      mockUseAuth.mockReturnValue({ isAuthenticated: false, isLoading: true, user: null })
 
-    await waitFor(() => {
-      expect(mockPush).toHaveBeenCalledWith('/sign-in')
-    })
-  })
+      render(<HomePage />)
 
-  it('sends authenticated cloud users to wallets', async () => {
-    mockUseAuth.mockReturnValue({
-      isAuthenticated: true,
-      isLoading: false,
-      isCloudMode: true,
-      isSelfHostedMode: false,
-      user: { is_admin: false },
+      expect(screen.getByTestId('loading-spinner')).toBeInTheDocument()
+      expect(screen.queryByTestId('landing-page')).not.toBeInTheDocument()
+      expect(mockPush).not.toHaveBeenCalled()
     })
 
-    render(<HomePage />)
+    it('sends unauthenticated visitors to sign-in', async () => {
+      mockUseAuth.mockReturnValue({ isAuthenticated: false, isLoading: false, user: null })
 
-    await waitFor(() => {
-      expect(mockPush).toHaveBeenCalledWith('/wallets')
+      render(<HomePage />)
+
+      await waitFor(() => {
+        expect(mockPush).toHaveBeenCalledWith('/sign-in')
+      })
+    })
+
+    it('sends authenticated users to wallets', async () => {
+      mockUseAuth.mockReturnValue({
+        isAuthenticated: true,
+        isLoading: false,
+        user: { id: 1, email: 'admin@local', is_admin: true },
+      })
+
+      render(<HomePage />)
+
+      await waitFor(() => {
+        expect(mockPush).toHaveBeenCalledWith('/wallets')
+      })
     })
   })
 })

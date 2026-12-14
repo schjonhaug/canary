@@ -24,7 +24,6 @@ pub struct TelegramProvider {
     metadata_db: MetadataDb,
     /// `TELEGRAM_BOT_TOKEN`, used when no token is saved in Settings.
     fallback_bot_token: Option<SecretString>,
-    restore_drill: bool,
     api_base: String,
     client: Client,
 }
@@ -45,23 +44,16 @@ struct TelegramApiResponse {
 }
 
 impl TelegramProvider {
-    /// Always register on self-hosted so a token saved in Settings works without a restart.
-    pub fn for_self_hosted(metadata_db: MetadataDb, config: &AppConfig) -> Option<Self> {
-        if config.is_restore_drill() {
-            return None;
-        }
-        Some(Self::with_metadata_db(
-            metadata_db,
-            DEFAULT_TELEGRAM_API_BASE,
-            config,
-        ))
+    /// The provider for the public Telegram Bot API. It is always registered,
+    /// so a token saved in Settings works without a restart.
+    pub fn new(metadata_db: MetadataDb, config: &AppConfig) -> Self {
+        Self::with_metadata_db(metadata_db, DEFAULT_TELEGRAM_API_BASE, config)
     }
 
     pub fn with_metadata_db(metadata_db: MetadataDb, api_base: &str, config: &AppConfig) -> Self {
         Self {
             metadata_db,
             fallback_bot_token: config.telegram_bot_token().map(SecretString::new),
-            restore_drill: config.is_restore_drill(),
             api_base: api_base.trim_end_matches('/').to_string(),
             client: telegram_http_client(),
         }
@@ -69,8 +61,7 @@ impl TelegramProvider {
 
     pub async fn send_message(&self, chat_id: &str, text: &str) -> NotificationResult {
         let fallback = self.fallback_bot_token.as_ref().map(SecretString::expose);
-        let Some(bot_token) = resolve_token(&self.metadata_db, self.restore_drill, fallback).await
-        else {
+        let Some(bot_token) = resolve_token(&self.metadata_db, fallback).await else {
             return NotificationResult {
                 success: false,
                 provider_id: None,
@@ -129,23 +120,13 @@ fn telegram_http_client() -> Client {
 
 /// A Settings token wins when set; otherwise use the optional compose/VPS env fallback.
 pub async fn resolve_bot_token(metadata_db: &MetadataDb, config: &AppConfig) -> Option<String> {
-    resolve_token(
-        metadata_db,
-        config.is_restore_drill(),
-        config.telegram_bot_token(),
-    )
-    .await
+    resolve_token(metadata_db, config.telegram_bot_token()).await
 }
 
 async fn resolve_token(
     metadata_db: &MetadataDb,
-    restore_drill: bool,
     fallback_bot_token: Option<&str>,
 ) -> Option<String> {
-    if restore_drill {
-        return None;
-    }
-
     if let Ok(Some(token)) = metadata_db
         .get_instance_secret(TELEGRAM_BOT_TOKEN_SETTING_KEY)
         .await
@@ -276,7 +257,7 @@ impl NotificationProvider for TelegramProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{AppConfig, NetworkConfig, OperatingMode};
+    use crate::config::{AppConfig, NetworkConfig};
     use tempfile::tempdir;
 
     fn test_config() -> AppConfig {
@@ -285,7 +266,6 @@ mod tests {
             Some("tcp://127.0.0.1:50001".to_string()),
             "127.0.0.1:3000".to_string(),
             "./database".to_string(),
-            OperatingMode::SelfHosted,
             None,
             None,
         )
@@ -300,7 +280,6 @@ mod tests {
             Some("tcp://127.0.0.1:50001".to_string()),
             "127.0.0.1:3000".to_string(),
             temp_dir.path().to_string_lossy().to_string(),
-            OperatingMode::SelfHosted,
             None,
             None,
         );
@@ -358,15 +337,5 @@ mod tests {
             resolve_bot_token(&db, &config).await.as_deref(),
             Some("env-token")
         );
-    }
-
-    #[tokio::test]
-    async fn restore_drill_disables_telegram() {
-        let config = test_config().with_restore_drill(true);
-        let (db, _temp) = create_test_db().await;
-        set_bot_token(&db, "settings-token").await.unwrap();
-
-        assert!(resolve_bot_token(&db, &config).await.is_none());
-        assert!(TelegramProvider::for_self_hosted(db, &config).is_none());
     }
 }

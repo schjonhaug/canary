@@ -15,8 +15,6 @@
     "back": "Tillbaka",
     "next": "Nästa",
     "submit": "Skicka",
-    "verify": "Verifiera",
-    "verifying": "Verifierar...",
     "send": "Skicka",
     "sending": "Skickar...",
     "retry": "Försök igen",
@@ -35,13 +33,10 @@
     "info": "Info",
     "savedSuccessfully": "Sparades framgångsrikt!",
     "connectingToNetwork": "Ansluter till nätverk...",
-    "emailPlaceholder": "din@email.com",
-    "emailLabel": "E-post",
     "passwordLabel": "Lösenord",
     "name": "Namn",
     "new": "Ny",
-    "backToWallets": "Tillbaka till plånböcker",
-    "backToSignIn": "Tillbaka till inloggning"
+    "backToWallets": "Tillbaka till plånböcker"
   },
   "errorBoundary": {
     "title": "Något gick fel",
@@ -50,43 +45,11 @@
     "reload": "Ladda om"
   },
   "nav": {
-    "signIn": "Logga in",
     "signOut": "Logga ut",
     "settings": "Inställningar",
     "wallets": "Plånböcker",
     "addWallet": "Lägg till plånbok",
-    "alreadyUser": "Redan användare? Logga in",
-    "contact": "Kontakt",
-    "subscription": "Prenumeration",
     "adminLabel": "Admin"
-  },
-  "contactPage": {
-    "title": "Kontakt",
-    "intro": {
-      "what": "Frågor och synpunkter om Canary Wallet och Canary Cloud är välkomna här: att sätta upp en watch-only-plånbok, aviseringar som inte kommer fram, din prenumeration och fakturering, eller något annat om tjänsten.",
-      "reply": "Ange e-postadressen som svaret ska gå till och beskriv vad du behöver i meddelandet. Vi svarar via e-post.",
-      "github": "Buggrapporter och önskemål om nya funktioner i den självhostade appen kan också öppnas som issues i Canary-repot på GitHub.",
-      "githubLink": "Öppna ett issue på GitHub"
-    },
-    "form": {
-      "title": "Hör av dig",
-      "description": "Har du en fråga eller feedback? Vi vill gärna höra från dig.",
-      "messageLabel": "Meddelande",
-      "messagePlaceholder": "Hur kan vi hjälpa dig?",
-      "characterCount": "{count}/{max} tecken",
-      "submit": "Skicka meddelande"
-    },
-    "validation": {
-      "emailRequired": "E-post krävs",
-      "emailInvalid": "Ange en giltig e-postadress",
-      "emailTooLong": "E-postadressen får inte vara längre än {max} tecken",
-      "messageRequired": "Meddelande krävs",
-      "messageTooShort": "Meddelandet måste vara minst {min} tecken",
-      "messageTooLong": "Meddelandet får inte vara längre än {max} tecken"
-    },
-    "errors": {
-      "sendFailed": "Misslyckades att skicka meddelande"
-    }
   },
   "landing": {
     "nav": {
@@ -94,21 +57,17 @@
       "install": "Installera",
       "howItWorks": "Så fungerar det",
       "features": "Funktioner",
-      "cloud": "Moln",
-      "signIn": "Logga in",
       "openMenu": "Öppna navigeringsmenyn"
     },
     "hero": {
       "eyebrow": "Privat Bitcoin-övervakning",
       "title": "Få veta när dina bitcoin rör sig.",
-      "description": "Canary varnar dig när dina bitcoin rör sig, utan att någonsin behöva dina privata nycklar. Egen drift är Bitcoin-vägen. Använd Canary Cloud om du inte har en nod, eller inte vill drifta den själv.",
-      "install": "Installera Canary",
-      "cloud": "Använd Canary Cloud",
-      "demo": "Prova demon"
+      "description": "Canary varnar dig när dina bitcoin rör sig, utan att någonsin behöva dina privata nycklar. Egen drift är Bitcoin-vägen.",
+      "install": "Installera Canary"
     },
     "install": {
       "title": "Installera på din nod",
-      "description": "Canary är gratis att drifta själv. Välj nodplattform, använd Canary Cloud eller installera från källkoden.",
+      "description": "Canary är gratis att drifta själv. Välj nodplattform eller installera från källkoden.",
       "options": {
         "umbrel": {
           "description": "Installera från Umbrel App Store"
@@ -119,10 +78,6 @@
         "mynode": {
           "description": "Tillgänglig i myNode Marketplace"
         }
-      },
-      "cloud": {
-        "name": "Canary Cloud",
-        "description": "Ingen nod? Få e-post- och SMS-varningar"
       },
       "manual": "Se källkod och information om manuell installation på GitHub"
     },
@@ -140,11 +95,7 @@
         },
         "choice": {
           "title": "Välj aviseringar",
-          "description": "Använd ntfy, Nostr eller webhooks utifrån din konfiguration och dina integritetsbehov."
-        },
-        "cloud": {
-          "title": "Ingen nod krävs",
-          "description": "Canary Cloud är för dem som inte kör en nod, eller inte vill drifta Canary själva."
+          "description": "Använd ntfy, Telegram, Nostr eller webhooks utifrån din konfiguration och dina integritetsbehov."
         }
       }
     },
@@ -155,7 +106,7 @@
       "steps": {
         "install": {
           "title": "Installera Canary",
-          "description": "Lägg till Canary från nodplattformens marknadsplats eller följ den källtillgängliga manuella installationen. Använd Canary Cloud om du inte installerar på en nod."
+          "description": "Lägg till Canary från nodplattformens marknadsplats eller följ den källtillgängliga manuella installationen."
         },
         "wallet": {
           "title": "Lägg till plånboksdata med läsbehörighet",
@@ -163,7 +114,7 @@
         },
         "notifications": {
           "title": "Välj aviseringar",
-          "description": "Konfigurera ntfy, Nostr eller webhooks och välj vart varningar ska skickas."
+          "description": "Konfigurera ntfy, Telegram, Nostr eller webhooks och välj vart varningar ska skickas."
         }
       }
     },
@@ -192,11 +143,11 @@
     "privacy": {
       "eyebrow": "Förstå gränserna",
       "title": "Integritet är mer än privata nycklar",
-      "description": "Egen drift minskar vad du delar med Canary, men varje aviseringsväg har sin egen exponering.",
+      "description": "Canary körs på infrastruktur du kontrollerar, men varje aviseringsväg har sin egen exponering.",
       "items": {
         "walletData": {
           "title": "Integritet för plånboksdata",
-          "description": "Vid egen drift lagrar Canary descriptors, XPUB:er, adresser, saldon och transaktionshistorik på infrastruktur du kontrollerar. En konfigurerad avisering kan fortfarande skicka utvalda händelsedetaljer till leveranstjänsten."
+          "description": "Canary lagrar descriptors, XPUB:er, adresser, saldon och transaktionshistorik på infrastruktur du kontrollerar. En konfigurerad avisering kan fortfarande skicka utvalda händelsedetaljer till leveranstjänsten."
         },
         "spendingKeys": {
           "title": "Säkerhet för spenderingsnycklar",
@@ -204,19 +155,8 @@
         },
         "notifications": {
           "title": "Aviseringsintegriteten varierar",
-          "description": "Aviseringstjänster kan se anslutningsmetadata och, beroende på konfiguration, meddelandeinnehåll. ntfy-servrar, Nostr-reläer och webhook-operatörer ser olika information."
+          "description": "Aviseringstjänster kan se anslutningsmetadata och, beroende på konfiguration, meddelandeinnehåll. ntfy-servrar, Telegram, Nostr-reläer och webhook-operatörer ser olika information."
         }
-      }
-    },
-    "cloud": {
-      "eyebrow": "Driftat val",
-      "title": "Har du ingen nod, eller vill du helst inte köra Canary själv?",
-      "description": "Canary Cloud kör samma övervakning med läsbehörighet åt dig, med e-post- och SMS-varningar som inte finns vid egen drift.",
-      "action": "Använd Canary Cloud",
-      "features": {
-        "email": "E-postvarningar",
-        "sms": "SMS-varningar",
-        "noNode": "Ingen nod att drifta"
       }
     },
     "faq": {
@@ -224,7 +164,7 @@
       "items": {
         "operation": {
           "question": "Var körs Canary?",
-          "answer": "Den självhostade utgåvan körs på din Bitcoin-nod eller server och ansluter till den Bitcoin-infrastruktur som konfigurerats där."
+          "answer": "Canary körs på din Bitcoin-nod eller server och ansluter till den Bitcoin-infrastruktur som konfigurerats där."
         },
         "privateKeys": {
           "question": "Behöver Canary mina privata nycklar?",
@@ -236,24 +176,18 @@
         },
         "methods": {
           "question": "Hur kan Canary avisera mig?",
-          "answer": "Självhostad Canary stöder ntfy, Nostr och webhooks. Canary Cloud lägger till e-post och SMS, som inte finns vid egen drift, och stöder också ntfy."
+          "answer": "Canary stöder ntfy, Nostr, Telegram och webhooks."
         },
         "privacy": {
           "question": "Är aviseringar helt privata?",
-          "answer": "Ingen aviseringskanal är automatiskt privat. ntfy-servrar, Nostr-reläer och webhook-operatörer exponerar olika anslutningsmetadata och kan ta emot meddelandeinnehåll beroende på konfiguration."
-        },
-        "cloud": {
-          "question": "Hur skiljer sig Canary Cloud?",
-          "answer": "Cloud är en betald, driftad tjänst för dem som inte har en nod eller inte vill köra Canary själva. Den inkluderar e-post- och SMS-varningar, lagrar plånboksdata med läsbehörighet som du anger och kan koppla dem till konto- och betalningsidentitet, men tar aldrig emot privata nycklar och kan inte spendera pengar."
+          "answer": "Ingen aviseringskanal är automatiskt privat. ntfy-servrar, Telegram, Nostr-reläer och webhook-operatörer exponerar olika anslutningsmetadata och kan ta emot meddelandeinnehåll beroende på konfiguration."
         }
       }
     },
     "final": {
       "title": "Sätt en kanariefågel på dina bitcoin.",
-      "description": "Drifta själv på din nod, eller använd Canary Cloud om du inte vill köra den själv.",
+      "description": "Gratis att drifta själv på din egen nod. Dina XPUB:er lämnar den aldrig.",
       "install": "Installera Canary",
-      "cloud": "Använd Canary Cloud",
-      "demo": "Prova demon",
       "donate": "Donera"
     },
     "footer": {
@@ -268,60 +202,7 @@
       "passwordPlaceholder": "Ange ditt lösenord",
       "submit": "Logga in",
       "submitting": "Loggar in...",
-      "noAccount": "Har du inget konto? Registrera dig",
-      "forgotPassword": "Glömt ditt lösenord?",
-      "devMode": "Utvecklingsläge",
-      "loginFailed": "Inloggningen misslyckades",
-      "authenticatorCode": "Autentiseringskod"
-    },
-    "signUp": {
-      "title": "Starta din 30-dagars gratis provperiod",
-      "subtitle": "30 dagar gratis, fortsätt sedan med valfri plan",
-      "nameLabel": "Namn",
-      "namePlaceholder": "Ange ditt namn",
-      "passwordPlaceholder": "Ange ett starkt lösenord",
-      "passwordHint": "Lösenordet måste vara minst 6 tecken långt",
-      "marketingConsent": "Jag vill få e-postmeddelanden då och då om uppdateringar av tjänsten",
-      "submit": "Skapa konto",
-      "submitting": "Skapar konto...",
-      "hasAccount": "Har du redan ett konto? Logga in",
-      "registrationFailed": "Registreringen misslyckades"
-    },
-    "signUpSuccess": {
-      "title": "Kontrollera din e-post",
-      "description": "Vi har skickat en verifieringslänk till din e-postadress. Klicka på länken för att verifiera ditt konto.",
-      "didntReceive": "Fick du inget e-postmeddelande?",
-      "checkSpam": "Kontrollera din skräppost",
-      "resend": "Skicka verifieringsmeddelandet igen"
-    },
-    "forgotPassword": {
-      "title": "Glömt ditt lösenord?",
-      "subtitle": "Ange din e-postadress så skickar vi en återställningslänk",
-      "submit": "Skicka återställningslänk",
-      "successTitle": "Kontrollera din e-post",
-      "successMessage": "Om ett konto finns med den e-postadressen kommer du att få en länk för lösenordsåterställning."
-    },
-    "resetPassword": {
-      "title": "Återställ ditt lösenord",
-      "subtitle": "Ange ditt nya lösenord nedan",
-      "passwordLabel": "Nytt lösenord",
-      "passwordPlaceholder": "Ange ditt nya lösenord",
-      "confirmLabel": "Bekräfta lösenord",
-      "confirmPlaceholder": "Bekräfta ditt nya lösenord",
-      "submit": "Återställ lösenord",
-      "submitting": "Återställer...",
-      "passwordMismatch": "Lösenorden stämmer inte överens",
-      "successTitle": "Lösenordet har återställts",
-      "successMessage": "Ditt lösenord har återställts. Du kan nu logga in.",
-      "invalidToken": "Ogiltig eller utgången återställningslänk"
-    },
-    "verifyEmail": {
-      "verifying": "Verifierar din e-postadress...",
-      "successTitle": "E-postadressen har verifierats",
-      "successMessage": "Din e-postadress har verifierats. Du kan nu logga in.",
-      "errorTitle": "Verifieringen misslyckades",
-      "invalidToken": "Ogiltig eller utgången verifieringslänk",
-      "signIn": "Logga in"
+      "loginFailed": "Inloggningen misslyckades"
     }
   },
   "settings": {
@@ -535,25 +416,7 @@
   "wallets": {
     "title": "Plånböcker",
     "summary": "Bevakar {count} {count, plural, one {plånbok} other {plånböcker}} med ett totalt saldo på {balance}",
-    "usage": {
-      "wallets": "{count} av {limit} plånböcker använda",
-      "contacts": "{count} av {limit} kontakter använda"
-    },
     "onboarding": {
-      "trial": {
-        "title": "Redo att starta din testperiod",
-        "titleWithName": "Redo att starta din testperiod, {name}?",
-        "description": "Lägg till din första plånbok för att aktivera din <highlight>30-dagars Team-testperiod</highlight>. Du får omedelbar tillgång till alla funktioner, inklusive realtidssynkronisering, obegränsade aviseringar och prioriterad support.",
-        "whatYouGet": "Det här får du:",
-        "features": {
-          "wallets": "5 plånböcker med 2-minuters synkronisering",
-          "contacts": "5 kontakter per plånbok",
-          "emailSms": "E-post- och SMS-aviseringar",
-          "push": "Push-aviseringar via ntfy"
-        },
-        "button": "Lägg till din första plånbok & starta testperioden",
-        "note": "Testperioden startar när du lägger till din plånbok"
-      },
       "simple": {
         "title": "Lägg till din första plånbok",
         "description": "Lägg till en plånboksdescriptor för att börja bevaka dina Bitcoin-transaktioner.",
@@ -582,9 +445,6 @@
       "stuck": "Synkronisering har fastnat",
       "stuckDescription": "Ta bort och lägg till igen om synkroniseringen fastnar.",
       "lastSynced": "Senast synkroniserad {time}",
-      "inactive": "Inaktiv",
-      "inactiveExpired": "Din prenumeration har gått ut - plånboken kommer inte att synkroniseras automatiskt",
-      "inactiveTierLimit": "Denna plånbok överskrider gränserna för din prenumerationsnivå och kommer inte att synkroniseras automatiskt",
       "balance": "Saldo",
       "lastActivity": "Senaste aktivitet: {date}",
       "noRecentActivity": "Ingen senaste aktivitet",
@@ -722,12 +582,7 @@
             "Kopiera XPUB-strängen"
           ]
         }
-      },
-      "limitReached": {
-        "title": "Gränsen för plånböcker har nåtts",
-        "description": "Du har nått gränsen för din {tier}-plan på {count} {count, plural, one {plånbok} other {plånböcker}}. Uppgradera för att lägga till fler plånböcker."
-      },
-      "checkoutError": "Misslyckades med att starta kassan. Försök igen."
+      }
     },
     "detail": {
       "balance": "Saldo",
@@ -779,13 +634,6 @@
       "stuck": {
         "title": "Plånbokssynkronisering verkar ha fastnat",
         "description": "{name} har väntat på den första synkroniseringen i mer än 10 minuter. Du kan ta bort den här plånboken och lägga till den igen."
-      },
-      "inactive": {
-        "title": "Plånboken är inaktiv",
-        "descriptionExpired": "Ditt abonnemang har gått ut - plånboken kommer inte att synkroniseras automatiskt.",
-        "descriptionTierLimit": "Denna plånbok överskrider gränserna för din abonnemangsnivå och kommer inte att synkroniseras automatiskt.",
-        "outdatedWarning": "Transaktionshistorik och saldo som visas kan vara inaktuella.",
-        "upgradePlan": "Uppgradera plan"
       }
     },
     "delete": {
@@ -808,11 +656,6 @@
       "description": "Lägg till kontakter för att få aviseringar om denna plånbok",
       "list": "Inga kontakter tillagda än"
     },
-    "inactive": {
-      "badge": "Inaktiv",
-      "expired": "Ditt abonnemang har gått ut - kontakten kommer inte att få aviseringar",
-      "tierLimit": "Denna kontakt överskrider gränserna för din abonnemangsnivå och kommer inte att få aviseringar"
-    },
     "add": {
       "title": "Lägg till ny kontakt",
       "description": "Skapa en ny kontakt för att få aviseringar om Bitcoin-transaktioner.",
@@ -821,8 +664,6 @@
       "methodTitle": "Aviseringsmetoder",
       "providers": {
         "ntfy": "ntfy-aviseringar",
-        "twilio": "SMS-aviseringar",
-        "email": "E-postaviseringar",
         "nostr": "Nostr DM",
         "webhook": "JSON-webhook",
         "telegram": "Telegram"
@@ -833,12 +674,6 @@
         "topicPrivacyGenerated": "Du kan ändra det här ämnet. Vi har genererat ett namn som är svårt att gissa för att hålla dina aviseringar privata. Väljer du ett eget, gör det också svårt att gissa.",
         "topicPrivacyCustom": "Du kan ändra det här ämnet. Välj ett namn som är svårt att gissa för att hålla dina aviseringar privata.",
         "localServer": "lokal ntfy"
-      },
-      "sms": {
-        "phoneHint": "Inkludera landskod"
-      },
-      "email": {
-        "emailHint": "Ange en giltig e-postadress"
       },
       "submit": "Skapa kontakt",
       "submitting": "Bearbetar...",
@@ -882,44 +717,12 @@
       "description": "Är du säker på att du vill radera denna kontakt? <bold>{name}</bold> kommer inte längre att få aviseringar.",
       "failed": "Misslyckades med att ta bort kontakt"
     },
-    "verification": {
-      "codeLabel": "Verifieringskod",
-      "codePlaceholder": "Ange 6-siffrig kod",
-      "sendCode": "Verifiera",
-      "sendingCode": "Skickar...",
-      "verify": "Verifiera",
-      "verifying": "Verifierar...",
-      "resend": "Skicka igen",
-      "codeSentTo": "Kod skickad till {target}",
-      "expiresIn": "Går ut om {time}",
-      "expired": "Verifieringskoden har gått ut. Försök igen.",
-      "expiredRequest": "Verifieringskoden har gått ut. Begär en ny kod.",
-      "invalid": "Ogiltig verifieringskod. Försök igen.",
-      "smsVerified": "SMS verifierades framgångsrikt",
-      "emailVerified": "E-post verifierades framgångsrikt",
-      "smsRequired": "Telefonnummer krävs för SMS-verifiering",
-      "emailRequired": "E-postadress krävs för e-postverifiering",
-      "enterCode": "Vänligen ange verifieringskoden",
-      "verifySmsFirst": "Vänligen verifiera SMS-koden innan du sparar kontakten",
-      "verifyNewSms": "Vänligen verifiera det nya SMS-telefonnumret innan du sparar kontakten",
-      "verifyEmailFirst": "Vänligen verifiera e-postkoden innan du sparar kontakten",
-      "verifyNewEmail": "Vänligen verifiera den nya e-postadressen innan du sparar kontakten"
-    },
     "errors": {
       "nameRequired": "Kontaktnamn krävs",
       "ntfyTopicRequired": "ntfy-ämne krävs",
-      "phoneRequired": "Telefonnummer krävs",
-      "emailRequired": "E-postadress krävs",
       "nostrRecipientRequired": "Nostr-mottagare krävs",
       "webhookUrlRequired": "Webhook-URL krävs",
       "telegramChatIdRequired": "Telegram-chatt-ID krävs"
-    },
-    "wizard": {
-      "nameStep": "Kontaktnamn",
-      "methodStep": "Aviseringsmetod",
-      "verificationStep": "Verifiera kontakt",
-      "next": "Nästa",
-      "back": "Tillbaka"
     }
   },
   "balanceAlerts": {
@@ -1049,184 +852,6 @@
     "importLabels": "Importera etiketter",
     "labelActionFailed": "Det gick inte att uppdatera transaktionsetiketter. Försök igen."
   },
-  "billing": {
-    "title": "Prenumeration",
-    "currentPlan": "Nuvarande plan",
-    "status": {
-      "active": "Aktiv",
-      "trialing": "Testperiod",
-      "canceled": "Avbruten",
-      "expired": "Utgången"
-    },
-    "trial": {
-      "daysLeft": "{days} dagar kvar",
-      "endsOn": "Testperioden slutar den {date}"
-    },
-    "manage": "Hantera fakturering",
-    "upgrade": "Uppgradera",
-    "subscribe": "Prenumerera",
-    "plans": {
-      "personal": {
-        "name": "Personlig",
-        "description": "För enskilda Bitcoin-innehavare",
-        "features": {
-          "wallets": "1 plånbok",
-          "contacts": "1 kontakt per plånbok",
-          "sync": "10 minuters synkronisering",
-          "notifications": "Alla aviseringstyper"
-        }
-      },
-      "team": {
-        "name": "Team",
-        "description": "För Uncle Jims & familjeförvaltare",
-        "features": {
-          "wallets": "5 plånböcker",
-          "contacts": "5 kontakter per plånbok",
-          "sync": "2 minuters synkronisering",
-          "notifications": "Alla aviseringstyper"
-        }
-      },
-      "selfHosted": {
-        "name": "Självvärdad",
-        "description": "Kör på din egen infrastruktur",
-        "features": {
-          "wallets": "Obegränsat antal plånböcker",
-          "contacts": "Obegränsat antal kontakter",
-          "sync": "Anpassade synkroniseringsintervall",
-          "notifications": "ntfy-push-aviseringar"
-        }
-      }
-    },
-    "features": {
-      "wallets": {
-        "label": "Bitcoin-plånböcker",
-        "selfhosted": "Obegränsat antal plånböcker",
-        "personal": "1 plånbok",
-        "team": "5 plånböcker"
-      },
-      "contacts": {
-        "label": "Kontakter per plånbok",
-        "selfhosted": "Obegränsat antal kontakter",
-        "personal": "1 kontakt",
-        "team": "5 kontakter per plånbok"
-      },
-      "sync": {
-        "label": "Synkroniseringsintervall",
-        "selfhosted": "Konfigurerbar synkroniseringstid",
-        "personal": "10 minuters synkroniseringstid",
-        "team": "2 minuters synkroniseringstid"
-      },
-      "trial": "30 dagars gratis testperiod",
-      "email": "E-postaviseringar",
-      "sms": "SMS-aviseringar",
-      "push": "Push-aviseringar",
-      "balanceAlerts": "Anpassade saldoaviseringar",
-      "analysis": "Transaktionsanalys (RBF/CPFP)",
-      "ownNode": "Din egen Bitcoin-nod",
-      "privacy": "Fullständig integritet & kontroll",
-      "noSubscription": "Inga prenumerationsavgifter"
-    },
-    "perMonth": "/månad",
-    "perYear": "/år",
-    "saveYearly": "Spara {percent}% årligen",
-    "popular": "POPULÄR",
-    "currentPlanBadge": "NUVARANDE PLAN",
-    "trialPlanBadge": "TESTPERIODSPLAN",
-    "freeToSelfHost": "Gratis att självvärda",
-    "plusTaxes": "Plus tillämpliga skatter",
-    "changePlan": "Ändra plan",
-    "subscribeTo": "Prenumerera på {plan}",
-    "upgradeTo": "Uppgradera till {plan}",
-    "startTrial": "Starta 30 dagars gratis testperiod",
-    "loadingPricing": "Laddar priser...",
-    "errorTitle": "Det gick inte att ladda priser",
-    "errorDescription": "Uppdatera sidan eller försök igen senare.",
-    "selfHosted": {
-      "description": "Föredrar du att självvärda? Canary Wallet är gratis att köra på din egen infrastruktur med push-aviseringar via ntfy.",
-      "installUmbrel": "Installera på Umbrel",
-      "installStart9": "Installera på Start9",
-      "installMyNode": "Installera på myNode",
-      "viewGithub": "Visa koden på GitHub",
-      "installPlatform": "Installera på {platform}"
-    }
-  },
-  "subscriptionPage": {
-    "title": "Prenumeration",
-    "loading": "Laddar faktureringsinformation...",
-    "notSignedIn": {
-      "message": "Du måste vara inloggad för att hantera din prenumeration.",
-      "signIn": "Logga in"
-    },
-    "manageBilling": "Hantera fakturering",
-    "currentPlan": {
-      "title": "Nuvarande plan",
-      "description": "Din aktiva prenumeration och användning"
-    },
-    "alerts": {
-      "limitExceeded": {
-        "title": "Prenumerationsgräns överskriden",
-        "description": "Du har {walletCount} plånböcker men din {tierName}-plan tillåter endast {maxWallets}. Överskjutande plånböcker synkroniseras inte automatiskt och vissa kontakter kan vara inaktiva.",
-        "upgrade": "Uppgradera plan"
-      },
-      "pending": {
-        "title": "Provperiod inte startad",
-        "description": "Din 30-dagars Team-provperiod börjar när du lägger till din första plånbok. Ingen synkronisering är aktiv förrän dess.",
-        "addWallet": "Lägg till din första plånbok"
-      },
-      "cancelled": {
-        "title": "Prenumeration avslutad",
-        "description": "Din prenumeration har avslutats. Du har tillgång till {date} ({daysRemaining} dagar kvar).",
-        "reactivate": "Reaktivera prenumeration"
-      },
-      "expired": {
-        "title": "Prenumeration utgått",
-        "description": "Din prenumeration har gått ut. Synkronisering av plånböcker har stoppats helt, men din data är bevarad.",
-        "reactivate": "Reaktivera prenumeration"
-      },
-      "pastDue": {
-        "title": "Betalning misslyckades - Synkronisering stoppad",
-        "description": "Din senaste betalning misslyckades och synkronisering av plånböcker har stoppats omedelbart. Uppdatera din betalningsmetod för att återuppta tjänsten.",
-        "updatePayment": "Uppdatera betalningsmetod"
-      }
-    },
-    "badges": {
-      "trialDaysLeft": "Provperiod: {days} dagar kvar",
-      "accessDaysLeft": "Tillgång till: {days} dagar kvar"
-    },
-    "buttons": {
-      "subscribe": "Prenumerera",
-      "reactivate": "Reaktivera"
-    },
-    "usage": {
-      "wallets": "Plånböcker",
-      "contacts": "Kontakter",
-      "totalContactsAcrossWallets": "{count} totalt över alla plånböcker",
-      "contactLimitPerWallet": "Gräns: {limit} per plånbok",
-      "overLimit": "(över gränsen)",
-      "walletsInactive": "Vissa plånböcker är inaktiva",
-      "syncInterval": "Synkroniseringsintervall",
-      "features": "Funktioner",
-      "featuresList": "SMS, Push, E-post, Transaktionsanalys"
-    },
-    "errors": {
-      "portalFailed": "Misslyckades med att öppna faktureringshantering. Försök igen."
-    }
-  },
-  "upgrade": {
-    "title": "Uppgradera din plan",
-    "choosePlan": "Välj din plan",
-    "trialDescription": "Prenumerera idag för att säkerställa att dina plånboksaviseringar fortsätter oavbrutet när din provperiod tar slut. Håll din Bitcoin säker med kontinuerlig övervakning.",
-    "limitReachedDescription": "Du har nått din {limitType}-gräns på {limit} i {tierName}-planen. Jämför planer och uppgradera för att lägga till fler.",
-    "currentUsage": "Nuvarande användning: {count} / {limit}",
-    "walletLimit": {
-      "title": "Plånboksgräns nådd",
-      "description": "Du har nått det maximala antalet plånböcker för din plan. Uppgradera för att lägga till fler plånböcker."
-    },
-    "contactLimit": {
-      "title": "Kontaktgräns nådd",
-      "description": "Du har nått det maximala antalet kontakter för denna plånbok. Uppgradera för att lägga till fler kontakter."
-    }
-  },
   "errors": {
     "generic": "Något gick fel. Försök igen.",
     "network": "Nätverksfel. Kontrollera din anslutning.",
@@ -1241,12 +866,7 @@
       "invalid_credentials": "Ogiltig e-postadress eller ogiltigt lösenord.",
       "invalid_self_hosted_password": "Felaktigt lösenord.",
       "account_locked": "Kontot är tillfälligt låst på grund av för många misslyckade inloggningsförsök. Försök igen senare.",
-      "email_not_verified": "E-postadressen är inte verifierad. Kontrollera din e-post och klicka på verifieringslänken.",
-      "invalid_verification_token": "Ogiltig eller utgången verifieringstoken.",
-      "invalid_reset_token": "Ogiltig eller utgången token för lösenordsåterställning.",
       "name_required": "Namnet får inte vara tomt.",
-      "message_too_short": "Meddelandet måste vara minst 10 tecken.",
-      "message_too_long": "Meddelandet måste vara under 5000 tecken.",
       "electrum_unavailable": "Electrum-servern är inte tillgänglig. Försök igen senare.",
       "network_mismatch": "Nyckeln matchar inte serverns nätverk. Använd rätt nyckeltyp.",
       "script_type_required": "Val av skripttyp krävs för denna plånbokskonfiguration.",
@@ -1254,7 +874,6 @@
       "invalid_descriptor": "Ogiltig descriptor. Kontrollera formatet och försök igen.",
       "invalid_descriptor_not_multipath": "Descriptorn måste innehålla mottagnings- och växlingsstigar, till exempel xpub.../<0;1>/*.",
       "invalid_descriptor_hardened_derivation": "Ogiltig descriptor: härdade kontosökvägar måste stå före xpub, till exempel [fingerprint/84h/0h/0h]xpub.../<0;1>/*.",
-      "wallet_limit_reached": "Du har nått det maximala antalet plånböcker för din plan. Uppgradera för att lägga till fler.",
       "wallet_not_found": "Plånbok hittades inte.",
       "wallet_name_required": "Plånbokens namn får inte vara tomt.",
       "wallet_already_exists": "Denna plånbok har redan lagts till. Be ägaren att lägga till dig som kontakt.",
@@ -1262,18 +881,9 @@
       "access_denied": "Du har inte behörighet att komma åt denna resurs.",
       "invalid_request_origin": "Öppna Canary från nodens instrumentpanel och försök igen.",
       "missing_request_origin": "Öppna Canary från nodens instrumentpanel och försök igen.",
-      "contact_limit_reached": "Du har nått det maximala antalet kontakter för denna plånbok. Uppgradera för att lägga till fler.",
-      "invalid_phone_number": "Ogiltigt telefonnummer. Ange landskod (t.ex. +46...).",
-      "phone_not_verified": "Telefonnumret måste verifieras innan det sparas.",
-      "email_not_verified_contact": "E-postadressen måste verifieras innan den sparas.",
       "no_notification_method": "Minst en aviseringsmetod måste anges.",
       "duplicate_notification_targets": "Detta aviseringsmål används redan för denna plånbok.",
       "contact_not_found": "Kontakt hittades inte.",
-      "duplicate_phone_number": "Detta telefonnummer används redan för denna plånbok.",
-      "duplicate_email_address": "Denna e-postadress används redan för denna plånbok.",
-      "verification_rate_limit": "För många verifieringsförsök. Försök igen senare.",
-      "no_pending_verification": "Ingen väntande verifiering hittades. Begär en ny kod.",
-      "verification_input_required": "Antingen ett telefonnummer eller en e-postadress måste anges.",
       "invalid_threshold_config": "Exakt en tröskeltyp måste anges: antingen BTC eller fiat.",
       "negative_btc_threshold": "Tröskelbeloppet måste vara positivt.",
       "below_zero_alert": "Kan inte skapa larm för \"under 0\" — saldot kan inte gå under noll.",
@@ -1281,17 +891,12 @@
       "alert_would_trigger_immediately": "Detta larm skulle utlösas omedelbart baserat på det aktuella saldot. Prova ett annat tröskelvärde eller larmtyp.",
       "unsupported_currency": "Valutan stöds inte.",
       "alert_not_found": "Saldolarm hittades inte.",
-      "invalid_subscription_tier": "Ogiltig prenumerationsnivå.",
-      "no_stripe_customer": "Ingen Stripe-kund hittades. Skapa en prenumeration först.",
-      "demo_read_only": "Demokontot är skrivskyddat. Registrera dig för att skapa din egen plånbok.",
       "user_not_found": "Användare hittades inte.",
       "negative_fiat_threshold": "Fiat-tröskelvärdet måste vara positivt.",
       "fiat_amount_too_small": "Fiat-beloppet är för litet för att konvertera till satoshis.",
       "invalid_ntfy_topic": "Ogiltigt ntfy-ämne. Använd bara bokstäver, siffror, bindestreck och understreck.",
       "invalid_nostr_recipient": "Ogiltig Nostr-mottagare. Ange en npub eller publik nyckel i hex.",
-      "nostr_self_hosted_only": "Nostr-aviseringar är endast tillgängliga i självhostat läge.",
       "invalid_webhook_url": "Ogiltig webhook-URL. Använd en absolut HTTP- eller HTTPS-URL utan användarinformation eller fragment.",
-      "webhook_self_hosted_only": "Webhook-aviseringar är endast tillgängliga i självhostat läge.",
       "nostr_discovery_failed": "Kunde inte ansluta till Nostr-upptäcktsreläer. Kontrollera nätverksanslutningen och försök igen.",
       "nostr_inbox_discovery_timeout": "Kunde inte hitta mottagarens reläer för Nostr-DM-inkorgen i tid.",
       "nostr_inbox_connect_failed": "Kunde inte ansluta till mottagarens reläer för Nostr-DM-inkorgen.",
@@ -1302,20 +907,8 @@
       "nostr_auth_failed": "Ett Nostr-inkorgsrelä avvisade autentisering. Kontrollera att mottagarens DM-relä-URL stämmer med reläets angivna adress.",
       "nostr_nip04_failed": "Kunde inte skicka äldre NIP-04-Nostr-DM. Kontrollera reläanslutningen och försök igen.",
       "nostr_onion_socks_required": "Mottagarens Nostr-inkorg använder .onion-reläer. Ställ in CANARY_NOSTR_SOCKS_PROXY till en lokal Tor SOCKS-port, vanligtvis 127.0.0.1:9050.",
-      "admin_mfa_required": "Ange din autentiseringskod för att logga in.",
-      "admin_mfa_invalid": "Verifieringen misslyckades. Försök med en ny kod eller kontakta driftansvarig.",
-      "admin_mfa_rate_limited": "För många försök. Försök igen om fem minuter.",
-      "admin_reauthentication_required": "Logga in igen med lösenord och autentiseringskod.",
-      "admin_wallets_unsupported": "Molnadministratörer kan inte lägga till plånböcker. Använd supportåtkomst för att se ett kundkonto.",
-      "support_target_not_found": "Ingen kund matchar den e-postadressen.",
-      "support_target_invalid": "Supportåtkomst gäller bara kundkonton.",
-      "support_reason_required": "Beskriv varför du behöver åtkomsten.",
-      "support_reason_too_long": "Orsaken får vara högst 280 tecken.",
-      "support_access_rate_limited": "För många sökningar. Försök igen om några minuter.",
       "invalid_telegram_chat_id": "Ogiltigt Telegram-chatt-ID. Ange ett numeriskt chatt-ID eller ett @användarnamn.",
-      "telegram_not_configured": "Telegram-aviseringar är inte konfigurerade på den här servern.",
-      "telegram_test_self_hosted_only": "Telegram-testmeddelanden är endast tillgängliga i självhostat läge.",
-      "telegram_self_hosted_only": "Telegram-aviseringar är endast tillgängliga i självhostat läge."
+      "telegram_not_configured": "Telegram-aviseringar är inte konfigurerade på den här servern."
     }
   },
   "footer": {
@@ -1324,58 +917,6 @@
     "version": "Version {version}",
     "blockInfo": "Block {height}",
     "donations": "Donationer"
-  },
-  "subscriptionSuccess": {
-    "loading": "Laddar betalningsdetaljer...",
-    "errorTitle": "Betalningsstatus okänd",
-    "errorDescription": "Vi kunde inte verifiera din betalningsstatus. Kontrollera din e-post för bekräftelse eller kontakta support.",
-    "viewSubscription": "Visa prenumeration",
-    "goToWallets": "Gå till plånböcker",
-    "titleSuccess": "Betalning lyckades!",
-    "titleProcessing": "Betalning behandlas",
-    "descriptionSuccess": "Din prenumeration har uppdaterats.",
-    "descriptionProcessing": "Din betalning behandlas. Det kan ta några minuter.",
-    "plan": "Plan",
-    "yearly": "(Årlig)",
-    "monthly": "(Månads)",
-    "amountPaid": "Betalt belopp",
-    "perYear": "/år",
-    "perMonth": "/månad",
-    "status": "Status",
-    "statusActive": "Aktiv",
-    "statusProcessing": "Behandlas",
-    "whatsNext": "Vad händer nu?",
-    "activated": "Din prenumeration har aktiverats",
-    "accessFeatures": "Du har nu tillgång till {tierName}-funktioner",
-    "receiptSent": "Ett kvitto har skickats till din e-post",
-    "savingYearly": "Du sparar {percent}% med årlig fakturering",
-    "startUsing": "Börja använda din plan",
-    "manageSubscription": "Hantera prenumeration",
-    "supportMessage": "Behöver du hjälp? Kontakta oss på <link>{email}</link>",
-    "unknownPlan": "Okänd"
-  },
-  "subscriptionCancel": {
-    "title": "Betalning avbruten",
-    "description": "Du avbröt betalningsprocessen. Inga avgifter har debiterats ditt konto.",
-    "whatHappenedTitle": "Vad hände?",
-    "whatHappenedDescription": "Du stängde betalningsfönstret eller klickade på tillbaka-knappen under kassan. Din prenumeration förblir oförändrad och ingen betalning har behandlats.",
-    "optionsTitle": "Vad vill du göra?",
-    "tryAgain": "Försök igen",
-    "continueCurrent": "Fortsätt med nuvarande plan",
-    "contactSupport": "Kontakta support",
-    "mailtoSubject": "Faktureringsfråga",
-    "mailtoBody": "Hej, jag försökte uppgradera min plan men avbröt betalningen. Kan ni hjälpa mig med...",
-    "helpTitle": "Behöver du hjälp att välja en plan?",
-    "personalDescription": "<strong>{planName}:</strong> Perfekt för enskilda användare som hanterar sin egen Bitcoin",
-    "teamDescription": "<strong>{planName}:</strong> Utmärkt för familjeförvaltare som hanterar flera plånböcker",
-    "supportQuestion": "Frågor om våra planer? Vi finns här för att hjälpa!",
-    "supportEmail": "Skicka e-post till oss på <link>{email}</link>"
-  },
-  "demoBanner": {
-    "title": "Demoläge",
-    "description": "Du tittar på en skrivskyddad demoplånbok. Alla funktioner är endast för visning.",
-    "signUp": "Registrera dig för att skapa din egen plånbok",
-    "dismiss": "Stäng banner"
   },
   "donation": {
     "title": "Stöd Canary Wallet",
@@ -1392,7 +933,7 @@
       "whatTitle": "Vad Canary Wallet är",
       "what": "Canary Wallet är ett övervaknings- och varningssystem för bitcoin i kall förvaring. Det håller koll på dina plånböcker med watch-only-information (deskriptorer, XPUB:er eller adresser) och varnar dig i samma stund dina coins flyttas, utan att någonsin behöva dina privata nycklar. Det är gratis att självhosta på Umbrel, Start9 eller myNode, och källkoden finns på GitHub under Elastic License 2.0.",
       "whyTitle": "Vad donationer stödjer",
-      "why": "Självhostad Canary Wallet har inga prenumerationsavgifter. Donationer finansierar den fortsatta utvecklingen och underhållet av Canary Wallet, så att det kan förbli gratis att självhosta.",
+      "why": "Canary Wallet har inga prenumerationsavgifter. Donationer finansierar den fortsatta utvecklingen och underhållet av Canary Wallet, så att det kan förbli gratis att drifta själv.",
       "howTitle": "Så fungerar en donation",
       "how": "Välj en engångsdonation på valfritt belopp eller löpande stöd på $5 i månaden. Knappen öppnar en BTCPay Server-betalning i en ny flik, där du betalar med bitcoin on-chain eller via Lightning. Den återkommande betalningen ber om en e-postadress, som används för kvitton och för att hantera donationen. Donationer kopplas aldrig till ett Canary Wallet-konto."
     },
@@ -1713,163 +1254,5 @@
       "createOperation": "skapa {condition} {amount}",
       "deleteOperation": "radera {condition} {amount}"
     }
-  },
-  "cloudPage": {
-    "nav": {
-      "label": "Navigering för molnsidan",
-      "demo": "Demo",
-      "signIn": "Logga in"
-    },
-    "hero": {
-      "eyebrow": "Driftad Bitcoin-övervakning",
-      "title": "Canary Cloud",
-      "description": "Canary Cloud driver övervakningstjänsten åt dig om du inte har en nod, eller inte vill köra Canary själv. Få e-post- och SMS-varningar plus ntfy-push. Den behöver aldrig dina privata nycklar.",
-      "signUp": "Starta gratis provperiod",
-      "demo": "Prova demon",
-      "selfHost": "Föredrar du egen drift? Installera Canary på din nod",
-      "features": {
-        "email": "E-postaviseringar",
-        "sms": "SMS-aviseringar",
-        "noNode": "Ingen nod att drifta"
-      }
-    },
-    "about": {
-      "title": "Vad är Canary Cloud?",
-      "what": "Canary Cloud är den driftade versionen av Canary Wallet, ett övervaknings- och varningssystem för bitcoin i kall förvaring. Du lägger till en watch-only-plånbok som en output-deskriptor, en XPUB eller enskilda adresser, single-sig eller multisig, och Canary Cloud håller koll åt dig och varnar när bitcoin går in eller ut, när en transaktion bekräftas och när saldot passerar en gräns du har satt.",
-      "whoTitle": "Vem är det för?",
-      "who": "Canary Cloud är för dig som har bitcoin i kall förvaring, sällan tittar till den och vill veta i samma stund den flyttas, men som inte har en Bitcoin-nod eller inte vill köra Canary själv. Canary Wallet är gratis att självhosta på Umbrel, Start9 eller myNode; Canary Cloud är samma övervakning som prenumeration, med e-post- och SMS-aviseringar utöver ntfy-push.",
-      "howTitle": "Hur fungerar det?",
-      "how": "Skapa ett konto med e-postadress och lösenord, lägg till den watch-only-information du exporterar från din plånbok (Sparrow, BlueWallet, Electrum, ColdCard, Ledger, Trezor med flera, med steg-för-steg-guide för varje) och välj vart aviseringarna ska gå: e-post, SMS eller ntfy-push. Canary Cloud synkroniserar varje plånbok med ett fast intervall som planen bestämmer. Den ber aldrig om en seed-fras eller en privat nyckel och kan därför varken signera transaktioner eller spendera dina medel.",
-      "costTitle": "Vad kostar det?",
-      "cost": "Canary Cloud har två planer, Personal och Team, som faktureras månadsvis eller årsvis i amerikanska dollar plus eventuella skatter. Båda har 30 dagars gratis provperiod utan kreditkort.",
-      "planCost": "{plan} ({description}): {monthly} i månaden eller {yearly} om året. {wallets}, {contacts}, {sync}.",
-      "monthlyOffer": "{plan}, faktureras månadsvis",
-      "yearlyOffer": "{plan}, faktureras årsvis"
-    },
-    "pricing": {
-      "title": "Canary Cloud-planer",
-      "description": "De befintliga driftade planerna, gränserna, betalningen och registreringsflödet.",
-      "trial": "Cloud-planer inkluderar 30 dagars kostnadsfri provperiod. Inget kreditkort krävs."
-    },
-    "final": {
-      "title": "Redo för driftad övervakning?",
-      "description": "Skapa ett konto, prova demon eller logga in på ett befintligt Canary Cloud-konto.",
-      "signUp": "Registrera dig",
-      "demo": "Prova demon",
-      "signIn": "Logga in"
-    },
-    "footer": {
-      "selfHost": "Drifta Canary själv i stället"
-    },
-    "faq": {
-      "title": "Integritetsfrågor",
-      "description": "Driftad övervakning behöver plånboksdata med läsbehörighet för att göra jobbet. Det här är de viktiga detaljerna.",
-      "items": {
-        "walletData": {
-          "question": "Vilken plånboksdata lagrar Canary Cloud?",
-          "answer": "Canary Cloud lagrar de descriptors, XPUB:er eller adresser du anger, inklusive single-sig- och multisig-plånböcker."
-        },
-        "visibility": {
-          "question": "Kan Canary Cloud se plånboksaktivitet?",
-          "answer": "Ja. Den informationen med läsbehörighet kan avslöja adresser, saldon och transaktionshistorik."
-        },
-        "identity": {
-          "question": "Kopplas plånboksdata till mitt konto?",
-          "answer": "Ditt Canary-konto och din prenumeration kan koppla plånboksinformation till konto- och betalningsidentitet."
-        },
-        "privateKeys": {
-          "question": "Får Canary Cloud mina privata nycklar?",
-          "answer": "Nej. Canary Cloud tar aldrig emot privata nycklar och kan inte signera transaktioner eller spendera dina pengar."
-        },
-        "selfHost": {
-          "question": "Slipper jag de här avvägningarna om jag självhostar?",
-          "answer": "Ja. Självhostad Canary körs på din egen Bitcoin-nod eller server, så plånboksinformationen stannar hos dig. Det är gratis, med aviseringar via ntfy, Nostr, webhook och Telegram, men utan e-post- och SMS-aviseringarna i Canary Cloud."
-        }
-      }
-    }
-  },
-  "privatePage": {
-    "name": "Canary Private",
-    "nav": "Private",
-    "tagline": "Din egen Bitcoin-nod. Driftad åt dig.",
-    "description": "En dedikerad Canary-instans och fullständig Bitcoin-nod i ditt eget hostingkonto, med personlig hjälp att komma igång och löpande stöd för underhåll och uppgraderingar.",
-    "price": "Från {price}/månad",
-    "terms": "Hosting ingår. Engångsinstallation offereras separat. Tillämpliga skatter tillkommer.",
-    "availability": "Tillgänglig enligt överenskommelse. Vi kommer överens om installation, åtkomstkontroller och underhåll före aktivering.",
-    "contact": "Kontakta oss",
-    "learnMore": "Utforska Canary Private",
-    "audience": "För privatpersoner med betydande tillgångar i kallförvaring, familjeförvaltare och små Bitcoin-reserver i verksamheter.",
-    "benefitsTitle": "En lösning anpassad efter dig",
-    "benefits": {
-      "monitoring": {
-        "title": "Dedikerad övervakning",
-        "description": "Den föreslagna lösningen kör Canary och dess Bitcoin-backend tillsammans, utan att göra förfrågningar till Canarys delade Electrum-tjänst."
-      },
-      "control": {
-        "title": "Kundens kontroll",
-        "description": "Du äger hostingkontot. Vi kommer överens om åtkomst och uppgraderingar före installation."
-      },
-      "service": {
-        "title": "Personlig service",
-        "description": "Personlig hjälp att komma igång och löpande support, med omfattningen bekräftad i din offert."
-      },
-      "watchOnly": {
-        "title": "Endast bevakning",
-        "description": "Canary övervakar dina plånböcker utan att behöva återställningsfraser eller privata nycklar."
-      }
-    },
-    "stepsTitle": "Så fungerar det",
-    "steps": {
-      "needs": {
-        "title": "Berätta vad du behöver",
-        "description": "Beskriv dina övervakningsbehov och vilken hjälp du söker."
-      },
-      "quote": {
-        "title": "Kom överens om lösning och offert",
-        "description": "Tillsammans fastställer vi hosting, åtkomstkontroller, underhåll och pris."
-      },
-      "setup": {
-        "title": "Installera din instans",
-        "description": "När villkoren är överenskomna hjälper vi dig att få igång din dedikerade instans."
-      }
-    },
-    "faqTitle": "Vanliga frågor",
-    "faq": {
-      "cloud": {
-        "question": "Hur skiljer sig Canary Private från Cloud?",
-        "answer": "Cloud erbjuder hanterad övervakning på delad infrastruktur. Canary Private är en dedikerad Canary-instans och fullständig Bitcoin-nod i ditt eget hostingkonto, med personlig introduktion och support som avtalas i förväg."
-      },
-      "privacy": {
-        "question": "Vem äger hostingkontot, och vad innebär det för integriteten?",
-        "answer": "Du äger hostingkontot. Den föreslagna lösningen använder sin egen Bitcoin-backend i stället för Canarys delade Electrum-tjänst. Hosting- och aviseringsleverantörer ingår fortfarande i tillitsmodellen, och kontoägande tar inte bort operatörsåtkomst som avtalats för installation och underhåll."
-      },
-      "maintenance": {
-        "question": "Hur hanteras underhåll och uppgraderingar?",
-        "answer": "Vi kommer överens om åtkomstkontroller, underhållsansvar, uppgraderingar och omfattningen av löpande support före aktivering. Din offert bekräftar vad som ingår."
-      },
-      "pricing": {
-        "question": "Vad kostar det, och när är det tillgängligt?",
-        "answer": "Canary Private är tillgänglig enligt överenskommelse från {price}/månad, inklusive hosting. En engångsavgift för installation offereras separat och tillämpliga skatter tillkommer. Vi bekräftar omfattning, slutpris och tillgänglighet före aktivering."
-      }
-    },
-    "form": {
-      "title": "Skicka en förfrågan om Canary Private",
-      "description": "Berätta kort om dina övervakningsbehov. Ta inte med plånboksuppgifter, saldon, återställningsfraser eller privata nycklar.",
-      "placeholder": "Beskriv kort dina övervakningsbehov och den support du söker.",
-      "success": "Tack för din förfrågan. Vi har tagit emot ditt meddelande och återkommer."
-    }
-  },
-  "supportPage": {
-    "title": "Supportåtkomst",
-    "description": "Slå upp en kund i taget. Åtkomsten går ut efter 15 minuter och loggas.",
-    "emailLabel": "Kundens e-post",
-    "reasonLabel": "Orsak",
-    "reasonPlaceholder": "Varför du behöver se kontot",
-    "submit": "Öppna konto",
-    "endAccess": "Avsluta åtkomst",
-    "activeTitle": "Visar {email}",
-    "expires": "Åtkomsten slutar {time}",
-    "empty": "Den här kunden har inga plånböcker.",
-    "readOnly": "Skrivskyddad"
   }
 }

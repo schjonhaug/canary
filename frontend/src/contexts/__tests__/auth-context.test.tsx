@@ -1,6 +1,7 @@
-import { render, waitFor, act } from '@testing-library/react'
-import { AuthProvider } from '../auth-context'
+import { render, screen, waitFor } from '@testing-library/react'
+import { AuthProvider, useAuth } from '../auth-context'
 import { api } from '@/lib/api'
+import { ApiError } from '@/lib/utils'
 
 const mockPush = jest.fn()
 
@@ -13,58 +14,87 @@ jest.mock('next/navigation', () => ({
 jest.mock('@/lib/api', () => ({
   api: {
     getMe: jest.fn(),
-    getBillingStatus: jest.fn(),
+    login: jest.fn(),
+    logout: jest.fn(),
   },
 }))
 
-describe('AuthProvider session expiry', () => {
-  const originalPathname = window.location.pathname
+function AuthProbe() {
+  const { user, isAuthenticated, isLoading, isSelfHostedMode } = useAuth()
+  return (
+    <div
+      data-testid="auth-state"
+      data-loading={String(isLoading)}
+      data-authenticated={String(isAuthenticated)}
+      data-self-hosted={String(isSelfHostedMode)}
+      data-email={user?.email ?? ''}
+    />
+  )
+}
+
+describe('AuthProvider', () => {
+  const originalMode = process.env.NEXT_PUBLIC_CANARY_MODE
 
   beforeEach(() => {
     jest.clearAllMocks()
-    ;(api.getMe as jest.Mock).mockRejectedValue(new Error('unauthenticated'))
-    window.history.replaceState({}, '', '/')
+    process.env.NEXT_PUBLIC_CANARY_MODE = 'self-hosted'
   })
 
   afterEach(() => {
-    window.history.replaceState({}, '', originalPathname)
+    process.env.NEXT_PUBLIC_CANARY_MODE = originalMode
   })
 
-  it('does not send visitors from the homepage to sign-in when an admin session expires', async () => {
+  it('probes the session on mount in self-hosted mode and populates the user', async () => {
+    ;(api.getMe as jest.Mock).mockResolvedValue({
+      user: { id: 1, email: 'admin@local', is_admin: true },
+    })
+
     render(
       <AuthProvider>
-        <div>child</div>
+        <AuthProbe />
       </AuthProvider>,
     )
 
     await waitFor(() => {
-      expect(api.getMe).toHaveBeenCalled()
+      expect(api.getMe).toHaveBeenCalledTimes(1)
+      expect(screen.getByTestId('auth-state')).toHaveAttribute('data-authenticated', 'true')
     })
 
-    await act(async () => {
-      window.dispatchEvent(new CustomEvent('canary-auth-expired'))
+    expect(screen.getByTestId('auth-state')).toHaveAttribute('data-loading', 'false')
+    expect(screen.getByTestId('auth-state')).toHaveAttribute('data-self-hosted', 'true')
+    expect(screen.getByTestId('auth-state')).toHaveAttribute('data-email', 'admin@local')
+  })
+
+  it('clears loading and leaves user null on unauthenticated self-hosted responses', async () => {
+    ;(api.getMe as jest.Mock).mockRejectedValue(new ApiError('Unauthorized', 'authentication', 401))
+
+    render(
+      <AuthProvider>
+        <AuthProbe />
+      </AuthProvider>,
+    )
+
+    await waitFor(() => {
+      expect(screen.getByTestId('auth-state')).toHaveAttribute('data-loading', 'false')
     })
 
+    expect(api.getMe).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('auth-state')).toHaveAttribute('data-authenticated', 'false')
     expect(mockPush).not.toHaveBeenCalled()
   })
 
-  it('sends visitors from protected pages to sign-in when an admin session expires', async () => {
-    window.history.replaceState({}, '', '/wallets')
+  it('does not probe the backend session in website mode', () => {
+    process.env.NEXT_PUBLIC_CANARY_MODE = 'website'
 
     render(
       <AuthProvider>
-        <div>child</div>
+        <AuthProbe />
       </AuthProvider>,
     )
 
-    await waitFor(() => {
-      expect(api.getMe).toHaveBeenCalled()
-    })
-
-    await act(async () => {
-      window.dispatchEvent(new CustomEvent('canary-auth-expired'))
-    })
-
-    expect(mockPush).toHaveBeenCalledWith('/sign-in')
+    expect(api.getMe).not.toHaveBeenCalled()
+    expect(screen.getByTestId('auth-state')).toHaveAttribute('data-loading', 'false')
+    expect(screen.getByTestId('auth-state')).toHaveAttribute('data-authenticated', 'false')
+    expect(screen.getByTestId('auth-state')).toHaveAttribute('data-self-hosted', 'false')
   })
 })

@@ -87,7 +87,6 @@ mod tests {
             Some("tcp://127.0.0.1:50001".to_string()),
             "127.0.0.1:3000".to_string(),
             temp_dir.path().to_string_lossy().to_string(),
-            crate::config::OperatingMode::SelfHosted,
             None,
             None,
         );

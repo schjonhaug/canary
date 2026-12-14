@@ -11,6 +11,7 @@ import {
   WalletNotificationsResponse,
   NotificationStatus,
   NotificationContentFields,
+  NotificationProvider,
 } from '../types'
 
 export interface ProviderInfo {
@@ -53,7 +54,14 @@ export interface UserPreferencesResponse {
   ntfy_username: string | null
 }
 
-export type NotificationProviderType = 'sms' | 'ntfy' | 'email' | 'nostr' | 'webhook' | 'telegram'
+export interface AuthUser {
+  id: number
+  email: string
+  name?: string
+  is_admin: boolean
+  preferred_language?: string
+}
+
 export type NostrDmMode = 'auto' | 'nip17' | 'nip04'
 
 export type SavedNotificationTestRef = {
@@ -236,7 +244,7 @@ class ApiClient {
   async createContact(
     walletChecksum: string,
     name: string,
-    notificationMethods: Array<{ provider_type: NotificationProviderType, notification_target: string, is_enabled?: boolean, content_fields?: NotificationContentFields }>,
+    notificationMethods: Array<{ provider_type: NotificationProvider, notification_target: string, is_enabled?: boolean, content_fields?: NotificationContentFields }>,
     settings?: {
       notify_sending?: boolean
       notify_sent?: boolean
@@ -258,43 +266,11 @@ class ApiClient {
     return { id: response.contact_id }
   }
 
-  async sendContactVerification(
-    walletChecksum: string,
-    name: string,
-    phoneNumber?: string,
-    emailAddress?: string
-  ): Promise<{ message: string; auto_verified?: boolean }> {
-    return this.request<{ message: string; auto_verified?: boolean }>(`/api/wallets/${walletChecksum}/contacts/send-verification`, {
-      method: 'POST',
-      body: JSON.stringify({
-        name,
-        phone_number: phoneNumber,
-        email_address: emailAddress,
-      }),
-    })
-  }
-
-  async verifyContact(
-    walletChecksum: string,
-    code: string,
-    phoneNumber?: string,
-    emailAddress?: string
-  ): Promise<{ valid: boolean; message: string }> {
-    return this.request<{ valid: boolean; message: string }>(`/api/wallets/${walletChecksum}/contacts/verify`, {
-      method: 'POST',
-      body: JSON.stringify({
-        phone_number: phoneNumber,
-        email_address: emailAddress,
-        code,
-      }),
-    })
-  }
-
   async updateContact(
     walletChecksum: string,
     contactId: string,
     name: string,
-    notificationMethods: Array<{ provider_type: NotificationProviderType, notification_target: string, is_enabled?: boolean, content_fields?: NotificationContentFields }>,
+    notificationMethods: Array<{ provider_type: NotificationProvider, notification_target: string, is_enabled?: boolean, content_fields?: NotificationContentFields }>,
     settings?: {
       notify_sending?: boolean
       notify_sent?: boolean
@@ -361,54 +337,10 @@ class ApiClient {
   }
 
   // Auth API methods
-  async register(email: string, password: string, name: string, marketingEmails: boolean = false): Promise<{ message: string }> {
-    const browserLocale = typeof window !== 'undefined' ? navigator.language : 'en-US'
-
-    return this.request<{ message: string }>('/api/auth/register', {
+  async login(email: string, password: string): Promise<{ token: string; user: AuthUser }> {
+    return this.request<{ token: string; user: AuthUser }>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({
-        email,
-        password,
-        name,
-        marketing_emails_opt_in: marketingEmails,
-        browser_locale: browserLocale
-      }),
-    })
-  }
-
-  async login(email: string, password: string, mfaCode?: string): Promise<{ token: string; user: { id: number; email: string; name?: string; is_admin: boolean; is_demo: boolean; email_verified: boolean; preferred_language?: string } }> {
-    return this.request<{ token: string; user: { id: number; email: string; name?: string; is_admin: boolean; is_demo: boolean; email_verified: boolean; preferred_language?: string } }>('/api/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password, mfa_code: mfaCode }),
-    })
-  }
-
-  async demoLogin(): Promise<{ token: string; user: { id: number; email: string; name?: string; is_admin: boolean; is_demo: boolean; email_verified: boolean; preferred_language?: string } }> {
-    const browserLocale = typeof window !== 'undefined' ? navigator.language : 'en-US'
-
-    return this.request<{ token: string; user: { id: number; email: string; name?: string; is_admin: boolean; is_demo: boolean; email_verified: boolean; preferred_language?: string } }>('/api/auth/demo-login', {
-      method: 'POST',
-      body: JSON.stringify({ browser_locale: browserLocale }),
-    })
-  }
-
-  async verifyEmail(token: string): Promise<{ message: string }> {
-    return this.request<{ message: string }>(`/api/auth/verify-email/${token}`, {
-      method: 'GET',
-    })
-  }
-
-  async forgotPassword(email: string): Promise<{ message: string }> {
-    return this.request<{ message: string }>('/api/auth/forgot-password', {
-      method: 'POST',
-      body: JSON.stringify({ email }),
-    })
-  }
-
-  async resetPassword(token: string, password: string): Promise<{ message: string }> {
-    return this.request<{ message: string }>(`/api/auth/reset-password/${token}`, {
-      method: 'POST',
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ email, password }),
     })
   }
 
@@ -418,102 +350,8 @@ class ApiClient {
     })
   }
 
-  async getMe(): Promise<{ user: { id: number, email: string, name?: string, is_admin: boolean, is_demo: boolean, email_verified: boolean, preferred_language?: string } }> {
-    return this.request<{ user: { id: number, email: string, name?: string, is_admin: boolean, is_demo: boolean, email_verified: boolean, preferred_language?: string } }>('/api/auth/me')
-  }
-
-  async updateUserProfile(name: string): Promise<{ user: { id: number, email: string, name?: string, is_admin: boolean, email_verified: boolean } }> {
-    return this.request<{ user: { id: number, email: string, name?: string, is_admin: boolean, email_verified: boolean } }>('/api/auth/user', {
-      method: 'PUT',
-      body: JSON.stringify({ name }),
-    })
-  }
-
-  // Stripe billing API methods
-  async getBillingPricing(): Promise<{ tiers: Array<{ 
-    tier: string, 
-    name: string, 
-    description?: string, 
-    monthly_price?: { price_id: string, amount: number, currency: string, interval: string },
-    yearly_price?: { price_id: string, amount: number, currency: string, interval: string },
-    features: Record<string, string>
-  }> }> {
-    return this.request<{ tiers: Array<{ 
-      tier: string, 
-      name: string, 
-      description?: string, 
-      monthly_price?: { price_id: string, amount: number, currency: string, interval: string },
-      yearly_price?: { price_id: string, amount: number, currency: string, interval: string },
-      features: Record<string, string>
-    }> }>('/api/billing/pricing')
-  }
-
-  async createCheckoutSession(tier: string, isYearly: boolean = false): Promise<{ url: string }> {
-    return this.request<{ url: string }>('/api/billing/checkout', {
-      method: 'POST',
-      body: JSON.stringify({ tier, is_yearly: isYearly }),
-    })
-  }
-
-  async getCheckoutSessionDetails(sessionId: string): Promise<{
-    status: string,
-    tier?: string,
-    billing_period?: string,
-    amount_total?: number,
-    currency?: string
-  }> {
-    return this.request<{
-      status: string,
-      tier?: string,
-      billing_period?: string,
-      amount_total?: number,
-      currency?: string
-    }>(`/api/billing/session/${sessionId}`)
-  }
-
-  async createCustomerPortalSession(returnUrl: string): Promise<{ url: string }> {
-    return this.request<{ url: string }>('/api/billing/portal', {
-      method: 'POST',
-      body: JSON.stringify({ return_url: returnUrl }),
-    })
-  }
-
-  async getBillingStatus(): Promise<{
-    user_id: string,
-    subscription_tier: string,
-    subscription_status: string,
-    trial_ends_at?: string,
-    subscription_started_at?: string,
-    subscription_ends_at?: string,
-    billing_provider?: string,
-    can_manage_billing?: boolean,
-    stripe_customer_id?: string,
-    wallet_count: number,
-    contact_count: number,
-    limits: {
-      max_wallets: number,
-      max_contacts_per_wallet: number,
-      sync_interval_seconds: number
-    }
-  }> {
-    return this.request<{
-      user_id: string,
-      subscription_tier: string,
-      subscription_status: string,
-      trial_ends_at?: string,
-      subscription_started_at?: string,
-      subscription_ends_at?: string,
-      billing_provider?: string,
-      can_manage_billing?: boolean,
-      stripe_customer_id?: string,
-      wallet_count: number,
-      contact_count: number,
-      limits: {
-        max_wallets: number,
-        max_contacts_per_wallet: number,
-        sync_interval_seconds: number
-      }
-    }>('/api/billing/status')
+  async getMe(): Promise<{ user: AuthUser }> {
+    return this.request<{ user: AuthUser }>('/api/auth/me')
   }
 
   // User preferences API methods
@@ -563,31 +401,6 @@ class ApiClient {
 
   async deleteBalanceAlert(alertId: string): Promise<void> {
     return this.request<void>(`/api/balance-alerts/${alertId}`, {
-      method: 'DELETE',
-    })
-  }
-
-  // Contact form API method
-  async submitContactForm(email: string, message: string): Promise<{ message: string }> {
-    return this.request<{ message: string }>('/api/contact', {
-      method: 'POST',
-      body: JSON.stringify({ email, message }),
-    })
-  }
-
-  async getSupportAccess(): Promise<{ grant: { target_user_id: string; target_email: string; reason: string; expires_at: number } | null; timestamp: number; wallets: Wallet[] }> {
-    return this.request('/api/admin/support-access')
-  }
-
-  async createSupportAccess(email: string, reason: string): Promise<{ grant: { target_user_id: string; target_email: string; reason: string; expires_at: number } | null; timestamp: number; wallets: Wallet[] }> {
-    return this.request('/api/admin/support-access', {
-      method: 'POST',
-      body: JSON.stringify({ email, reason }),
-    })
-  }
-
-  async revokeSupportAccess(): Promise<{ grant: null; timestamp: number; wallets: Wallet[] }> {
-    return this.request('/api/admin/support-access', {
       method: 'DELETE',
     })
   }

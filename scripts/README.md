@@ -162,7 +162,7 @@ The script maintains the deterministic regtest fixture, captures six current UI 
 
 `./test-upgrade.sh` is the manual regtest release gate for notification-preserving upgrades. It creates an isolated worktree from the source release, runs equivalent authenticated local-ntfy scenarios before and after the upgrade, and compares normalized delivery semantics plus database and Chromium UI state.
 
-> **Destructive regtest warning:** the gate stops its temporary application processes and deletes the Docker volumes declared by `scripts/docker-compose.yml`. Those volumes contain only the local regtest Bitcoin, Fulcrum, ntfy, Postgres, NBXplorer, and BTCPay fixtures. Stop any local Canary servers using ports 3000/3001 first. Never point the gate at non-regtest or user data.
+> **Destructive regtest warning:** the gate stops its temporary application processes and deletes the Docker volumes declared by `scripts/docker-compose.yml`. Those volumes contain only the local regtest Bitcoin, Fulcrum, and ntfy fixtures. Stop any local Canary servers using ports 3000/3001 first. Never point the gate at non-regtest or user data.
 
 ```bash
 # Upgrade from the latest tag to the current branch

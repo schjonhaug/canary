@@ -10,7 +10,6 @@ interface WalletInstructionsProps {
   selectedWallet: WalletGuide
   step: WizardStep
   onNavigateToChoose: () => void
-  isFirstWallet: boolean
   onWalletCreated: (wallet: Wallet) => void
   getGuideSteps: (walletId: string) => string[]
   t: (key: string, params?: Record<string, string>) => string
@@ -21,7 +20,6 @@ export function WalletInstructions({
   selectedWallet,
   step,
   onNavigateToChoose,
-  isFirstWallet,
   onWalletCreated,
   getGuideSteps,
   t,
@@ -66,7 +64,6 @@ export function WalletInstructions({
         <Card>
           <CardContent className="pt-6">
             <AddWalletForm
-              isFirstWallet={isFirstWallet}
               onWalletCreated={onWalletCreated}
               autoFocusDescriptor={false}
               outputType={selectedWallet.outputType}

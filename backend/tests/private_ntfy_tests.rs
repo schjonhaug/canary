@@ -13,14 +13,12 @@ use axum::{
 };
 use canary::{
     WebhookProvider,
-    auth::AuthService,
-    config::{AppConfig, NtfyServerConfig, OperatingMode},
+    config::{AppConfig, NtfyServerConfig},
     notifications::NotificationManager,
 };
 use common::{
-    SELF_HOSTED_ADMIN_EMAIL, SELF_HOSTED_USER_ID, TEST_JWT_SECRET, create_app_services,
-    create_router, create_self_hosted_admin_session, db_path, self_hosted_admin_token, test_config,
-    test_token,
+    TEST_JWT_SECRET, create_app_services, create_router, create_self_hosted_admin_session, db_path,
+    self_hosted_admin_token, test_config,
 };
 use http_body_util::BodyExt;
 use serde_json::{Value, json};
@@ -33,23 +31,14 @@ async fn create_test_app(
     configure: impl FnOnce(AppConfig) -> AppConfig,
 ) -> (axum::Router, TempDir, String) {
     let temp_dir = tempdir().unwrap();
-    let mut config = configure(test_config(
-        temp_dir.path(),
-        OperatingMode::SelfHosted,
-        None,
-        Some(TEST_JWT_SECRET),
-    ));
+    let config = configure(test_config(temp_dir.path(), None, Some(TEST_JWT_SECRET)));
 
-    // The services are always built in self-hosted mode, so the built-in
-    // admin and its session exist even when the router runs in cloud mode.
-    let route_mode = std::mem::replace(&mut config.operating_mode, OperatingMode::SelfHosted);
     let app_services = create_app_services(temp_dir.path(), &config).await;
     create_self_hosted_admin_session(&app_services, TEST_JWT_SECRET).await;
 
     let mut notification_manager = NotificationManager::new();
     notification_manager.register_provider(Arc::new(WebhookProvider::new()));
 
-    config.operating_mode = route_mode;
     let router = create_router(&app_services, notification_manager, config, true);
     let db_path = db_path(temp_dir.path());
     (router, temp_dir, db_path)
@@ -561,62 +550,6 @@ async fn unauthenticated_custom_override_never_receives_managed_token() {
     assert!(headers.get("authorization").is_none());
     task.abort();
 }
-
-#[tokio::test]
-async fn cloud_rejects_custom_servers_and_test_delivery() {
-    // Provision an authenticated user using the self-hosted fixture, then route
-    // requests with cloud configuration to isolate the outbound mode restriction.
-    let (app, _dir, db) = create_test_app(|mut c| {
-        c.operating_mode = OperatingMode::Cloud;
-        c
-    })
-    .await;
-    let conn = bdk_wallet::rusqlite::Connection::open(&db).unwrap();
-    conn.execute("UPDATE users SET is_admin = 0 WHERE id = 'foss-user'", [])
-        .unwrap();
-    let token = test_token(
-        TEST_JWT_SECRET,
-        SELF_HOSTED_USER_ID,
-        SELF_HOSTED_ADMIN_EMAIL,
-        false,
-    );
-    conn.execute(
-        "INSERT INTO sessions (id, user_id, token_hash, expires_at) VALUES ('cloud-test', 'foss-user', ?1, '2100-01-01 00:00:00')",
-        [AuthService::hash_token(&token)],
-    )
-    .unwrap();
-    for url in ["http://192.168.1.2", "https://8.8.8.8"] {
-        let (status, body) = request_with_token(
-            &app,
-            "PUT",
-            "/api/user/preferences",
-            json!({"ntfy_server_url":url}),
-            &token,
-        )
-        .await;
-        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-        assert_eq!(body["error_code"], "custom_ntfy_server_unsupported");
-    }
-    let conn = bdk_wallet::rusqlite::Connection::open(db).unwrap();
-    let saved: Option<String> = conn
-        .query_row(
-            "SELECT ntfy_server_url FROM users WHERE id = 'foss-user'",
-            [],
-            |r| r.get(0),
-        )
-        .unwrap();
-    assert!(saved.is_none());
-    let (status, _) = request_with_token(
-        &app,
-        "POST",
-        "/api/ntfy/test",
-        json!({"topic":"private-topic"}),
-        &token,
-    )
-    .await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-}
-
 #[tokio::test]
 async fn changing_the_ntfy_server_without_credentials_clears_them() {
     let (url, mut rx, task) = receiver(StatusCode::OK).await;

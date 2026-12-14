@@ -357,14 +357,10 @@ cmd_init() {
         addr_balance=$(btc_wallet "$addr_wallet_name" getbalance)
         echo "   🔍 $addr_wallet_name ($addr_label): $address ($addr_balance BTC)"
     done
-    echo ""
-    echo ""
-    "$0" btcpay-setup
-
     backend_url="http://localhost:3000"
     echo ""
     if curl -s --connect-timeout 2 --max-time 5 "$backend_url/api/wallets" > /dev/null 2>&1; then
-        if prompt_to_continue "Add wallets to backend? (self-hosted mode only) (Y/n): " "yes"; then
+        if prompt_to_continue "Add wallets to backend? (Y/n): " "yes"; then
             reply="Y"
         else
             reply="n"
@@ -372,7 +368,6 @@ cmd_init() {
     else
         echo "⚠️  Backend not running at $backend_url — it must be running to add wallets."
         echo "   Start it with:  cd ../backend && cargo run"
-        echo "   Note: This only works in self-hosted mode (unauthenticated API)."
         echo ""
         if prompt_to_continue "Press Enter when the backend is running, or type 'n' to skip: " "no"; then
             reply="Y"

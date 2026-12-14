@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState } from "react"
-import { ArrowRight, Bell, Loader2, Mail, MessageCircle, RadioTower, XCircle } from "lucide-react"
+import { ArrowRight, Bell, Loader2, RadioTower, Send, Webhook, XCircle } from "lucide-react"
 import { NotificationStatus, Transaction } from "../types"
 import { useTranslations } from "next-intl"
 import { useFormatters } from "@/hooks/useFormatters"
@@ -16,13 +16,12 @@ interface ProviderIconProps {
 
 function ProviderIcon({ providerType, className }: ProviderIconProps) {
   switch (providerType) {
-    case "email":
-      return <Mail className={className} />
-    case "sms":
-    case "twilio":
-      return <MessageCircle className={className} />
     case "nostr":
       return <RadioTower className={className} />
+    case "telegram":
+      return <Send className={className} />
+    case "webhook":
+      return <Webhook className={className} />
     case "ntfy":
     default:
       return <Bell className={className} />

@@ -15,8 +15,6 @@
     "back": "Tilbage",
     "next": "Næste",
     "submit": "Indsend",
-    "verify": "Verificer",
-    "verifying": "Verificerer...",
     "send": "Send",
     "sending": "Sender...",
     "retry": "Prøv igen",
@@ -35,13 +33,10 @@
     "info": "Info",
     "savedSuccessfully": "Gemt korrekt!",
     "connectingToNetwork": "Forbinder til netværk...",
-    "emailPlaceholder": "din @email.com",
-    "emailLabel": "E-mail",
     "passwordLabel": "Adgangskode",
     "name": "Navn",
     "new": "Ny",
-    "backToWallets": "Tilbage til wallets",
-    "backToSignIn": "Tilbage til log ind"
+    "backToWallets": "Tilbage til wallets"
   },
   "errorBoundary": {
     "title": "Noget gik galt",
@@ -50,43 +45,11 @@
     "reload": "Genindlæs"
   },
   "nav": {
-    "signIn": "Log ind",
     "signOut": "Log ud",
     "settings": "Indstillinger",
     "wallets": "Wallets",
     "addWallet": "Tilføj wallet",
-    "alreadyUser": "Allerede bruger? Log ind",
-    "contact": "Kontakt",
-    "subscription": "Abonnement",
     "adminLabel": "Admin"
-  },
-  "contactPage": {
-    "title": "Kontakt",
-    "intro": {
-      "what": "Spørgsmål og feedback om Canary Wallet og Canary Cloud er velkomne her: opsætning af en watch-only-wallet, varsler, der ikke kommer frem, dit abonnement og din fakturering, eller alt andet om tjenesten.",
-      "reply": "Skriv den e-mailadresse, svaret skal sendes til, og beskriv, hvad du har brug for, i beskeden. Vi svarer på e-mail.",
-      "github": "Fejlrapporter og ønsker til nye funktioner i den selvhostede app kan også oprettes som issues i Canary-repositoriet på GitHub.",
-      "githubLink": "Opret et issue på GitHub"
-    },
-    "form": {
-      "title": "Kontakt os",
-      "description": "Har du et spørgsmål eller feedback? Vi vil meget gerne høre fra dig.",
-      "messageLabel": "Besked",
-      "messagePlaceholder": "Hvordan kan vi hjælpe dig?",
-      "characterCount": "{count}/{max} tegn",
-      "submit": "Send besked"
-    },
-    "validation": {
-      "emailRequired": "E-mail er påkrævet",
-      "emailInvalid": "Indtast venligst en gyldig e-mailadresse",
-      "emailTooLong": "E-mail skal være kortere end {max} tegn",
-      "messageRequired": "Besked er påkrævet",
-      "messageTooShort": "Besked skal være på mindst {min} tegn",
-      "messageTooLong": "Besked skal være kortere end {max} tegn"
-    },
-    "errors": {
-      "sendFailed": "Kunne ikke sende besked"
-    }
   },
   "landing": {
     "nav": {
@@ -94,21 +57,17 @@
       "install": "Installér",
       "howItWorks": "Sådan virker det",
       "features": "Funktioner",
-      "cloud": "Cloud",
-      "signIn": "Log ind",
       "openMenu": "Åbn navigationsmenuen"
     },
     "hero": {
       "eyebrow": "Privat Bitcoin-overvågning",
       "title": "Få besked, når dine bitcoin flytter sig.",
-      "description": "Canary advarer dig, når dine bitcoin flytter sig, uden nogensinde at behøve dine private nøgler. Selvhosting er Bitcoin-vejen. Brug Canary Cloud, hvis du ikke har en node, eller ikke vil drive den selv.",
-      "install": "Installér Canary",
-      "cloud": "Brug Canary Cloud",
-      "demo": "Prøv demoen"
+      "description": "Canary advarer dig, når dine bitcoin flytter sig, uden nogensinde at behøve dine private nøgler. Selvhosting er Bitcoin-vejen.",
+      "install": "Installér Canary"
     },
     "install": {
       "title": "Installér på din node",
-      "description": "Canary er gratis at hoste selv. Vælg din nodeplatform, brug Canary Cloud, eller sæt det op fra kildekoden.",
+      "description": "Canary er gratis at hoste selv. Vælg din nodeplatform, eller sæt det op fra kildekoden.",
       "options": {
         "umbrel": {
           "description": "Installér fra Umbrel App Store"
@@ -119,10 +78,6 @@
         "mynode": {
           "description": "Tilgængelig i myNode Marketplace"
         }
-      },
-      "cloud": {
-        "name": "Canary Cloud",
-        "description": "Ingen node? Få e-mail- og SMS-advarsler"
       },
       "manual": "Se kildekode og vejledning til manuel opsætning på GitHub"
     },
@@ -140,11 +95,7 @@
         },
         "choice": {
           "title": "Vælg notifikationer",
-          "description": "Brug ntfy, Nostr eller webhooks efter din opsætning og dine privatlivsbehov."
-        },
-        "cloud": {
-          "title": "Ingen node påkrævet",
-          "description": "Canary Cloud er til dem, der ikke kører en node, eller ikke vil drive Canary selv."
+          "description": "Brug ntfy, Telegram, Nostr eller webhooks efter din opsætning og dine privatlivsbehov."
         }
       }
     },
@@ -155,7 +106,7 @@
       "steps": {
         "install": {
           "title": "Installér Canary",
-          "description": "Tilføj Canary fra din nodeplatforms markedsplads, eller følg den manuelle opsætning med tilgængelig kildekode. Brug Canary Cloud, hvis du ikke installerer på en node."
+          "description": "Tilføj Canary fra din nodeplatforms markedsplads, eller følg den manuelle opsætning med tilgængelig kildekode."
         },
         "wallet": {
           "title": "Tilføj wallet-data med læseadgang",
@@ -163,7 +114,7 @@
         },
         "notifications": {
           "title": "Vælg notifikationer",
-          "description": "Konfigurer ntfy, Nostr eller webhooks, og vælg hvor advarsler skal leveres."
+          "description": "Konfigurer ntfy, Telegram, Nostr eller webhooks, og vælg hvor advarsler skal leveres."
         }
       }
     },
@@ -192,11 +143,11 @@
     "privacy": {
       "eyebrow": "Forstå grænserne",
       "title": "Privatliv handler om mere end private nøgler",
-      "description": "Selvhosting reducerer det, du deler med Canary, men hver notifikationsvej har sin egen eksponering.",
+      "description": "Canary kører på infrastruktur, du kontrollerer, men hver notifikationsvej har sin egen eksponering.",
       "items": {
         "walletData": {
           "title": "Privatliv for wallet-data",
-          "description": "Ved selvhosting gemmer Canary descriptors, XPUB’er, adresser, saldi og transaktionshistorik på infrastruktur, du kontrollerer. En konfigureret notifikation kan stadig sende udvalgte hændelsesoplysninger til leveringstjenesten."
+          "description": "Canary gemmer descriptors, XPUB’er, adresser, saldi og transaktionshistorik på infrastruktur, du kontrollerer. En konfigureret notifikation kan stadig sende udvalgte hændelsesoplysninger til leveringstjenesten."
         },
         "spendingKeys": {
           "title": "Sikkerhed for forbrugsnøgler",
@@ -204,19 +155,8 @@
         },
         "notifications": {
           "title": "Privatlivet ved notifikationer varierer",
-          "description": "Notifikationstjenester kan se forbindelsesmetadata og, afhængigt af opsætningen, beskedindhold. ntfy-servere, Nostr-relæer og webhook-operatører ser forskellige oplysninger."
+          "description": "Notifikationstjenester kan se forbindelsesmetadata og, afhængigt af opsætningen, beskedindhold. ntfy-servere, Telegram, Nostr-relæer og webhook-operatører ser forskellige oplysninger."
         }
-      }
-    },
-    "cloud": {
-      "eyebrow": "Hostet mulighed",
-      "title": "Har du ikke en node, eller vil du helst ikke køre Canary selv?",
-      "description": "Canary Cloud kører den samme overvågning med læseadgang for dig, med e-mail- og SMS-advarsler, som ikke er tilgængelige ved selvhosting.",
-      "action": "Brug Canary Cloud",
-      "features": {
-        "email": "E-mailadvarsler",
-        "sms": "SMS-advarsler",
-        "noNode": "Ingen node at drive"
       }
     },
     "faq": {
@@ -224,7 +164,7 @@
       "items": {
         "operation": {
           "question": "Hvor kører Canary?",
-          "answer": "Den selvhostede udgave kører på din Bitcoin-node eller server og forbinder til den Bitcoin-infrastruktur, der er konfigureret der."
+          "answer": "Canary kører på din Bitcoin-node eller server og forbinder til den Bitcoin-infrastruktur, der er konfigureret der."
         },
         "privateKeys": {
           "question": "Behøver Canary mine private nøgler?",
@@ -236,24 +176,18 @@
         },
         "methods": {
           "question": "Hvordan kan Canary give mig besked?",
-          "answer": "Selvhostet Canary understøtter ntfy, Nostr og webhooks. Canary Cloud tilføjer e-mail og SMS, som ikke er tilgængelige ved selvhosting, og understøtter også ntfy."
+          "answer": "Canary understøtter ntfy, Nostr, Telegram og webhooks."
         },
         "privacy": {
           "question": "Er notifikationer helt private?",
-          "answer": "Ingen notifikationskanal er automatisk privat. ntfy-servere, Nostr-relæer og webhook-operatører eksponerer forskellige forbindelsesmetadata og kan modtage beskedindhold afhængigt af opsætningen."
-        },
-        "cloud": {
-          "question": "Hvordan er Canary Cloud anderledes?",
-          "answer": "Cloud er en betalt, hostet tjeneste til dem, der ikke har en node eller ikke vil køre Canary selv. Den inkluderer e-mail- og SMS-advarsler, gemmer de wallet-data med læseadgang, du leverer, og kan knytte dem til konto- og betalingsidentitet, men modtager aldrig private nøgler og kan ikke bruge midler."
+          "answer": "Ingen notifikationskanal er automatisk privat. ntfy-servere, Telegram, Nostr-relæer og webhook-operatører eksponerer forskellige forbindelsesmetadata og kan modtage beskedindhold afhængigt af opsætningen."
         }
       }
     },
     "final": {
       "title": "Sæt en kanariefugl på dine bitcoin.",
-      "description": "Host selv på din node, eller brug Canary Cloud, hvis du ikke vil drive den selv.",
+      "description": "Gratis at hoste selv på din egen node. Dine XPUB’er forlader den aldrig.",
       "install": "Installér Canary",
-      "cloud": "Brug Canary Cloud",
-      "demo": "Prøv demoen",
       "donate": "Donér"
     },
     "footer": {
@@ -268,60 +202,7 @@
       "passwordPlaceholder": "Indtast din adgangskode",
       "submit": "Log ind",
       "submitting": "Logger ind...",
-      "noAccount": "Har du ikke en konto? Tilmeld dig",
-      "forgotPassword": "Glemt din adgangskode?",
-      "devMode": "Udviklertilstand",
-      "loginFailed": "Login mislykkedes",
-      "authenticatorCode": "Godkendelseskode"
-    },
-    "signUp": {
-      "title": "Start din 30-dages gratis prøveperiode",
-      "subtitle": "30 dage gratis, derefter fortsæt med planen efter dit valg",
-      "nameLabel": "Navn",
-      "namePlaceholder": "Indtast dit navn",
-      "passwordPlaceholder": "Indtast en stærk adgangskode",
-      "passwordHint": "Adgangskoden skal være på mindst 6 tegn",
-      "marketingConsent": "Jeg vil gerne modtage lejlighedsvise e-mails om opdateringer til tjenesten",
-      "submit": "Opret konto",
-      "submitting": "Opretter konto...",
-      "hasAccount": "Har du allerede en konto? Log ind",
-      "registrationFailed": "Registrering mislykkedes"
-    },
-    "signUpSuccess": {
-      "title": "Tjek din e-mail",
-      "description": "Vi har sendt et bekræftelseslink til din e-mailadresse. Klik venligst på linket for at bekræfte din konto.",
-      "didntReceive": "Modtog du ikke e-mailen?",
-      "checkSpam": "Tjek din spam-mappe",
-      "resend": "Gensend bekræftelses-e-mail"
-    },
-    "forgotPassword": {
-      "title": "Glemt din adgangskode?",
-      "subtitle": "Indtast din e-mail, så sender vi dig et nulstillingslink",
-      "submit": "Send nulstillingslink",
-      "successTitle": "Tjek din e-mail",
-      "successMessage": "Hvis der findes en konto med den e-mail, modtager du et link til nulstilling af adgangskode."
-    },
-    "resetPassword": {
-      "title": "Nulstil din adgangskode",
-      "subtitle": "Indtast din nye adgangskode nedenfor",
-      "passwordLabel": "Ny adgangskode",
-      "passwordPlaceholder": "Indtast din nye adgangskode",
-      "confirmLabel": "Bekræft adgangskode",
-      "confirmPlaceholder": "Bekræft din nye adgangskode",
-      "submit": "Nulstil adgangskode",
-      "submitting": "Nulstiller...",
-      "passwordMismatch": "Adgangskoderne stemmer ikke overens",
-      "successTitle": "Adgangskode nulstillet",
-      "successMessage": "Din adgangskode er blevet nulstillet. Du kan nu logge ind.",
-      "invalidToken": "Ugyldigt eller udløbet nulstillingslink"
-    },
-    "verifyEmail": {
-      "verifying": "Verificerer din e-mail...",
-      "successTitle": "E-mail verificeret",
-      "successMessage": "Din e-mail er blevet verificeret. Du kan nu logge ind.",
-      "errorTitle": "Verifikation mislykkedes",
-      "invalidToken": "Ugyldigt eller udløbet bekræftelseslink",
-      "signIn": "Log ind"
+      "loginFailed": "Login mislykkedes"
     }
   },
   "settings": {
@@ -535,25 +416,7 @@
   "wallets": {
     "title": "Wallets",
     "summary": "Sporer {count} {count, plural, one {wallet} other {wallets}} med en samlet saldo på {balance}",
-    "usage": {
-      "wallets": "{count} af {limit} wallets brugt",
-      "contacts": "{count} af {limit} kontakter brugt"
-    },
     "onboarding": {
-      "trial": {
-        "title": "Klar til at starte din prøveperiode",
-        "titleWithName": "Klar til at starte din prøveperiode, {name}?",
-        "description": "Tilføj din første wallet for at aktivere din <highlight>30-dages Team-prøveperiode</highlight>. Du får øjeblikkelig adgang til alle funktioner, herunder real-time synkronisering, ubegrænsede notifikationer og prioriteret support.",
-        "whatYouGet": "Hvad du får:",
-        "features": {
-          "wallets": "5 wallets med 2-minutters synkronisering",
-          "contacts": "5 kontakter pr. wallet",
-          "emailSms": "E-mail & SMS notifikationer",
-          "push": "Push-notifikationer via ntfy"
-        },
-        "button": "Tilføj din første wallet & start prøveperiode",
-        "note": "Prøveperioden starter, når du tilføjer din wallet"
-      },
       "simple": {
         "title": "Tilføj din første wallet",
         "description": "Tilføj en wallet-descriptor for at begynde at overvåge dine Bitcoin-transaktioner.",
@@ -582,9 +445,6 @@
       "stuck": "Synkronisering sidder fast",
       "stuckDescription": "Slet og tilføj igen, hvis synkronisering sidder fast.",
       "lastSynced": "Sidst synkroniseret {time}",
-      "inactive": "Inaktiv",
-      "inactiveExpired": "Dit abonnement er udløbet - wallet vil ikke synkronisere automatisk",
-      "inactiveTierLimit": "Denne wallet overskrider grænserne for dit abonnementsniveau og vil ikke synkronisere automatisk",
       "balance": "Saldo",
       "lastActivity": "Seneste aktivitet: {date}",
       "noRecentActivity": "Ingen nylig aktivitet",
@@ -722,12 +582,7 @@
             "Kopier XPUB-strengen"
           ]
         }
-      },
-      "limitReached": {
-        "title": "Wallet-grænse nået",
-        "description": "Du har nået din {tier} plangrænse på {count} {count, plural, one {wallet} other {wallets}}. Opgrader for at tilføje flere wallets."
-      },
-      "checkoutError": "Kunne ikke starte betaling. Prøv venligst igen."
+      }
     },
     "detail": {
       "balance": "Saldo",
@@ -779,13 +634,6 @@
       "stuck": {
         "title": "Wallet-synkronisering ser ud til at sidde fast",
         "description": "{name} har ventet på den første synkronisering i mere end 10 minutter. Du kan slette denne wallet og tilføje den igen."
-      },
-      "inactive": {
-        "title": "Wallet inaktiv",
-        "descriptionExpired": "Dit abonnement er udløbet - wallet vil ikke synkronisere automatisk.",
-        "descriptionTierLimit": "Denne wallet overskrider grænserne for dit abonnementsniveau og vil ikke synkronisere automatisk.",
-        "outdatedWarning": "Transaktionshistorik og saldo vist kan være forældet.",
-        "upgradePlan": "Opgrader plan"
       }
     },
     "delete": {
@@ -808,11 +656,6 @@
       "description": "Tilføj kontakter for at modtage notifikationer om denne wallet",
       "list": "Ingen kontakter tilføjet endnu"
     },
-    "inactive": {
-      "badge": "Inaktiv",
-      "expired": "Dit abonnement er udløbet - kontakt vil ikke modtage notifikationer",
-      "tierLimit": "Denne kontakt overskrider grænserne for dit abonnementsniveau og vil ikke modtage notifikationer"
-    },
     "add": {
       "title": "Tilføj ny kontakt",
       "description": "Opret en ny kontakt for at modtage Bitcoin-transaktionsvarsler.",
@@ -821,8 +664,6 @@
       "methodTitle": "Notifikationsmetoder",
       "providers": {
         "ntfy": "ntfy Notifikationer",
-        "twilio": "SMS Notifikationer",
-        "email": "E-mail Notifikationer",
         "nostr": "Nostr DM",
         "webhook": "JSON-webhook",
         "telegram": "Telegram"
@@ -833,12 +674,6 @@
         "topicPrivacyGenerated": "Du kan ændre dette emne. Vi har genereret et svært at gætte navn, så dine notifikationer forbliver private. Vælger du dit eget, så gør det også svært at gætte.",
         "topicPrivacyCustom": "Du kan ændre dette emne. Vælg et navn, der er svært at gætte, så dine notifikationer forbliver private.",
         "localServer": "lokal ntfy"
-      },
-      "sms": {
-        "phoneHint": "Inkluder landekode"
-      },
-      "email": {
-        "emailHint": "Indtast gyldig e-mailadresse"
       },
       "submit": "Opret kontakt",
       "submitting": "Behandler...",
@@ -882,44 +717,12 @@
       "description": "Er du sikker på, at du vil slette denne kontakt? <bold>{name}</bold> vil ikke længere modtage notifikationer.",
       "failed": "Kunne ikke slette kontakt"
     },
-    "verification": {
-      "codeLabel": "Verifikationskode",
-      "codePlaceholder": "Indtast 6-cifret kode",
-      "sendCode": "Verificer",
-      "sendingCode": "Sender...",
-      "verify": "Verificer",
-      "verifying": "Verificerer...",
-      "resend": "Send igen",
-      "codeSentTo": "Kode sendt til {target}",
-      "expiresIn": "Udløber om {time}",
-      "expired": "Verifikationskode udløbet. Prøv venligst igen.",
-      "expiredRequest": "Verifikationskode udløbet. Anmod venligst om en ny kode.",
-      "invalid": "Ugyldig verifikationskode. Prøv venligst igen.",
-      "smsVerified": "SMS verificeret korrekt",
-      "emailVerified": "E-mail verificeret korrekt",
-      "smsRequired": "Telefonnummer er påkrævet for SMS-verifikation",
-      "emailRequired": "E-mailadresse er påkrævet for e-mail-verifikation",
-      "enterCode": "Indtast venligst verifikationskoden",
-      "verifySmsFirst": "Bekræft venligst SMS-koden, før du gemmer kontakten",
-      "verifyNewSms": "Bekræft venligst det nye SMS-telefonnummer, før du gemmer kontakten",
-      "verifyEmailFirst": "Bekræft venligst e-mail-koden, før du gemmer kontakten",
-      "verifyNewEmail": "Bekræft venligst den nye e-mailadresse, før du gemmer kontakten"
-    },
     "errors": {
       "nameRequired": "Kontaktnavn er påkrævet",
       "ntfyTopicRequired": "ntfy-emne er påkrævet",
-      "phoneRequired": "Telefonnummer er påkrævet",
-      "emailRequired": "E-mailadresse er påkrævet",
       "nostrRecipientRequired": "Nostr-modtager er påkrævet",
       "webhookUrlRequired": "Webhook-URL er påkrævet",
       "telegramChatIdRequired": "Telegram-chat-ID er påkrævet"
-    },
-    "wizard": {
-      "nameStep": "Kontaktnavn",
-      "methodStep": "Notifikationsmetode",
-      "verificationStep": "Bekræft kontakt",
-      "next": "Næste",
-      "back": "Tilbage"
     }
   },
   "balanceAlerts": {
@@ -1049,184 +852,6 @@
     "importLabels": "Importer etiketter",
     "labelActionFailed": "Kunne ikke opdatere transaktionsetiketter. Prøv igen."
   },
-  "billing": {
-    "title": "Abonnement",
-    "currentPlan": "Nuværende plan",
-    "status": {
-      "active": "Aktiv",
-      "trialing": "Prøveperiode",
-      "canceled": "Annulleret",
-      "expired": "Udløbet"
-    },
-    "trial": {
-      "daysLeft": "{days} dage tilbage",
-      "endsOn": "Prøveperiode slutter den {date}"
-    },
-    "manage": "Administrer fakturering",
-    "upgrade": "Opgrader",
-    "subscribe": "Abonner",
-    "plans": {
-      "personal": {
-        "name": "Personlig",
-        "description": "For individuelle Bitcoin-holdere",
-        "features": {
-          "wallets": "1 wallet",
-          "contacts": "1 kontakt pr. wallet",
-          "sync": "10-minutters synkronisering",
-          "notifications": "Alle notifikationstyper"
-        }
-      },
-      "team": {
-        "name": "Team",
-        "description": "For Onkel Jims & familieværger",
-        "features": {
-          "wallets": "5 wallets",
-          "contacts": "5 kontakter pr. wallet",
-          "sync": "2-minutters synkronisering",
-          "notifications": "Alle notifikationstyper"
-        }
-      },
-      "selfHosted": {
-        "name": "Self-hosted",
-        "description": "Kør på din egen infrastruktur",
-        "features": {
-          "wallets": "Ubegrænsede wallets",
-          "contacts": "Ubegrænsede kontakter",
-          "sync": "Tilpassede synkroniseringsintervaller",
-          "notifications": "ntfy push-notifikationer"
-        }
-      }
-    },
-    "features": {
-      "wallets": {
-        "label": "Bitcoin wallets",
-        "selfhosted": "Ubegrænsede wallets",
-        "personal": "1 wallet",
-        "team": "5 wallets"
-      },
-      "contacts": {
-        "label": "Kontakter pr. wallet",
-        "selfhosted": "Ubegrænsede kontakter",
-        "personal": "1 kontakt",
-        "team": "5 kontakter pr. wallet"
-      },
-      "sync": {
-        "label": "Synkroniseringsinterval",
-        "selfhosted": "Konfigurerbar synkroniseringstid",
-        "personal": "10 minutters synkroniseringstid",
-        "team": "2 minutters synkroniseringstid"
-      },
-      "trial": "30-dages gratis prøveperiode",
-      "email": "E-mail notifikationer",
-      "sms": "SMS notifikationer",
-      "push": "Push-notifikationer",
-      "balanceAlerts": "Tilpassede saldovarsler",
-      "analysis": "Transaktionsanalyse (RBF/CPFP)",
-      "ownNode": "Din egen Bitcoin-node",
-      "privacy": "Fuldstændig privatliv & kontrol",
-      "noSubscription": "Ingen abonnementsgebyrer"
-    },
-    "perMonth": "/måned",
-    "perYear": "/år",
-    "saveYearly": "Spar {percent}% årligt",
-    "popular": "POPULÆR",
-    "currentPlanBadge": "NUVÆRENDE PLAN",
-    "trialPlanBadge": "PRØVEPERIODE PLAN",
-    "freeToSelfHost": "Gratis at self-hoste",
-    "plusTaxes": "Plus gældende skatter",
-    "changePlan": "Skift plan",
-    "subscribeTo": "Abonner på {plan}",
-    "upgradeTo": "Opgrader til {plan}",
-    "startTrial": "Start 30-dages gratis prøveperiode",
-    "loadingPricing": "Indlæser priser...",
-    "errorTitle": "Kunne ikke indlæse priser",
-    "errorDescription": "Opdater venligst siden eller prøv igen senere.",
-    "selfHosted": {
-      "description": "Foretrækker du at self-hoste? Canary Wallet er gratis at køre på din egen infrastruktur med push-notifikationer via ntfy.",
-      "installUmbrel": "Installer på Umbrel",
-      "installStart9": "Installer på Start9",
-      "installMyNode": "Installer på myNode",
-      "viewGithub": "Se koden på GitHub",
-      "installPlatform": "Installér på {platform}"
-    }
-  },
-  "subscriptionPage": {
-    "title": "Abonnement",
-    "loading": "Indlæser faktureringsoplysninger...",
-    "notSignedIn": {
-      "message": "Du skal være logget ind for at administrere dit abonnement.",
-      "signIn": "Log ind"
-    },
-    "manageBilling": "Administrer fakturering",
-    "currentPlan": {
-      "title": "Nuværende plan",
-      "description": "Dit aktive abonnement og forbrug"
-    },
-    "alerts": {
-      "limitExceeded": {
-        "title": "Abonnementsgrænse overskredet",
-        "description": "Du har {walletCount} wallets, men din {tierName} plan tillader kun {maxWallets}. Overskydende wallets vil ikke synkronisere automatisk, og nogle kontakter kan være inaktive.",
-        "upgrade": "Opgrader plan"
-      },
-      "pending": {
-        "title": "Prøveperiode ikke startet",
-        "description": "Din 30-dages Team-prøveperiode begynder, når du tilføjer din første wallet. Ingen synkronisering er aktiv indtil da.",
-        "addWallet": "Tilføj din første wallet"
-      },
-      "cancelled": {
-        "title": "Abonnement annulleret",
-        "description": "Dit abonnement er blevet annulleret. Du har adgang indtil {date} ({daysRemaining} dage tilbage).",
-        "reactivate": "Genaktiver abonnement"
-      },
-      "expired": {
-        "title": "Abonnement udløbet",
-        "description": "Dit abonnement er udløbet. Wallet-synkronisering er stoppet fuldstændigt, men dine data er bevaret.",
-        "reactivate": "Genaktiver abonnement"
-      },
-      "pastDue": {
-        "title": "Betaling mislykkedes - Synkronisering stoppet",
-        "description": "Din seneste betaling mislykkedes, og wallet-synkronisering er stoppet øjeblikkeligt. Opdater din betalingsmetode for at genoptage tjenesten.",
-        "updatePayment": "Opdater betalingsmetode"
-      }
-    },
-    "badges": {
-      "trialDaysLeft": "Prøveperiode: {days} dage tilbage",
-      "accessDaysLeft": "Adgang indtil: {days} dage tilbage"
-    },
-    "buttons": {
-      "subscribe": "Abonner",
-      "reactivate": "Genaktiver"
-    },
-    "usage": {
-      "wallets": "Wallets",
-      "contacts": "Kontakter",
-      "totalContactsAcrossWallets": "{count} i alt på tværs af wallets",
-      "contactLimitPerWallet": "Grænse: {limit} pr. wallet",
-      "overLimit": "(over grænsen)",
-      "walletsInactive": "Nogle wallets er inaktive",
-      "syncInterval": "Synkroniseringsinterval",
-      "features": "Funktioner",
-      "featuresList": "SMS, Push, E-mail, Transaktionsanalyse"
-    },
-    "errors": {
-      "portalFailed": "Kunne ikke åbne faktureringsadministration. Prøv venligst igen."
-    }
-  },
-  "upgrade": {
-    "title": "Opgrader din plan",
-    "choosePlan": "Vælg din plan",
-    "trialDescription": "Abonner i dag for at sikre, at dine wallet-notifikationer fortsætter uafbrudt, når din prøveperiode slutter. Hold dine Bitcoin sikre med kontinuerlig overvågning.",
-    "limitReachedDescription": "Du har nået din {limitType} grænse på {limit} på {tierName} planen. Sammenlign planer og opgrader for at tilføje mere.",
-    "currentUsage": "Nuværende forbrug: {count} / {limit}",
-    "walletLimit": {
-      "title": "Wallet-grænse nået",
-      "description": "Du har nået det maksimale antal wallets for din plan. Opgrader for at tilføje flere wallets."
-    },
-    "contactLimit": {
-      "title": "Kontaktgrænse nået",
-      "description": "Du har nået det maksimale antal kontakter for denne wallet. Opgrader for at tilføje flere kontakter."
-    }
-  },
   "errors": {
     "generic": "Noget gik galt. Prøv venligst igen.",
     "network": "Netværksfejl. Tjek venligst din forbindelse.",
@@ -1241,12 +866,7 @@
       "invalid_credentials": "Ugyldig e-mail eller adgangskode.",
       "invalid_self_hosted_password": "Forkert adgangskode.",
       "account_locked": "Kontoen er midlertidigt låst på grund af for mange mislykkede loginforsøg. Prøv venligst igen senere.",
-      "email_not_verified": "E-mail ikke bekræftet. Tjek venligst din e-mail og klik på bekræftelseslinket.",
-      "invalid_verification_token": "Ugyldig eller udløbet bekræftelsestoken.",
-      "invalid_reset_token": "Ugyldig eller udløbet token til nulstilling af adgangskode.",
       "name_required": "Navnet kan ikke være tomt.",
-      "message_too_short": "Beskeden skal være mindst 10 tegn.",
-      "message_too_long": "Beskeden skal være under 5000 tegn.",
       "electrum_unavailable": "Electrum-serveren er utilgængelig. Prøv venligst igen senere.",
       "network_mismatch": "Nøglen matcher ikke serverens netværk. Brug venligst den korrekte nøgletype.",
       "script_type_required": "Valg af scripttype er påkrævet for denne tegnebogskonfiguration.",
@@ -1254,7 +874,6 @@
       "invalid_descriptor": "Ugyldig descriptor. Kontrollér formatet, og prøv igen.",
       "invalid_descriptor_not_multipath": "Descriptoren skal indeholde modtage- og vekselstier, for eksempel xpub.../<0;1>/*.",
       "invalid_descriptor_hardened_derivation": "Ugyldig descriptor: hærdede kontostier skal stå før xpub, for eksempel [fingerprint/84h/0h/0h]xpub.../<0;1>/*.",
-      "wallet_limit_reached": "Du har nået det maksimale antal tegnebøger for dit abonnement. Opgrader for at tilføje flere.",
       "wallet_not_found": "Tegnebog ikke fundet.",
       "wallet_name_required": "Tegnebogens navn kan ikke være tomt.",
       "wallet_already_exists": "Denne tegnebog er allerede tilføjet. Bed ejeren om at tilføje dig som kontakt.",
@@ -1262,18 +881,9 @@
       "access_denied": "Du har ikke adgang til denne ressource.",
       "invalid_request_origin": "Åbn Canary fra dit node-dashboard, og prøv igen.",
       "missing_request_origin": "Åbn Canary fra dit node-dashboard, og prøv igen.",
-      "contact_limit_reached": "Du har nået det maksimale antal kontakter for denne tegnebog. Opgrader for at tilføje flere.",
-      "invalid_phone_number": "Ugyldigt telefonnummer. Inkluder venligst landekoden (f.eks. +45...).",
-      "phone_not_verified": "Telefonnummeret skal bekræftes før det kan gemmes.",
-      "email_not_verified_contact": "E-mailadressen skal bekræftes før den kan gemmes.",
       "no_notification_method": "Mindst én notifikationsmetode skal angives.",
       "duplicate_notification_targets": "Dette notifikationsmål er allerede i brug for denne tegnebog.",
       "contact_not_found": "Kontakt ikke fundet.",
-      "duplicate_phone_number": "Dette telefonnummer er allerede i brug for denne tegnebog.",
-      "duplicate_email_address": "Denne e-mailadresse er allerede i brug for denne tegnebog.",
-      "verification_rate_limit": "For mange bekræftelsesforsøg. Prøv venligst igen senere.",
-      "no_pending_verification": "Ingen ventende bekræftelse fundet. Anmod venligst om en ny kode.",
-      "verification_input_required": "Enten et telefonnummer eller en e-mailadresse skal angives.",
       "invalid_threshold_config": "Præcis én tærskeltype skal angives: enten BTC eller fiat.",
       "negative_btc_threshold": "Tærskelbeløbet skal være positivt.",
       "below_zero_alert": "Kan ikke oprette alarm for «under 0» — saldoen kan ikke gå under nul.",
@@ -1281,17 +891,12 @@
       "alert_would_trigger_immediately": "Denne alarm ville blive udløst med det samme baseret på den aktuelle saldo. Prøv en anden tærskel eller alarmtype.",
       "unsupported_currency": "Ikke-understøttet valuta.",
       "alert_not_found": "Saldoalarm ikke fundet.",
-      "invalid_subscription_tier": "Ugyldigt abonnementsniveau.",
-      "no_stripe_customer": "Ingen Stripe-kunde fundet. Opret venligst et abonnement først.",
-      "demo_read_only": "Demokontoen er skrivebeskyttet. Tilmeld dig for at oprette din egen tegnebog.",
       "user_not_found": "Bruger ikke fundet.",
       "negative_fiat_threshold": "Fiat-tærskelbeløbet skal være positivt.",
       "fiat_amount_too_small": "Fiat-beløbet er for lille til at konvertere til satoshis.",
       "invalid_ntfy_topic": "Ugyldigt ntfy-emne. Brug kun bogstaver, tal, bindestreger og understreger.",
       "invalid_nostr_recipient": "Ugyldig Nostr-modtager. Indtast en npub eller offentlig nøgle i hex.",
-      "nostr_self_hosted_only": "Nostr-notifikationer er kun tilgængelige i self-hosted tilstand.",
       "invalid_webhook_url": "Ugyldig webhook-URL. Brug en absolut HTTP- eller HTTPS-URL uden brugeroplysninger eller fragment.",
-      "webhook_self_hosted_only": "Webhook-notifikationer er kun tilgængelige i self-hosted tilstand.",
       "nostr_discovery_failed": "Kunne ikke oprette forbindelse til Nostr-opdagelsesrelæer. Tjek netværksforbindelsen, og prøv igen.",
       "nostr_inbox_discovery_timeout": "Kunne ikke finde modtagerens relæer til Nostr-DM-indbakken i tide.",
       "nostr_inbox_connect_failed": "Kunne ikke oprette forbindelse til modtagerens relæer til Nostr-DM-indbakken.",
@@ -1302,20 +907,8 @@
       "nostr_auth_failed": "Et Nostr-indbakkerelæ afviste godkendelse. Tjek, at modtagerens DM-relæ-URL matcher relæets oplyste adresse.",
       "nostr_nip04_failed": "Kunne ikke sende ældre NIP-04-Nostr-DM. Tjek relæforbindelsen, og prøv igen.",
       "nostr_onion_socks_required": "Modtagerens Nostr-indbakke bruger .onion-relæer. Sæt CANARY_NOSTR_SOCKS_PROXY til en lokal Tor SOCKS-port, typisk 127.0.0.1:9050.",
-      "admin_mfa_required": "Indtast din godkendelseskode for at logge ind.",
-      "admin_mfa_invalid": "Godkendelsen mislykkedes. Prøv en ny kode, eller kontakt driftsansvarlige.",
-      "admin_mfa_rate_limited": "For mange forsøg. Prøv igen om fem minutter.",
-      "admin_reauthentication_required": "Log ind igen med adgangskode og godkendelseskode.",
-      "admin_wallets_unsupported": "Cloud-administratorer kan ikke tilføje tegnebøger. Brug supportadgang til at se en kundekonto.",
-      "support_target_not_found": "Ingen kunde matcher den e-mail.",
-      "support_target_invalid": "Supportadgang gælder kun kundekonti.",
-      "support_reason_required": "Beskriv hvorfor du har brug for adgangen.",
-      "support_reason_too_long": "Årsagen må højst være 280 tegn.",
-      "support_access_rate_limited": "For mange opslag. Prøv igen om et par minutter.",
       "invalid_telegram_chat_id": "Ugyldigt Telegram-chat-ID. Indtast et numerisk chat-ID eller et @brugernavn.",
-      "telegram_not_configured": "Telegram-notifikationer er ikke konfigureret på denne server.",
-      "telegram_test_self_hosted_only": "Telegram-testbeskeder er kun tilgængelige i self-hosted tilstand.",
-      "telegram_self_hosted_only": "Telegram-notifikationer er kun tilgængelige i self-hosted tilstand."
+      "telegram_not_configured": "Telegram-notifikationer er ikke konfigureret på denne server."
     }
   },
   "footer": {
@@ -1324,58 +917,6 @@
     "version": "Version {version}",
     "blockInfo": "Blok {height}",
     "donations": "Donationer"
-  },
-  "subscriptionSuccess": {
-    "loading": "Indlæser betalingsoplysninger...",
-    "errorTitle": "Betalingsstatus ukendt",
-    "errorDescription": "Vi kunne ikke bekræfte din betalingsstatus. Tjek venligst din e-mail for bekræftelse eller kontakt support.",
-    "viewSubscription": "Se abonnement",
-    "goToWallets": "Gå til wallets",
-    "titleSuccess": "Betaling gennemført!",
-    "titleProcessing": "Betaling behandles",
-    "descriptionSuccess": "Dit abonnement er blevet opdateret.",
-    "descriptionProcessing": "Din betaling behandles. Det kan tage et par minutter.",
-    "plan": "Plan",
-    "yearly": "(Årlig)",
-    "monthly": "(Månedlig)",
-    "amountPaid": "Betalt beløb",
-    "perYear": "/år",
-    "perMonth": "/måned",
-    "status": "Status",
-    "statusActive": "Aktiv",
-    "statusProcessing": "Behandler",
-    "whatsNext": "Hvad sker der nu?",
-    "activated": "Dit abonnement er blevet aktiveret",
-    "accessFeatures": "Du har nu adgang til {tierName}-funktioner",
-    "receiptSent": "En kvittering er sendt til din e-mail",
-    "savingYearly": "Du sparer {percent}% med årlig fakturering",
-    "startUsing": "Begynd at bruge din plan",
-    "manageSubscription": "Administrer abonnement",
-    "supportMessage": "Brug for hjælp? Kontakt os på <link>{email}</link>",
-    "unknownPlan": "Ukendt"
-  },
-  "subscriptionCancel": {
-    "title": "Betaling annulleret",
-    "description": "Du annullerede betalingsprocessen. Der er ikke trukket penge fra din konto.",
-    "whatHappenedTitle": "Hvad skete der?",
-    "whatHappenedDescription": "Du lukkede betalingsvinduet eller klikkede på tilbage-knappen under betalingen. Dit abonnement forbliver uændret, og ingen betaling blev gennemført.",
-    "optionsTitle": "Hvad vil du gerne gøre?",
-    "tryAgain": "Prøv igen",
-    "continueCurrent": "Fortsæt med nuværende abonnement",
-    "contactSupport": "Kontakt support",
-    "mailtoSubject": "Spørgsmål om fakturering",
-    "mailtoBody": "Hej, jeg forsøgte at opgradere mit abonnement, men annullerede betalingen. Kan I hjælpe mig med...",
-    "helpTitle": "Har du brug for hjælp til at vælge et abonnement?",
-    "personalDescription": "<strong>{planName}:</strong> Perfekt til enkelte brugere, der administrerer deres egen Bitcoin",
-    "teamDescription": "<strong>{planName}:</strong> Ideelt til familieoverhoveder, der administrerer flere tegnebøger",
-    "supportQuestion": "Spørgsmål til vores abonnementer? Vi er her for at hjælpe!",
-    "supportEmail": "Send os en e-mail på <link>{email}</link>"
-  },
-  "demoBanner": {
-    "title": "Demotilstand",
-    "description": "Du får vist en skrivebeskyttet demo-wallet. Alle funktioner er kun til visning.",
-    "signUp": "Tilmeld dig for at oprette din egen wallet",
-    "dismiss": "Luk banner"
   },
   "donation": {
     "title": "Støt Canary Wallet",
@@ -1392,7 +933,7 @@
       "whatTitle": "Hvad Canary Wallet er",
       "what": "Canary Wallet er et overvågnings- og varslingssystem for bitcoin i kold opbevaring. Det holder øje med dine wallets med watch-only-oplysninger (deskriptorer, XPUB’er eller adresser) og giver dig besked i samme øjeblik, dine coins flyttes, uden nogensinde at have brug for dine private nøgler. Det er gratis at selvhoste på Umbrel, Start9 eller myNode, og kildekoden er tilgængelig på GitHub under Elastic License 2.0.",
       "whyTitle": "Hvad donationer støtter",
-      "why": "Selvhostet Canary Wallet har ingen abonnementsgebyrer. Donationer finansierer den fortsatte udvikling og vedligeholdelse af Canary Wallet, så det kan forblive gratis at selvhoste.",
+      "why": "Canary Wallet har ingen abonnementsgebyrer. Donationer finansierer den fortsatte udvikling og vedligeholdelse af Canary Wallet, så det kan forblive gratis at selvhoste.",
       "howTitle": "Sådan fungerer en donation",
       "how": "Vælg en engangsdonation på et valgfrit beløb eller løbende støtte på $5 om måneden. Knappen åbner en BTCPay Server-betaling i en ny fane, hvor du betaler med bitcoin on-chain eller via Lightning. Den tilbagevendende betaling beder om en e-mailadresse, som bruges til kvitteringer og til at administrere donationen. Donationer bliver aldrig knyttet til en Canary Wallet-konto."
     },
@@ -1713,163 +1254,5 @@
       "createOperation": "opret {condition} {amount}",
       "deleteOperation": "slet {condition} {amount}"
     }
-  },
-  "cloudPage": {
-    "nav": {
-      "label": "Navigation på cloud-siden",
-      "demo": "Demo",
-      "signIn": "Log ind"
-    },
-    "hero": {
-      "eyebrow": "Hostet Bitcoin-overvågning",
-      "title": "Canary Cloud",
-      "description": "Canary Cloud driver overvågningstjenesten for dig, hvis du ikke har en node, eller ikke vil køre Canary selv. Få e-mail- og SMS-advarsler plus ntfy-push. Den behøver aldrig dine private nøgler.",
-      "signUp": "Start gratis prøveperiode",
-      "demo": "Prøv demoen",
-      "selfHost": "Foretrækker du selvhosting? Installér Canary på din node",
-      "features": {
-        "email": "E-mailnotifikationer",
-        "sms": "SMS-notifikationer",
-        "noNode": "Ingen node at drive"
-      }
-    },
-    "about": {
-      "title": "Hvad er Canary Cloud?",
-      "what": "Canary Cloud er den hostede udgave af Canary Wallet, et overvågnings- og varslingssystem for bitcoin i kold opbevaring. Du tilføjer en watch-only-wallet som en output-deskriptor, en XPUB eller enkelte adresser, single-sig eller multisig, og Canary Cloud holder øje for dig og giver besked, når bitcoin går ind eller ud, når en transaktion bekræftes, og når saldoen krydser en grænse, du har sat.",
-      "whoTitle": "Hvem er det til?",
-      "who": "Canary Cloud er til dig, der har bitcoin i kold opbevaring, sjældent ser til den og vil vide det i samme øjeblik, den flyttes, men som ikke har en Bitcoin-node eller ikke vil køre Canary selv. Canary Wallet er gratis at selvhoste på Umbrel, Start9 eller myNode; Canary Cloud er den samme overvågning som abonnement, med e-mail- og SMS-varsler ud over ntfy-push.",
-      "howTitle": "Hvordan virker det?",
-      "how": "Opret en konto med e-mailadresse og adgangskode, tilføj de watch-only-oplysninger, du eksporterer fra din wallet (Sparrow, BlueWallet, Electrum, ColdCard, Ledger, Trezor og flere, med trin-for-trin-vejledning til hver), og vælg, hvor varslerne skal hen: e-mail, SMS eller ntfy-push. Canary Cloud synkroniserer hver wallet med et fast interval, som planen bestemmer. Den beder aldrig om en seed-frase eller en privat nøgle og kan derfor hverken signere transaktioner eller bruge dine midler.",
-      "costTitle": "Hvad koster det?",
-      "cost": "Canary Cloud har to planer, Personal og Team, som faktureres månedligt eller årligt i amerikanske dollars plus eventuelle afgifter. Begge har 30 dages gratis prøveperiode uden kreditkort.",
-      "planCost": "{plan} ({description}): {monthly} om måneden eller {yearly} om året. {wallets}, {contacts}, {sync}.",
-      "monthlyOffer": "{plan}, faktureret månedligt",
-      "yearlyOffer": "{plan}, faktureret årligt"
-    },
-    "pricing": {
-      "title": "Canary Cloud-abonnementer",
-      "description": "De eksisterende hostede abonnementer, grænser, betaling og tilmeldingsflow.",
-      "trial": "Cloud-abonnementer inkluderer 30 dages gratis prøveperiode. Intet kreditkort nødvendigt."
-    },
-    "final": {
-      "title": "Klar til hostet overvågning?",
-      "description": "Opret en konto, prøv demoen, eller log ind på en eksisterende Canary Cloud-konto.",
-      "signUp": "Tilmeld dig",
-      "demo": "Prøv demoen",
-      "signIn": "Log ind"
-    },
-    "footer": {
-      "selfHost": "Host Canary selv i stedet"
-    },
-    "faq": {
-      "title": "Spørgsmål om privatliv",
-      "description": "Hostet overvågning har brug for wallet-data med læseadgang for at virke. Dette er de vigtige detaljer.",
-      "items": {
-        "walletData": {
-          "question": "Hvilke wallet-data gemmer Canary Cloud?",
-          "answer": "Canary Cloud gemmer de descriptors, XPUB’er eller adresser, du leverer, herunder single-sig- og multisig-wallets."
-        },
-        "visibility": {
-          "question": "Kan Canary Cloud se wallet-aktivitet?",
-          "answer": "Ja. Den information med læseadgang kan afsløre wallet-adresser, saldi og transaktionshistorik."
-        },
-        "identity": {
-          "question": "Er wallet-data knyttet til min konto?",
-          "answer": "Din Canary-konto og dit abonnement kan knytte wallet-information til konto- og betalingsidentitet."
-        },
-        "privateKeys": {
-          "question": "Får Canary Cloud mine private nøgler?",
-          "answer": "Nej. Canary Cloud modtager aldrig private nøgler og kan ikke signere transaktioner eller bruge dine midler."
-        },
-        "selfHost": {
-          "question": "Undgår jeg disse afvejninger ved at selvhoste?",
-          "answer": "Ja. Selvhostet Canary kører på din egen Bitcoin-node eller server, så wallet-oplysningerne bliver hos dig. Det er gratis, med varsler via ntfy, Nostr, webhook og Telegram, men uden e-mail- og SMS-varslerne i Canary Cloud."
-        }
-      }
-    }
-  },
-  "privatePage": {
-    "name": "Canary Private",
-    "nav": "Private",
-    "tagline": "Din egen Bitcoin-node. Hostet for dig.",
-    "description": "En dedikeret Canary-instans og fuld Bitcoin-node på din egen hostingkonto med personlig opstartshjælp og løbende support til vedligeholdelse og opgraderinger.",
-    "price": "Fra {price}/måned",
-    "terms": "Hosting inkluderet. Engangsopsætning prissættes særskilt. Eventuelle skatter og afgifter tillægges.",
-    "availability": "Tilgængelig efter aftale. Vi aftaler opsætning, adgangskontrol og vedligeholdelse før aktivering.",
-    "contact": "Kontakt os",
-    "learnMore": "Udforsk Canary Private",
-    "audience": "Til enkeltpersoner med betydelige midler i kold opbevaring, familieforvaltere og små Bitcoin-reserver i virksomheder.",
-    "benefitsTitle": "En opsætning tilpasset dig",
-    "benefits": {
-      "monitoring": {
-        "title": "Dedikeret overvågning",
-        "description": "Den foreslåede opsætning kører Canary og Bitcoin-backenden sammen uden at forespørge Canarys delte Electrum-tjeneste."
-      },
-      "control": {
-        "title": "Kunden har kontrollen",
-        "description": "Du ejer hostingkontoen. Vi aftaler adgang og opgraderinger før opsætning."
-      },
-      "service": {
-        "title": "Personlig service",
-        "description": "Personlig opstartshjælp og løbende support med omfanget bekræftet i dit tilbud."
-      },
-      "watchOnly": {
-        "title": "Kun overvågning",
-        "description": "Canary overvåger dine wallets uden at behøve seed-fraser eller private nøgler."
-      }
-    },
-    "stepsTitle": "Sådan fungerer det",
-    "steps": {
-      "needs": {
-        "title": "Fortæl os, hvad du har brug for",
-        "description": "Beskriv dine overvågningsbehov og den hjælp, du søger."
-      },
-      "quote": {
-        "title": "Aftal opsætning og tilbud",
-        "description": "Sammen afklarer vi hosting, adgangskontrol, vedligeholdelse og pris."
-      },
-      "setup": {
-        "title": "Opsæt din instans",
-        "description": "Når vilkårene er aftalt, hjælper vi dig med at få din dedikerede instans i gang."
-      }
-    },
-    "faqTitle": "Ofte stillede spørgsmål",
-    "faq": {
-      "cloud": {
-        "question": "Hvordan adskiller Canary Private sig fra Cloud?",
-        "answer": "Cloud tilbyder administreret overvågning på delt infrastruktur. Canary Private er en dedikeret Canary-instans og fuld Bitcoin-node på din egen hostingkonto med personlig opstartshjælp og support aftalt på forhånd."
-      },
-      "privacy": {
-        "question": "Hvem ejer hostingkontoen, og hvad betyder det for privatlivet?",
-        "answer": "Du ejer hostingkontoen. Den foreslåede opsætning bruger sin egen Bitcoin-backend i stedet for Canarys delte Electrum-tjeneste. Hosting- og notifikationsudbydere er fortsat en del af tillidsmodellen, og kontoejerskab fjerner ikke operatøradgang aftalt til opsætning og vedligeholdelse."
-      },
-      "maintenance": {
-        "question": "Hvordan håndteres vedligeholdelse og opgraderinger?",
-        "answer": "Vi aftaler adgangskontrol, ansvar for vedligeholdelse, opgraderinger og omfanget af løbende support før aktivering. Dit tilbud bekræfter, hvad der er inkluderet."
-      },
-      "pricing": {
-        "question": "Hvad koster det, og hvornår er det tilgængeligt?",
-        "answer": "Canary Private er tilgængelig efter aftale fra {price}/måned med hosting inkluderet. Et engangsgebyr for opsætning prissættes særskilt, og eventuelle skatter og afgifter tillægges. Vi bekræfter omfang, endelig pris og tilgængelighed før aktivering."
-      }
-    },
-    "form": {
-      "title": "Forespørg om Canary Private",
-      "description": "Fortæl kort om dine overvågningsbehov. Medtag ikke walletoplysninger, saldi, seed-fraser eller private nøgler.",
-      "placeholder": "Beskriv kort dine overvågningsbehov og den support, du søger.",
-      "success": "Tak for din forespørgsel. Vi har modtaget din besked og kontakter dig."
-    }
-  },
-  "supportPage": {
-    "title": "Supportadgang",
-    "description": "Slå én kunde op ad gangen. Adgangen udløber efter 15 minutter og logges.",
-    "emailLabel": "Kundens e-mail",
-    "reasonLabel": "Årsag",
-    "reasonPlaceholder": "Hvorfor du skal se denne konto",
-    "submit": "Åbn konto",
-    "endAccess": "Afslut adgang",
-    "activeTitle": "Viser {email}",
-    "expires": "Adgangen slutter {time}",
-    "empty": "Denne kunde har ingen tegnebøger.",
-    "readOnly": "Skrivebeskyttet"
   }
 }

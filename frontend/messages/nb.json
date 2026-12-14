@@ -15,8 +15,6 @@
     "back": "Tilbake",
     "next": "Neste",
     "submit": "Send",
-    "verify": "Verifiser",
-    "verifying": "Verifiserer...",
     "send": "Send",
     "sending": "Sender...",
     "retry": "Prøv igjen",
@@ -35,13 +33,10 @@
     "info": "Info",
     "savedSuccessfully": "Lagret!",
     "connectingToNetwork": "Kobler til nettverk...",
-    "emailPlaceholder": "din@epost.no",
-    "emailLabel": "E-post",
     "passwordLabel": "Passord",
     "name": "Navn",
     "new": "Ny",
-    "backToWallets": "Tilbake til lommebøker",
-    "backToSignIn": "Tilbake til innlogging"
+    "backToWallets": "Tilbake til lommebøker"
   },
   "errorBoundary": {
     "title": "Noe gikk galt",
@@ -50,43 +45,11 @@
     "reload": "Last på nytt"
   },
   "nav": {
-    "signIn": "Logg inn",
     "signOut": "Logg ut",
     "settings": "Innstillinger",
     "wallets": "Lommebøker",
     "addWallet": "Legg til lommebok",
-    "alreadyUser": "Allerede bruker? Logg inn",
-    "contact": "Kontakt",
-    "subscription": "Abonnement",
     "adminLabel": "Admin"
-  },
-  "contactPage": {
-    "title": "Kontakt",
-    "intro": {
-      "what": "Spørsmål og tilbakemeldinger om Canary Wallet og Canary Cloud er velkomne her: oppsett av en lommebok med lesetilgang, varsler som ikke kommer fram, abonnement og fakturering, eller noe annet om tjenesten.",
-      "reply": "Skriv inn e-postadressen svaret skal gå til, og beskriv hva du trenger i meldingen. Vi svarer på e-post.",
-      "github": "Feilrapporter og ønsker om ny funksjonalitet for den selvdriftede appen kan også meldes som saker i Canary-repoet på GitHub.",
-      "githubLink": "Opprett en sak på GitHub"
-    },
-    "form": {
-      "title": "Ta kontakt",
-      "description": "Har du et spørsmål eller tilbakemelding? Vi vil gjerne høre fra deg.",
-      "messageLabel": "Melding",
-      "messagePlaceholder": "Hvordan kan vi hjelpe deg?",
-      "characterCount": "{count}/{max} tegn",
-      "submit": "Send melding"
-    },
-    "validation": {
-      "emailRequired": "E-post er påkrevd",
-      "emailInvalid": "Vennligst skriv inn en gyldig e-postadresse",
-      "emailTooLong": "E-post må være mindre enn {max} tegn",
-      "messageRequired": "Melding er påkrevd",
-      "messageTooShort": "Melding må være minst {min} tegn",
-      "messageTooLong": "Melding må være mindre enn {max} tegn"
-    },
-    "errors": {
-      "sendFailed": "Kunne ikke sende melding"
-    }
   },
   "landing": {
     "nav": {
@@ -94,21 +57,17 @@
       "install": "Installer",
       "howItWorks": "Slik fungerer det",
       "features": "Funksjoner",
-      "cloud": "Sky",
-      "signIn": "Logg inn",
       "openMenu": "Åpne navigasjonsmenyen"
     },
     "hero": {
       "eyebrow": "Privat Bitcoin-overvåking",
       "title": "Få vite når bitcoinene dine beveger seg.",
-      "description": "Canary varsler deg når bitcoinene dine beveger seg, uten noen gang å trenge privatnøklene dine. Egen drift er Bitcoin-måten. Bruk Canary Cloud hvis du ikke har en node, eller ikke vil drifte den selv.",
-      "install": "Installer Canary",
-      "cloud": "Bruk Canary Cloud",
-      "demo": "Prøv demoen"
+      "description": "Canary varsler deg når bitcoinene dine beveger seg, uten noen gang å trenge privatnøklene dine. Egen drift er Bitcoin-måten.",
+      "install": "Installer Canary"
     },
     "install": {
       "title": "Installer på noden din",
-      "description": "Canary er gratis å drifte selv. Velg nodeplattform, bruk Canary Cloud, eller sett det opp fra kildekoden.",
+      "description": "Canary er gratis å drifte selv. Velg nodeplattform, eller sett det opp fra kildekoden.",
       "options": {
         "umbrel": {
           "description": "Installer fra Umbrel App Store"
@@ -119,10 +78,6 @@
         "mynode": {
           "description": "Tilgjengelig i myNode Marketplace"
         }
-      },
-      "cloud": {
-        "name": "Canary Cloud",
-        "description": "Ingen node? Få e-post- og SMS-varsler i stedet"
       },
       "manual": "Se kildekode og informasjon om manuelt oppsett på GitHub"
     },
@@ -140,11 +95,7 @@
         },
         "choice": {
           "title": "Velg varslinger",
-          "description": "Bruk ntfy, Nostr eller webhooks ut fra oppsettet og personvernbehovene dine."
-        },
-        "cloud": {
-          "title": "Ingen node nødvendig",
-          "description": "Canary Cloud er for dem som ikke kjører en node, eller ikke vil drifte Canary selv."
+          "description": "Bruk ntfy, Telegram, Nostr eller webhooks ut fra oppsettet og personvernbehovene dine."
         }
       }
     },
@@ -155,7 +106,7 @@
       "steps": {
         "install": {
           "title": "Installer Canary",
-          "description": "Legg til Canary fra markedsplassen til nodeplattformen din, eller følg det manuelle oppsettet med tilgjengelig kildekode. Bruk Canary Cloud hvis du ikke installerer på en node."
+          "description": "Legg til Canary fra markedsplassen til nodeplattformen din, eller følg det manuelle oppsettet med tilgjengelig kildekode."
         },
         "wallet": {
           "title": "Legg til lommebokinformasjon med lesetilgang",
@@ -163,7 +114,7 @@
         },
         "notifications": {
           "title": "Velg varslinger",
-          "description": "Konfigurer ntfy, Nostr eller webhooks, og bestem hvor varslene skal leveres."
+          "description": "Konfigurer ntfy, Telegram, Nostr eller webhooks, og bestem hvor varslene skal leveres."
         }
       }
     },
@@ -192,11 +143,11 @@
     "privacy": {
       "eyebrow": "Forstå grensene",
       "title": "Personvern handler om mer enn privatnøkler",
-      "description": "Egen drift reduserer hva du deler med Canary, men hver varslingsrute har sin egen eksponering.",
+      "description": "Canary kjører på infrastruktur du kontrollerer, men hver varslingsrute har sin egen eksponering.",
       "items": {
         "walletData": {
           "title": "Personvern for lommebokdata",
-          "description": "Ved egen drift lagrer Canary deskriptorer, XPUB-er, adresser, saldoer og transaksjonshistorikk på infrastruktur du kontrollerer. Et konfigurert varsel kan fortsatt sende utvalgte hendelsesdetaljer til varslingstjenesten."
+          "description": "Canary lagrer deskriptorer, XPUB-er, adresser, saldoer og transaksjonshistorikk på infrastruktur du kontrollerer. Et konfigurert varsel kan fortsatt sende utvalgte hendelsesdetaljer til varslingstjenesten."
         },
         "spendingKeys": {
           "title": "Sikre bruksnøkler",
@@ -204,19 +155,8 @@
         },
         "notifications": {
           "title": "Personvern for varslinger varierer",
-          "description": "Varslingstjenester kan se tilkoblingsmetadata og, avhengig av oppsettet, meldingsinnhold. ntfy-servere, Nostr-reléer og webhook-operatører ser ulik informasjon."
+          "description": "Varslingstjenester kan se tilkoblingsmetadata og, avhengig av oppsettet, meldingsinnhold. ntfy-servere, Telegram, Nostr-reléer og webhook-operatører ser ulik informasjon."
         }
-      }
-    },
-    "cloud": {
-      "eyebrow": "Driftet valg",
-      "title": "Har du ikke en node, eller vil du helst ikke drifte Canary selv?",
-      "description": "Canary Cloud kjører den samme overvåkingen med lesetilgang for deg, med e-post- og SMS-varsler som ikke er tilgjengelige når du drifter selv.",
-      "action": "Bruk Canary Cloud",
-      "features": {
-        "email": "E-postvarsler",
-        "sms": "SMS-varsler",
-        "noNode": "Ingen node å drifte"
       }
     },
     "faq": {
@@ -224,7 +164,7 @@
       "items": {
         "operation": {
           "question": "Hvor kjører Canary?",
-          "answer": "Den selvdriftede utgaven kjører på Bitcoin-noden eller serveren din og kobler til Bitcoin-infrastrukturen som er konfigurert der."
+          "answer": "Canary kjører på Bitcoin-noden eller serveren din og kobler til Bitcoin-infrastrukturen som er konfigurert der."
         },
         "privateKeys": {
           "question": "Trenger Canary privatnøklene mine?",
@@ -236,24 +176,18 @@
         },
         "methods": {
           "question": "Hvordan kan Canary varsle meg?",
-          "answer": "Selvdriftet Canary støtter ntfy, Nostr og webhooks. Canary Cloud legger til e-post og SMS, som ikke er tilgjengelig ved egen drift, og støtter også ntfy."
+          "answer": "Canary støtter ntfy, Nostr, Telegram og webhooks."
         },
         "privacy": {
           "question": "Er varslingene helt private?",
-          "answer": "Ingen varslingskanal er automatisk privat. ntfy-servere, Nostr-reléer og webhook-operatører eksponerer ulike tilkoblingsmetadata og kan motta meldingsinnhold avhengig av oppsettet."
-        },
-        "cloud": {
-          "question": "Hvordan skiller Canary Cloud seg?",
-          "answer": "Cloud er en betalt, driftet tjeneste for dem som ikke har en node eller ikke vil drifte Canary selv. Den inkluderer e-post- og SMS-varsler, lagrer lommebokdataene med lesetilgang du oppgir, og kan koble dem til konto- og betalingsidentitet, men mottar aldri privatnøkler og kan ikke bruke midler."
+          "answer": "Ingen varslingskanal er automatisk privat. ntfy-servere, Telegram, Nostr-reléer og webhook-operatører eksponerer ulike tilkoblingsmetadata og kan motta meldingsinnhold avhengig av oppsettet."
         }
       }
     },
     "final": {
       "title": "Sett en kanarifugl på bitcoinene dine.",
-      "description": "Drift selv på noden din, eller bruk Canary Cloud hvis du ikke vil drifte den selv.",
+      "description": "Gratis å drifte selv på din egen node. XPUB-ene dine forlater den aldri.",
       "install": "Installer Canary",
-      "cloud": "Bruk Canary Cloud",
-      "demo": "Prøv demoen",
       "donate": "Doner"
     },
     "footer": {
@@ -268,60 +202,7 @@
       "passwordPlaceholder": "Skriv inn passordet ditt",
       "submit": "Logg inn",
       "submitting": "Logger inn...",
-      "noAccount": "Har du ikke en konto? Registrer deg",
-      "forgotPassword": "Glemt passordet?",
-      "devMode": "Utviklingsmodus",
-      "loginFailed": "Innlogging mislyktes",
-      "authenticatorCode": "Autentiseringskode"
-    },
-    "signUp": {
-      "title": "Start din 30-dagers gratis prøveperiode",
-      "subtitle": "30 dager gratis, fortsett deretter med planen du velger",
-      "nameLabel": "Navn",
-      "namePlaceholder": "Skriv inn navnet ditt",
-      "passwordPlaceholder": "Velg et sterkt passord",
-      "passwordHint": "Passordet må være minst 6 tegn",
-      "marketingConsent": "Jeg vil gjerne motta e-poster om oppdateringer til tjenesten",
-      "submit": "Opprett konto",
-      "submitting": "Oppretter konto...",
-      "hasAccount": "Har du allerede en konto? Logg inn",
-      "registrationFailed": "Registrering mislyktes"
-    },
-    "signUpSuccess": {
-      "title": "Sjekk e-posten din",
-      "description": "Vi har sendt en verifiseringslenke til e-postadressen din. Klikk på lenken for å verifisere kontoen din.",
-      "didntReceive": "Mottok du ikke e-posten?",
-      "checkSpam": "Sjekk spam-mappen",
-      "resend": "Send verifiseringsmelding på nytt"
-    },
-    "forgotPassword": {
-      "title": "Glemt passordet?",
-      "subtitle": "Skriv inn e-postadressen din så sender vi deg en tilbakestillingslenke",
-      "submit": "Send tilbakestillingslenke",
-      "successTitle": "Sjekk e-posten din",
-      "successMessage": "Hvis det finnes en konto med den e-postadressen, vil du motta en tilbakestillingslenke."
-    },
-    "resetPassword": {
-      "title": "Tilbakestill passordet ditt",
-      "subtitle": "Skriv inn ditt nye passord nedenfor",
-      "passwordLabel": "Nytt passord",
-      "passwordPlaceholder": "Skriv inn ditt nye passord",
-      "confirmLabel": "Bekreft passord",
-      "confirmPlaceholder": "Bekreft ditt nye passord",
-      "submit": "Tilbakestill passord",
-      "submitting": "Tilbakestiller...",
-      "passwordMismatch": "Passordene samsvarer ikke",
-      "successTitle": "Passord tilbakestilt",
-      "successMessage": "Passordet ditt er tilbakestilt. Du kan nå logge inn.",
-      "invalidToken": "Ugyldig eller utløpt tilbakestillingslenke"
-    },
-    "verifyEmail": {
-      "verifying": "Verifiserer e-posten din...",
-      "successTitle": "E-post verifisert",
-      "successMessage": "E-posten din er verifisert. Du kan nå logge inn.",
-      "errorTitle": "Verifisering mislyktes",
-      "invalidToken": "Ugyldig eller utløpt verifiseringslenke",
-      "signIn": "Logg inn"
+      "loginFailed": "Innlogging mislyktes"
     }
   },
   "settings": {
@@ -535,25 +416,7 @@
   "wallets": {
     "title": "Lommebøker",
     "summary": "Sporer {count} {count, plural, one {lommebok} other {lommebøker}} med en total saldo på {balance}",
-    "usage": {
-      "wallets": "{count} av {limit} lommebøker brukt",
-      "contacts": "{count} av {limit} kontakter brukt"
-    },
     "onboarding": {
-      "trial": {
-        "title": "Klar til å starte prøveperioden",
-        "titleWithName": "Klar til å starte prøveperioden, {name}?",
-        "description": "Legg til din første lommebok for å aktivere din <highlight>30-dagers Team-prøveperiode</highlight>. Du får umiddelbar tilgang til alle funksjoner inkludert sanntidssynkronisering, ubegrensede varsler og prioritert støtte.",
-        "whatYouGet": "Dette får du:",
-        "features": {
-          "wallets": "5 lommebøker med 2-minutters synk",
-          "contacts": "5 kontakter per lommebok",
-          "emailSms": "E-post- og SMS-varsler",
-          "push": "Push-varsler via ntfy"
-        },
-        "button": "Legg til din første lommebok og start prøveperioden",
-        "note": "Prøveperioden starter når du legger til lommeboken"
-      },
       "simple": {
         "title": "Legg til din første lommebok",
         "description": "Legg til en lommebokdeskriptor for å begynne å overvåke dine Bitcoin-transaksjoner.",
@@ -582,9 +445,6 @@
       "stuck": "Synkronisering står fast",
       "stuckDescription": "Slett og legg til igjen hvis synkronisering står fast.",
       "lastSynced": "Sist synkronisert {time}",
-      "inactive": "Inaktiv",
-      "inactiveExpired": "Abonnementet ditt har utgått - lommeboken synkroniseres ikke automatisk",
-      "inactiveTierLimit": "Denne lommeboken overstiger abonnementsgrensene dine og synkroniseres ikke automatisk",
       "balance": "Saldo",
       "lastActivity": "Siste aktivitet: {date}",
       "noRecentActivity": "Ingen nylig aktivitet",
@@ -722,12 +582,7 @@
             "Kopier XPUB-strengen"
           ]
         }
-      },
-      "limitReached": {
-        "title": "Lommebokgrense nådd",
-        "description": "Du har nådd grensen på {count} {count, plural, one {lommebok} other {lommebøker}} for {tier}-planen din. Oppgrader for å legge til flere lommebøker."
-      },
-      "checkoutError": "Kunne ikke starte betaling. Prøv igjen."
+      }
     },
     "detail": {
       "balance": "Saldo",
@@ -779,13 +634,6 @@
       "stuck": {
         "title": "Lommeboksynkronisering ser ut til å stå fast",
         "description": "{name} har ventet på første synkronisering i mer enn 10 minutter. Du kan slette denne lommeboken og legge den til igjen."
-      },
-      "inactive": {
-        "title": "Lommebok inaktiv",
-        "descriptionExpired": "Abonnementet ditt har utløpt - lommeboken synkroniseres ikke automatisk.",
-        "descriptionTierLimit": "Denne lommeboken overskrider grensene for abonnementsnivået ditt og synkroniseres ikke automatisk.",
-        "outdatedWarning": "Transaksjonshistorikk og saldo som vises kan være utdatert.",
-        "upgradePlan": "Oppgrader plan"
       }
     },
     "delete": {
@@ -808,11 +656,6 @@
       "description": "Legg til kontakter for å motta varsler om denne lommeboken",
       "list": "Ingen kontakter lagt til ennå"
     },
-    "inactive": {
-      "badge": "Inaktiv",
-      "expired": "Abonnementet ditt har utløpt - kontakten vil ikke motta varsler",
-      "tierLimit": "Denne kontakten overskrider grensene for abonnementsnivået ditt og vil ikke motta varsler"
-    },
     "add": {
       "title": "Legg til ny kontakt",
       "description": "Sett opp en ny kontakt for å motta Bitcoin-transaksjonsvarsler.",
@@ -821,8 +664,6 @@
       "methodTitle": "Varslingsmetoder",
       "providers": {
         "ntfy": "ntfy-varsler",
-        "twilio": "SMS-varsler",
-        "email": "E-postvarsler",
         "nostr": "Nostr DM",
         "webhook": "JSON-webhook",
         "telegram": "Telegram"
@@ -833,12 +674,6 @@
         "topicPrivacyGenerated": "Du kan endre dette emnet. Vi har generert et navn som er vanskelig å gjette, slik at varslene dine forblir private. Velger du et eget, gjør det også vanskelig å gjette.",
         "topicPrivacyCustom": "Du kan endre dette emnet. Velg et navn som er vanskelig å gjette, slik at varslene dine forblir private.",
         "localServer": "lokal ntfy"
-      },
-      "sms": {
-        "phoneHint": "Inkluder landskode"
-      },
-      "email": {
-        "emailHint": "Skriv inn gyldig e-postadresse"
       },
       "submit": "Opprett kontakt",
       "submitting": "Behandler...",
@@ -882,44 +717,12 @@
       "description": "Er du sikker på at du vil slette denne kontakten? <bold>{name}</bold> vil ikke lenger motta varsler.",
       "failed": "Kunne ikke slette kontakt"
     },
-    "verification": {
-      "codeLabel": "Verifiseringskode",
-      "codePlaceholder": "Skriv inn 6-sifret kode",
-      "sendCode": "Verifiser",
-      "sendingCode": "Sender...",
-      "verify": "Verifiser",
-      "verifying": "Verifiserer...",
-      "resend": "Send på nytt",
-      "codeSentTo": "Kode sendt til {target}",
-      "expiresIn": "Utløper om {time}",
-      "expired": "Verifiseringskoden er utløpt. Prøv igjen.",
-      "expiredRequest": "Verifiseringskoden er utløpt. Be om ny kode.",
-      "invalid": "Ugyldig verifiseringskode. Prøv igjen.",
-      "smsVerified": "SMS verifisert",
-      "emailVerified": "E-post verifisert",
-      "smsRequired": "Telefonnummer kreves for SMS-verifisering",
-      "emailRequired": "E-postadresse kreves for e-postverifisering",
-      "enterCode": "Skriv inn verifiseringskoden",
-      "verifySmsFirst": "Verifiser SMS-koden før du lagrer kontakten",
-      "verifyNewSms": "Verifiser det nye telefonnummeret før du lagrer kontakten",
-      "verifyEmailFirst": "Verifiser e-postkoden før du lagrer kontakten",
-      "verifyNewEmail": "Verifiser den nye e-postadressen før du lagrer kontakten"
-    },
     "errors": {
       "nameRequired": "Kontaktnavn er påkrevd",
       "ntfyTopicRequired": "ntfy-emne er påkrevd",
-      "phoneRequired": "Telefonnummer er påkrevd",
-      "emailRequired": "E-postadresse er påkrevd",
       "nostrRecipientRequired": "Nostr-mottaker er påkrevd",
       "webhookUrlRequired": "Webhook-URL er påkrevd",
       "telegramChatIdRequired": "Telegram-chat-ID er påkrevd"
-    },
-    "wizard": {
-      "nameStep": "Kontaktnavn",
-      "methodStep": "Varslingsmetode",
-      "verificationStep": "Bekreft kontakt",
-      "next": "Neste",
-      "back": "Tilbake"
     }
   },
   "balanceAlerts": {
@@ -1049,184 +852,6 @@
     "importLabels": "Importer etiketter",
     "labelActionFailed": "Kunne ikke oppdatere transaksjonsetiketter. Prøv igjen."
   },
-  "billing": {
-    "title": "Abonnement",
-    "currentPlan": "Gjeldende plan",
-    "status": {
-      "active": "Aktiv",
-      "trialing": "Prøveperiode",
-      "canceled": "Kansellert",
-      "expired": "Utløpt"
-    },
-    "trial": {
-      "daysLeft": "{days} dager igjen",
-      "endsOn": "Prøveperioden slutter {date}"
-    },
-    "manage": "Administrer fakturering",
-    "upgrade": "Oppgrader",
-    "subscribe": "Abonner",
-    "plans": {
-      "personal": {
-        "name": "Personlig",
-        "description": "For individuelle Bitcoin-eiere",
-        "features": {
-          "wallets": "1 lommebok",
-          "contacts": "1 kontakt per lommebok",
-          "sync": "10-minutters synkronisering",
-          "notifications": "Alle varslingstyper"
-        }
-      },
-      "team": {
-        "name": "Team",
-        "description": "For Uncle Jims og familievoktere",
-        "features": {
-          "wallets": "5 lommebøker",
-          "contacts": "5 kontakter per lommebok",
-          "sync": "2-minutters synkronisering",
-          "notifications": "Alle varslingstyper"
-        }
-      },
-      "selfHosted": {
-        "name": "Selvhostet",
-        "description": "Kjør på din egen infrastruktur",
-        "features": {
-          "wallets": "Ubegrensede lommebøker",
-          "contacts": "Ubegrensede kontakter",
-          "sync": "Egendefinerte synkroniseringsintervaller",
-          "notifications": "ntfy push-varsler"
-        }
-      }
-    },
-    "features": {
-      "wallets": {
-        "label": "Bitcoin-lommebøker",
-        "selfhosted": "Ubegrensede lommebøker",
-        "personal": "1 lommebok",
-        "team": "5 lommebøker"
-      },
-      "contacts": {
-        "label": "Kontakter per lommebok",
-        "selfhosted": "Ubegrensede kontakter",
-        "personal": "1 kontakt",
-        "team": "5 kontakter per lommebok"
-      },
-      "sync": {
-        "label": "Synkroniseringsintervall",
-        "selfhosted": "Konfigurerbar synkroniseringstid",
-        "personal": "10 minutters synkronisering",
-        "team": "2 minutters synkronisering"
-      },
-      "trial": "30 dagers gratis prøveperiode",
-      "email": "E-postvarsler",
-      "sms": "SMS-varsler",
-      "push": "Push-varsler",
-      "balanceAlerts": "Egendefinerte saldovarsler",
-      "analysis": "Transaksjonsanalyse (RBF/CPFP)",
-      "ownNode": "Din egen Bitcoin-node",
-      "privacy": "Full personvern og kontroll",
-      "noSubscription": "Ingen abonnementsavgifter"
-    },
-    "perMonth": "/måned",
-    "perYear": "/år",
-    "saveYearly": "Spar {percent}% årlig",
-    "popular": "POPULÆR",
-    "currentPlanBadge": "GJELDENDE PLAN",
-    "trialPlanBadge": "PRØVEPERIODE",
-    "freeToSelfHost": "Gratis å selvhoste",
-    "plusTaxes": "Pluss gjeldende avgifter",
-    "changePlan": "Endre plan",
-    "subscribeTo": "Abonner på {plan}",
-    "upgradeTo": "Oppgrader til {plan}",
-    "startTrial": "Start 30-dagers gratis prøveperiode",
-    "loadingPricing": "Laster priser...",
-    "errorTitle": "Kunne ikke laste priser",
-    "errorDescription": "Vennligst oppdater siden eller prøv igjen senere.",
-    "selfHosted": {
-      "description": "Foretrekker du å selvhoste? Canary Wallet er gratis å kjøre på din egen infrastruktur med push-varsler via ntfy.",
-      "installUmbrel": "Installer på Umbrel",
-      "installStart9": "Installer på Start9",
-      "installMyNode": "Installer på myNode",
-      "viewGithub": "Se koden på GitHub",
-      "installPlatform": "Installer på {platform}"
-    }
-  },
-  "subscriptionPage": {
-    "title": "Abonnement",
-    "loading": "Laster faktureringsinformasjon...",
-    "notSignedIn": {
-      "message": "Du må være logget inn for å administrere abonnementet ditt.",
-      "signIn": "Logg inn"
-    },
-    "manageBilling": "Administrer fakturering",
-    "currentPlan": {
-      "title": "Nåværende plan",
-      "description": "Ditt aktive abonnement og bruk"
-    },
-    "alerts": {
-      "limitExceeded": {
-        "title": "Abonnementsgrense overskredet",
-        "description": "Du har {walletCount} lommebøker, men {tierName}-planen din tillater bare {maxWallets}. Overskytende lommebøker synkroniseres ikke automatisk, og noen kontakter kan være inaktive.",
-        "upgrade": "Oppgrader plan"
-      },
-      "pending": {
-        "title": "Prøveperiode ikke startet",
-        "description": "Din 30-dagers Team-prøveperiode begynner når du legger til din første lommebok. Ingen synkronisering er aktiv før da.",
-        "addWallet": "Legg til din første lommebok"
-      },
-      "cancelled": {
-        "title": "Abonnement kansellert",
-        "description": "Abonnementet ditt er kansellert. Du har tilgang til {date} ({daysRemaining} dager igjen).",
-        "reactivate": "Reaktiver abonnement"
-      },
-      "expired": {
-        "title": "Abonnement utløpt",
-        "description": "Abonnementet ditt har utløpt. Lommeboksynkronisering er fullstendig stoppet, men dataene dine er bevart.",
-        "reactivate": "Reaktiver abonnement"
-      },
-      "pastDue": {
-        "title": "Betaling mislyktes - Synkronisering stoppet",
-        "description": "Din siste betaling mislyktes og lommeboksynkronisering er stoppet umiddelbart. Oppdater betalingsmetoden din for å gjenoppta tjenesten.",
-        "updatePayment": "Oppdater betalingsmetode"
-      }
-    },
-    "badges": {
-      "trialDaysLeft": "Prøveperiode: {days} dager igjen",
-      "accessDaysLeft": "Tilgang til: {days} dager igjen"
-    },
-    "buttons": {
-      "subscribe": "Abonner",
-      "reactivate": "Reaktiver"
-    },
-    "usage": {
-      "wallets": "Lommebøker",
-      "contacts": "Kontakter",
-      "totalContactsAcrossWallets": "{count} totalt på tvers av lommebøker",
-      "contactLimitPerWallet": "Grense: {limit} per lommebok",
-      "overLimit": "(over grensen)",
-      "walletsInactive": "Noen lommebøker er inaktive",
-      "syncInterval": "Synkroniseringsintervall",
-      "features": "Funksjoner",
-      "featuresList": "SMS, Push, E-post, Transaksjonsanalyse"
-    },
-    "errors": {
-      "portalFailed": "Kunne ikke åpne faktureringshåndtering. Vennligst prøv igjen."
-    }
-  },
-  "upgrade": {
-    "title": "Oppgrader planen din",
-    "choosePlan": "Velg din plan",
-    "trialDescription": "Abonner i dag for å sikre at lommebokvarslingene dine fortsetter uavbrutt når prøveperioden avsluttes. Hold Bitcoin-en din sikker med kontinuerlig overvåking.",
-    "limitReachedDescription": "Du har nådd {limitType}-grensen på {limit} på {tierName}-planen. Sammenlign planer og oppgrader for å legge til flere.",
-    "currentUsage": "Nåværende bruk: {count} / {limit}",
-    "walletLimit": {
-      "title": "Lommebokgrense nådd",
-      "description": "Du har nådd maksimalt antall lommebøker for planen din. Oppgrader for å legge til flere lommebøker."
-    },
-    "contactLimit": {
-      "title": "Kontaktgrense nådd",
-      "description": "Du har nådd maksimalt antall kontakter for denne lommeboken. Oppgrader for å legge til flere kontakter."
-    }
-  },
   "errors": {
     "generic": "Noe gikk galt. Vennligst prøv igjen.",
     "network": "Nettverksfeil. Vennligst sjekk tilkoblingen din.",
@@ -1241,12 +866,7 @@
       "invalid_credentials": "Ugyldig e-post eller passord.",
       "invalid_self_hosted_password": "Feil passord.",
       "account_locked": "Kontoen er midlertidig låst på grunn av for mange mislykkede påloggingsforsøk. Vennligst prøv igjen senere.",
-      "email_not_verified": "E-post ikke verifisert. Vennligst sjekk e-posten din og klikk på verifiseringslenken.",
-      "invalid_verification_token": "Ugyldig eller utløpt verifiseringstoken.",
-      "invalid_reset_token": "Ugyldig eller utløpt token for tilbakestilling av passord.",
       "name_required": "Navn kan ikke være tomt.",
-      "message_too_short": "Meldingen må være minst 10 tegn.",
-      "message_too_long": "Meldingen må være under 5000 tegn.",
       "electrum_unavailable": "Electrum-serveren er utilgjengelig. Vennligst prøv igjen senere.",
       "network_mismatch": "Nøkkelen samsvarer ikke med serverens nettverk. Vennligst bruk riktig nøkkeltype.",
       "script_type_required": "Valg av skripttype er påkrevd for denne lommebokkonfigurasjonen.",
@@ -1254,7 +874,6 @@
       "invalid_descriptor": "Ugyldig descriptor. Sjekk formatet og prøv igjen.",
       "invalid_descriptor_not_multipath": "Descriptoren må inneholde mottaks- og vekselstier, for eksempel xpub.../<0;1>/*.",
       "invalid_descriptor_hardened_derivation": "Ugyldig descriptor: herdede kontostier må stå før xpub, for eksempel [fingerprint/84h/0h/0h]xpub.../<0;1>/*.",
-      "wallet_limit_reached": "Du har nådd maksimalt antall lommebøker for abonnementet ditt. Oppgrader for å legge til flere.",
       "wallet_not_found": "Lommebok ikke funnet.",
       "wallet_name_required": "Lommeboknavn kan ikke være tomt.",
       "wallet_already_exists": "Denne lommeboken er allerede lagt til. Be eieren om å legge deg til som kontakt.",
@@ -1262,18 +881,9 @@
       "access_denied": "Du har ikke tilgang til denne ressursen.",
       "invalid_request_origin": "Åpne Canary fra node-dashbordet og prøv igjen.",
       "missing_request_origin": "Åpne Canary fra node-dashbordet og prøv igjen.",
-      "contact_limit_reached": "Du har nådd maksimalt antall kontakter for denne lommeboken. Oppgrader for å legge til flere.",
-      "invalid_phone_number": "Ugyldig telefonnummer. Vennligst inkluder landskode (f.eks. +47...).",
-      "phone_not_verified": "Telefonnummeret må verifiseres før lagring.",
-      "email_not_verified_contact": "E-postadressen må verifiseres før lagring.",
       "no_notification_method": "Minst én varslingsmetode må oppgis.",
       "duplicate_notification_targets": "Dette varslingsmålet er allerede i bruk for denne lommeboken.",
       "contact_not_found": "Kontakt ikke funnet.",
-      "duplicate_phone_number": "Dette telefonnummeret er allerede i bruk for denne lommeboken.",
-      "duplicate_email_address": "Denne e-postadressen er allerede i bruk for denne lommeboken.",
-      "verification_rate_limit": "For mange verifiseringsforsøk. Vennligst prøv igjen senere.",
-      "no_pending_verification": "Ingen ventende verifisering funnet. Vennligst be om en ny kode.",
-      "verification_input_required": "Enten telefonnummer eller e-postadresse må oppgis.",
       "invalid_threshold_config": "Nøyaktig én terskeltype må oppgis: enten BTC eller fiat.",
       "negative_btc_threshold": "Terskelbeløpet må være positivt.",
       "below_zero_alert": "Kan ikke opprette varsel for «under 0» — saldoen kan ikke gå under null.",
@@ -1281,17 +891,12 @@
       "alert_would_trigger_immediately": "Dette varselet ville utløses umiddelbart basert på gjeldende saldo. Prøv en annen terskel eller varseltype.",
       "unsupported_currency": "Valutaen støttes ikke.",
       "alert_not_found": "Saldovarsel ikke funnet.",
-      "invalid_subscription_tier": "Ugyldig abonnementsnivå.",
-      "no_stripe_customer": "Ingen Stripe-kunde funnet. Vennligst opprett et abonnement først.",
-      "demo_read_only": "Demokontoen er skrivebeskyttet. Registrer deg for å opprette din egen lommebok.",
       "user_not_found": "Bruker ikke funnet.",
       "negative_fiat_threshold": "Fiat-terskelbeløpet må være positivt.",
       "fiat_amount_too_small": "Fiat-beløpet er for lite til å konvertere til satoshier.",
       "invalid_ntfy_topic": "Ugyldig ntfy-emne. Bruk bare bokstaver, tall, bindestreker og understreker.",
       "invalid_nostr_recipient": "Ugyldig Nostr-mottaker. Skriv inn en npub eller offentlig nøkkel i hex.",
-      "nostr_self_hosted_only": "Nostr-varsler er bare tilgjengelige i selvhostet modus.",
       "invalid_webhook_url": "Ugyldig webhook-URL. Bruk en absolutt HTTP- eller HTTPS-URL uten brukerinformasjon eller fragment.",
-      "webhook_self_hosted_only": "Webhook-varsler er bare tilgjengelige i selvhostet modus.",
       "nostr_discovery_failed": "Kunne ikke koble til Nostr-oppdagelsesreléer. Sjekk nettverkstilkoblingen og prøv igjen.",
       "nostr_inbox_discovery_timeout": "Fant ikke mottakerens reléer for Nostr-DM-innboks innen tidsfristen.",
       "nostr_inbox_connect_failed": "Kunne ikke koble til mottakerens reléer for Nostr-DM-innboks.",
@@ -1302,20 +907,8 @@
       "nostr_auth_failed": "Et Nostr-innboksrelé avviste autentisering. Sjekk at mottakerens DM-relé-URL samsvarer med reléets oppgitte adresse.",
       "nostr_nip04_failed": "Kunne ikke sende eldre NIP-04-Nostr-DM. Sjekk relétilkoblingen og prøv igjen.",
       "nostr_onion_socks_required": "Mottakerens Nostr-innboks bruker .onion-reléer. Sett CANARY_NOSTR_SOCKS_PROXY til en lokal Tor SOCKS-port, vanligvis 127.0.0.1:9050.",
-      "admin_mfa_required": "Skriv inn autentiseringskoden for å logge inn.",
-      "admin_mfa_invalid": "Bekreftelsen mislyktes. Prøv en ny kode eller kontakt driftsansvarlig.",
-      "admin_mfa_rate_limited": "For mange kodeforsøk. Prøv igjen om fem minutter.",
-      "admin_reauthentication_required": "Logg inn på nytt med passord og autentiseringskode.",
-      "admin_wallets_unsupported": "Sky-administratorer kan ikke legge til lommebøker. Bruk supporttilgang for å se en kundekonto.",
-      "support_target_not_found": "Ingen kunde matcher den e-postadressen.",
-      "support_target_invalid": "Supporttilgang gjelder bare kundekontoer.",
-      "support_reason_required": "Beskriv hvorfor du trenger denne tilgangen.",
-      "support_reason_too_long": "Årsaken kan være maks 280 tegn.",
-      "support_access_rate_limited": "For mange oppslag. Prøv igjen om noen minutter.",
       "invalid_telegram_chat_id": "Ugyldig Telegram-chat-ID. Skriv inn et numerisk chat-ID eller et @brukernavn.",
-      "telegram_not_configured": "Telegram-varsler er ikke konfigurert på denne serveren.",
-      "telegram_test_self_hosted_only": "Telegram-testmeldinger er bare tilgjengelige i selvhostet modus.",
-      "telegram_self_hosted_only": "Telegram-varsler er bare tilgjengelige i selvhostet modus."
+      "telegram_not_configured": "Telegram-varsler er ikke konfigurert på denne serveren."
     }
   },
   "footer": {
@@ -1324,58 +917,6 @@
     "version": "Versjon {version}",
     "blockInfo": "Blokk {height}",
     "donations": "Donasjoner"
-  },
-  "subscriptionSuccess": {
-    "loading": "Laster betalingsdetaljer...",
-    "errorTitle": "Betalingsstatus ukjent",
-    "errorDescription": "Vi kunne ikke bekrefte betalingsstatusen din. Vennligst sjekk e-posten din for bekreftelse eller kontakt support.",
-    "viewSubscription": "Se abonnement",
-    "goToWallets": "Gå til lommebøker",
-    "titleSuccess": "Betaling vellykket!",
-    "titleProcessing": "Behandler betaling",
-    "descriptionSuccess": "Abonnementet ditt har blitt oppdatert.",
-    "descriptionProcessing": "Betalingen din blir behandlet. Dette kan ta noen minutter.",
-    "plan": "Plan",
-    "yearly": "(Årlig)",
-    "monthly": "(Månedlig)",
-    "amountPaid": "Betalt beløp",
-    "perYear": "/år",
-    "perMonth": "/måned",
-    "status": "Status",
-    "statusActive": "Aktiv",
-    "statusProcessing": "Behandler",
-    "whatsNext": "Hva skjer nå?",
-    "activated": "Abonnementet ditt har blitt aktivert",
-    "accessFeatures": "Du har nå tilgang til {tierName}-funksjoner",
-    "receiptSent": "En kvittering har blitt sendt til e-posten din",
-    "savingYearly": "Du sparer {percent}% med årlig fakturering",
-    "startUsing": "Begynn å bruke planen din",
-    "manageSubscription": "Administrer abonnement",
-    "supportMessage": "Trenger du hjelp? Kontakt oss på <link>{email}</link>",
-    "unknownPlan": "Ukjent"
-  },
-  "subscriptionCancel": {
-    "title": "Betaling avbrutt",
-    "description": "Du avbrøt betalingsprosessen. Ingen belastninger er gjort på kontoen din.",
-    "whatHappenedTitle": "Hva skjedde?",
-    "whatHappenedDescription": "Du lukket betalingsvinduet eller klikket på tilbake-knappen under betalingen. Abonnementet ditt forblir uendret, og ingen betaling ble behandlet.",
-    "optionsTitle": "Hva ønsker du å gjøre?",
-    "tryAgain": "Prøv igjen",
-    "continueCurrent": "Fortsett med nåværende abonnement",
-    "contactSupport": "Kontakt brukerstøtte",
-    "mailtoSubject": "Spørsmål om fakturering",
-    "mailtoBody": "Hei, jeg prøvde å oppgradere abonnementet mitt, men avbrøt betalingen. Kan dere hjelpe meg med...",
-    "helpTitle": "Trenger du hjelp til å velge et abonnement?",
-    "personalDescription": "<strong>{planName}:</strong> Perfekt for enkeltbrukere som administrerer sin egen Bitcoin",
-    "teamDescription": "<strong>{planName}:</strong> Flott for familievogtere som administrerer flere lommebøker",
-    "supportQuestion": "Spørsmål om våre abonnementer? Vi er her for å hjelpe!",
-    "supportEmail": "Send oss en e-post på <link>{email}</link>"
-  },
-  "demoBanner": {
-    "title": "Demomodus",
-    "description": "Du ser på en skrivebeskyttet demo-lommebok. Alle funksjoner er kun for visning.",
-    "signUp": "Registrer deg for å opprette din egen lommebok",
-    "dismiss": "Lukk banner"
   },
   "donation": {
     "title": "Støtt Canary Wallet",
@@ -1392,7 +933,7 @@
       "whatTitle": "Hva Canary Wallet er",
       "what": "Canary Wallet er et overvåkings- og varslingssystem for bitcoin i kald lagring. Det følger med på lommebøkene dine med informasjon med lesetilgang (deskriptorer, XPUB-er eller adresser) og varsler deg i samme øyeblikk myntene dine flyttes, uten noen gang å trenge privatnøklene dine. Det er gratis å drifte selv på Umbrel, Start9 eller myNode, og kildekoden er tilgjengelig på GitHub under Elastic License 2.0.",
       "whyTitle": "Hva donasjoner støtter",
-      "why": "Selvdriftet Canary Wallet har ingen abonnementsavgift. Donasjoner finansierer videre utvikling og vedlikehold av Canary Wallet, slik at det kan forbli gratis å drifte selv.",
+      "why": "Canary Wallet har ingen abonnementsavgift. Donasjoner finansierer videre utvikling og vedlikehold av Canary Wallet, slik at det kan forbli gratis å drifte selv.",
       "howTitle": "Slik fungerer en donasjon",
       "how": "Velg en engangsdonasjon på valgfritt beløp eller løpende støtte på $5 i måneden. Knappen åpner en BTCPay Server-betaling i en ny fane, der du betaler med bitcoin on-chain eller over Lightning. Betalingsløsningen for faste bidrag ber om en e-postadresse, som brukes til kvitteringer og til å administrere donasjonen. Donasjoner blir aldri koblet til en Canary Wallet-konto."
     },
@@ -1713,163 +1254,5 @@
       "equals": "lik",
       "below": "under"
     }
-  },
-  "cloudPage": {
-    "nav": {
-      "label": "Navigasjon for skysiden",
-      "demo": "Demo",
-      "signIn": "Logg inn"
-    },
-    "hero": {
-      "eyebrow": "Driftet Bitcoin-overvåking",
-      "title": "Canary Cloud",
-      "description": "Canary Cloud kjører overvåkingstjenesten for deg hvis du ikke har en node, eller ikke vil drifte Canary selv. Få e-post- og SMS-varsler, pluss ntfy-push. Den trenger aldri privatnøklene dine.",
-      "signUp": "Start gratis prøveperiode",
-      "demo": "Prøv demoen",
-      "selfHost": "Foretrekker du egen drift? Installer Canary på noden din",
-      "features": {
-        "email": "E-postvarsler",
-        "sms": "SMS-varsler",
-        "noNode": "Ingen node å drifte"
-      }
-    },
-    "about": {
-      "title": "Hva er Canary Cloud?",
-      "what": "Canary Cloud er den driftede utgaven av Canary Wallet, et overvåkings- og varslingssystem for bitcoin i kald lagring. Du legger til en lommebok med lesetilgang som en output-deskriptor, en XPUB eller enkeltadresser, enkeltnøkkel eller multisig, og Canary Cloud følger med for deg og varsler når bitcoin går inn eller ut, når en transaksjon bekreftes, og når saldoen krysser en grense du har satt.",
-      "whoTitle": "Hvem er det for?",
-      "who": "Canary Cloud er for deg som har bitcoin i kald lagring, sjelden ser til den og vil vite det i samme øyeblikk den flyttes, men som ikke har en Bitcoin-node eller ikke vil drifte Canary selv. Canary Wallet er gratis å drifte selv på Umbrel, Start9 eller myNode; Canary Cloud er den samme overvåkingen som abonnement, med e-post- og SMS-varsler i tillegg til ntfy-push.",
-      "howTitle": "Hvordan fungerer det?",
-      "how": "Opprett en konto med e-postadresse og passord, legg til informasjonen med lesetilgang som du eksporterer fra lommeboken din (Sparrow, BlueWallet, Electrum, ColdCard, Ledger, Trezor og flere, med trinnvis veiledning for hver), og velg hvor varslene skal gå: e-post, SMS eller ntfy-push. Canary Cloud synkroniserer hver lommebok med et fast intervall som planen bestemmer. Den ber aldri om seed-fraser eller privatnøkler, og kan derfor verken signere transaksjoner eller bruke midlene dine.",
-      "costTitle": "Hva koster det?",
-      "cost": "Canary Cloud har to planer, Personal og Team, som faktureres månedlig eller årlig i amerikanske dollar pluss eventuelle avgifter. Begge har 30 dagers gratis prøveperiode uten kredittkort.",
-      "planCost": "{plan} ({description}): {monthly} i måneden eller {yearly} i året. {wallets}, {contacts}, {sync}.",
-      "monthlyOffer": "{plan}, fakturert månedlig",
-      "yearlyOffer": "{plan}, fakturert årlig"
-    },
-    "pricing": {
-      "title": "Canary Cloud-abonnementer",
-      "description": "De eksisterende driftede abonnementene, grensene, betalingen og registreringsflyten.",
-      "trial": "Skyabonnementer inkluderer 30 dagers gratis prøveperiode. Kredittkort er ikke nødvendig."
-    },
-    "final": {
-      "title": "Klar for driftet overvåking?",
-      "description": "Opprett en konto, prøv demoen, eller logg inn på en eksisterende Canary Cloud-konto.",
-      "signUp": "Registrer deg",
-      "demo": "Prøv demoen",
-      "signIn": "Logg inn"
-    },
-    "footer": {
-      "selfHost": "Drift Canary selv i stedet"
-    },
-    "faq": {
-      "title": "Spørsmål om personvern",
-      "description": "Driftet overvåking trenger lommebokdata med lesetilgang for å gjøre jobben. Dette er de viktige detaljene.",
-      "items": {
-        "walletData": {
-          "question": "Hvilke lommebokdata lagrer Canary Cloud?",
-          "answer": "Canary Cloud lagrer deskriptorene, XPUB-ene eller adressene du oppgir, inkludert enkeltnøkkel- og multisig-lommebøker."
-        },
-        "visibility": {
-          "question": "Kan Canary Cloud se lommebokaktivitet?",
-          "answer": "Ja. Denne informasjonen med lesetilgang kan avsløre lommebokadresser, saldoer og transaksjonshistorikk."
-        },
-        "identity": {
-          "question": "Er lommebokdata knyttet til kontoen min?",
-          "answer": "Canary-kontoen og abonnementet kan koble lommebokinformasjon til konto- og betalingsidentiteten din."
-        },
-        "privateKeys": {
-          "question": "Får Canary Cloud privatnøklene mine?",
-          "answer": "Nei. Canary Cloud mottar aldri privatnøkler og kan ikke signere transaksjoner eller bruke midlene dine."
-        },
-        "selfHost": {
-          "question": "Unngår jeg disse avveiningene ved å drifte selv?",
-          "answer": "Ja. Selvdriftet Canary kjører på din egen Bitcoin-node eller server, så lommebokinformasjonen blir hos deg. Det er gratis, med varsler via ntfy, Nostr, webhook og Telegram, men uten e-post- og SMS-varslene i Canary Cloud."
-        }
-      }
-    }
-  },
-  "privatePage": {
-    "name": "Canary Private",
-    "nav": "Private",
-    "tagline": "Din egen Bitcoin-node. Driftet for deg.",
-    "description": "En dedikert Canary-instans og full Bitcoin-node i din egen hostingkonto, med personlig oppstartshjelp og løpende støtte for vedlikehold og oppgraderinger.",
-    "price": "Fra {price}/måned",
-    "terms": "Hosting inkludert. Engangsoppsett prises separat. Eventuelle avgifter kommer i tillegg.",
-    "availability": "Tilgjengelig etter avtale. Vi avtaler oppsett, tilgangskontroller og vedlikehold før aktivering.",
-    "contact": "Kontakt oss",
-    "learnMore": "Utforsk Canary Private",
-    "audience": "For enkeltpersoner med betydelige verdier i kaldlagring, familieforvaltere og små Bitcoin-beholdninger i virksomheter.",
-    "benefitsTitle": "Et oppsett tilpasset deg",
-    "benefits": {
-      "monitoring": {
-        "title": "Dedikert overvåking",
-        "description": "Det foreslåtte oppsettet kjører Canary og Bitcoin-tjenesten sammen, uten å spørre Canarys delte Electrum-tjeneste."
-      },
-      "control": {
-        "title": "Kunden har kontroll",
-        "description": "Du eier hostingkontoen. Vi avtaler tilgang og oppgraderinger før oppsett."
-      },
-      "service": {
-        "title": "Personlig service",
-        "description": "Personlig oppstartshjelp og løpende støtte, med omfang bekreftet i tilbudet."
-      },
-      "watchOnly": {
-        "title": "Kun overvåking",
-        "description": "Canary overvåker lommebøkene dine uten å trenge gjenopprettingsfraser eller private nøkler."
-      }
-    },
-    "stepsTitle": "Slik fungerer det",
-    "steps": {
-      "needs": {
-        "title": "Fortell oss hva du trenger",
-        "description": "Beskriv overvåkingsbehovene dine og hva slags hjelp du ønsker."
-      },
-      "quote": {
-        "title": "Avtal oppsett og pris",
-        "description": "Sammen avklarer vi hosting, tilgangskontroller, vedlikehold og pris."
-      },
-      "setup": {
-        "title": "Sett opp instansen din",
-        "description": "Når vilkårene er avtalt, hjelper vi deg med å få den dedikerte instansen i gang."
-      }
-    },
-    "faqTitle": "Ofte stilte spørsmål",
-    "faq": {
-      "cloud": {
-        "question": "Hvordan skiller Canary Private seg fra Cloud?",
-        "answer": "Cloud tilbyr administrert overvåking på delt infrastruktur. Canary Private er en dedikert Canary-instans og full Bitcoin-node i din egen hostingkonto, med personlig oppstartshjelp og støtte avtalt på forhånd."
-      },
-      "privacy": {
-        "question": "Hvem eier hostingkontoen, og hva betyr det for personvernet?",
-        "answer": "Du eier hostingkontoen. Det foreslåtte oppsettet bruker sin egen Bitcoin-tjeneste i stedet for Canarys delte Electrum-tjeneste. Hosting- og varslingsleverandører er fortsatt en del av tillitsmodellen, og kontoeierskap fjerner ikke operatørtilgang som er avtalt for oppsett og vedlikehold."
-      },
-      "maintenance": {
-        "question": "Hvordan håndteres vedlikehold og oppgraderinger?",
-        "answer": "Vi avtaler tilgangskontroller, vedlikeholdsansvar, oppgraderinger og omfanget av løpende støtte før aktivering. Tilbudet bekrefter hva som er inkludert."
-      },
-      "pricing": {
-        "question": "Hva koster det, og når er det tilgjengelig?",
-        "answer": "Canary Private er tilgjengelig etter avtale fra {price}/måned, med hosting inkludert. Et engangsgebyr for oppsett prises separat, og eventuelle avgifter kommer i tillegg. Vi bekrefter omfang, endelig pris og tilgjengelighet før aktivering."
-      }
-    },
-    "form": {
-      "title": "Send en forespørsel om Canary Private",
-      "description": "Fortell kort om overvåkingsbehovene dine. Ikke inkluder lommebokdetaljer, saldoer, gjenopprettingsfraser eller private nøkler.",
-      "placeholder": "Beskriv kort overvåkingsbehovene dine og støtten du ønsker.",
-      "success": "Takk for forespørselen. Vi har mottatt meldingen din og tar kontakt."
-    }
-  },
-  "supportPage": {
-    "title": "Supporttilgang",
-    "description": "Slå opp én kunde om gangen. Tilgangen varer i 15 minutter og blir loggført.",
-    "emailLabel": "Kundens e-post",
-    "reasonLabel": "Årsak",
-    "reasonPlaceholder": "Hvorfor du trenger å se denne kontoen",
-    "submit": "Åpne konto",
-    "endAccess": "Avslutt tilgang",
-    "activeTitle": "Viser {email}",
-    "expires": "Tilgangen slutter {time}",
-    "empty": "Denne kunden har ingen lommebøker.",
-    "readOnly": "Skrivebeskyttet"
   }
 }

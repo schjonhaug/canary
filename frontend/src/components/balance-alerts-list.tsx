@@ -24,7 +24,6 @@ import {
   getBtcPlaceholder,
   getTranslatedApiError
 } from "@/lib/utils"
-import { useAuth } from "@/contexts/auth-context"
 import { useTranslations } from "next-intl"
 import { useFormatters } from "@/hooks/useFormatters"
 
@@ -58,7 +57,6 @@ export function BalanceAlertsList({
   walletChecksum,
   balanceAlerts
 }: BalanceAlertsListProps) {
-  const { user, isCloudMode } = useAuth()
   const t = useTranslations('balanceAlerts')
   const tCommon = useTranslations('common')
   const tApiErrors = useTranslations('errors.api')
@@ -234,7 +232,7 @@ export function BalanceAlertsList({
       <div>
         <div className="flex items-center justify-between mb-2">
           <h4 className="text-sm font-medium text-muted-foreground">{t('title')}</h4>
-          {!showCreateForm && !(isCloudMode && (user?.is_admin || user?.is_demo)) && (
+          {!showCreateForm && (
             <Button
               variant="ghost"
               size="sm"
@@ -274,20 +272,18 @@ export function BalanceAlertsList({
                       </div>
                     </div>
 
-                    {!(isCloudMode && (user?.is_admin || user?.is_demo)) && (
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeleteAlert(alert.id)}
-                          className="h-5 w-5 p-0 text-muted-foreground hover:text-red-600"
-                          title={t('deleteAlert')}
-                          aria-label={t('deleteAlert')}
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    )}
+                    <div className="flex items-center gap-1 flex-shrink-0">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleDeleteAlert(alert.id)}
+                        className="h-5 w-5 p-0 text-muted-foreground hover:text-red-600"
+                        title={t('deleteAlert')}
+                        aria-label={t('deleteAlert')}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
               )

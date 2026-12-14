@@ -1,9 +1,10 @@
-import { parsePhoneNumberFromString } from "libphonenumber-js"
-
-import type {
-  BalanceAlert,
-  Contact,
-  NotificationContentFields,
+import {
+  isNotificationProvider,
+  type BalanceAlert,
+  type Contact,
+  type NotificationContentFields,
+  type NotificationMethod,
+  type NotificationProvider,
 } from "@/types"
 import {
   DEFAULT_NOTIFICATION_CONTENT_FIELDS,
@@ -84,10 +85,19 @@ export function legacyContentFields(
   return { ...DEFAULT_NOTIFICATION_CONTENT_FIELDS }
 }
 
+export type SupportedNotificationMethod = NotificationMethod & { provider_type: NotificationProvider }
+
+/** Methods with a provider this app can deliver to; retired providers (SMS, email) are skipped. */
+export function supportedNotificationMethods(contact: Pick<Contact, "notification_methods">): SupportedNotificationMethod[] {
+  return contact.notification_methods.filter(
+    (method): method is SupportedNotificationMethod => isNotificationProvider(method.provider_type)
+  )
+}
+
 export function contactToDraft(contact: Contact): ContactDraft {
   return {
     name: contact.name,
-    methods: contact.notification_methods.map((method) => ({
+    methods: supportedNotificationMethods(contact).map((method) => ({
       provider_type: method.provider_type,
       notification_target:
         method.provider_type === "nostr"
@@ -157,15 +167,6 @@ export function redactDeliveryTarget(method: MethodDraft): string {
   const target = method.notification_target.trim()
   if (!target) return ""
 
-  if (method.provider_type === "email") {
-    const [local, domain] = target.split("@")
-    if (!domain) return "••••"
-    return `${local?.slice(0, 1) || "•"}•••@${domain}`
-  }
-  if (method.provider_type === "sms") {
-    const formatted = parsePhoneNumberFromString(target)?.formatInternational() ?? target
-    return `•••• ${formatted.replace(/\s/g, "").slice(-4)}`
-  }
   if (method.provider_type === "webhook") {
     try {
       return new URL(target).origin

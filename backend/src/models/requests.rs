@@ -34,9 +34,9 @@ pub struct UpdateWalletRequest {
 
 #[derive(Deserialize, Serialize)]
 pub struct NotificationMethodRequest {
-    /// The provider type (sms or ntfy)
+    /// The provider type (ntfy, telegram, nostr, or webhook)
     pub provider_type: ProviderType,
-    /// The notification target (phone number or ntfy topic)
+    /// The notification target (topic, chat ID, npub, or webhook URL)
     pub notification_target: String,
     #[serde(default = "default_true")]
     pub is_enabled: bool,
@@ -80,16 +80,6 @@ pub struct CreateContactWithMethodsRequest {
     pub include_wallet_balance_in_tx_notifications: bool,
 }
 
-#[derive(Debug, Deserialize, Serialize)]
-pub struct SendContactVerificationRequest {
-    /// Contact name
-    pub name: String,
-    /// Phone number to verify (optional)
-    pub phone_number: Option<String>,
-    /// Email address to verify (optional)
-    pub email_address: Option<String>,
-}
-
 #[derive(Deserialize, Serialize)]
 pub struct UpdateContactRequest {
     /// Contact name
@@ -113,16 +103,6 @@ pub struct UpdateContactRequest {
 }
 
 #[derive(Deserialize, Serialize)]
-pub struct VerifyContactRequest {
-    /// Phone number being verified (optional)
-    pub phone_number: Option<String>,
-    /// Email address being verified (optional)
-    pub email_address: Option<String>,
-    /// Verification code
-    pub code: String,
-}
-
-#[derive(Deserialize, Serialize)]
 pub struct CreateBalanceAlertRequest {
     /// Contact this threshold belongs to. Required when creating an alert.
     pub contact_id: Option<String>,
@@ -134,34 +114,6 @@ pub struct CreateBalanceAlertRequest {
     pub threshold_currency: Option<String>, // e.g., "USD", "EUR"
     /// Fiat amount when currency is set
     pub threshold_fiat_amount: Option<f64>,
-}
-
-#[derive(Deserialize, Serialize)]
-pub struct ContactFormRequest {
-    /// The sender's email address
-    pub email: String,
-    /// The message content
-    pub message: String,
-}
-
-#[derive(Deserialize, Serialize)]
-pub struct CreateCheckoutSessionRequest {
-    /// The subscription tier to purchase
-    pub tier: String,
-    /// Whether to use yearly billing (default is monthly)
-    pub is_yearly: Option<bool>,
-}
-
-#[derive(Deserialize, Serialize)]
-pub struct CreateCustomerPortalRequest {
-    /// Return URL after customer portal session
-    pub return_url: String,
-}
-
-#[derive(Deserialize, Serialize)]
-pub struct DemoLoginRequest {
-    /// Browser locale for language preference (e.g., "no-NO", "en-US")
-    pub browser_locale: Option<String>,
 }
 
 #[derive(Deserialize)]

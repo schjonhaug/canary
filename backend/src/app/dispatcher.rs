@@ -1,13 +1,11 @@
 //! Delivers transaction and balance alert events to each wallet's contacts.
 
-use crate::admin_notifications::AdminNotifications;
 use crate::api::NotificationManagerState;
 use crate::config::AppConfig;
 use crate::metadata::{
     Contact, Language, NotificationDeliveryStatus, NotificationLogParams, NotificationMethod,
     TransactionNotification, WalletMetadata, WalletStatus,
 };
-use crate::notification_failure_tracker::NotificationFailureTracker;
 use crate::notifications::{
     NotificationProvider, NotificationResult, contact_allows_notification, notification_log_type,
 };
@@ -19,14 +17,14 @@ use tokio::sync::broadcast::{self, error::RecvError};
 use tracing::{debug, error, info, warn};
 
 /// Consumes notification events and fans them out to every registered
-/// provider, logging each delivery and alerting admins when a paid provider
-/// (SMS or email) keeps failing.
+/// provider, logging each delivery.
+///
+/// Methods whose provider is not registered, such as legacy SMS and email
+/// methods, are skipped.
 pub struct NotificationDispatcher {
     manager: NotificationManagerState,
     wallet_manager: Arc<WalletManager>,
     config: AppConfig,
-    sms_failures: NotificationFailureTracker,
-    email_failures: NotificationFailureTracker,
 }
 
 /// Tally of one event's deliveries, for the summary log line.
@@ -46,8 +44,6 @@ impl NotificationDispatcher {
             manager,
             wallet_manager,
             config,
-            sms_failures: NotificationFailureTracker::new("twilio"),
-            email_failures: NotificationFailureTracker::new("email"),
         }
     }
 
@@ -157,7 +153,6 @@ impl NotificationDispatcher {
                     // details, URLs, tokens, or untrusted response bodies.
                     warn!(provider = %provider_name, "Notification delivery failed");
                 }
-                self.track_provider_health(provider_name, &result).await;
             }
         }
 
@@ -165,9 +160,6 @@ impl NotificationDispatcher {
     }
 
     /// Builds an ntfy provider for the user's server and credentials.
-    ///
-    /// Cloud users cannot choose outbound ntfy hosts; this also keeps legacy
-    /// stored preferences from becoming SSRF targets.
     async fn ntfy_provider_for(&self, user_id: &str) -> NtfyProvider {
         let metadata_db = &self.wallet_manager.metadata_db;
         let settings = metadata_db
@@ -176,13 +168,9 @@ impl NotificationDispatcher {
             .unwrap_or_default();
         let user_server_url = settings.server_url.filter(|url| !url.is_empty());
 
-        let server = if self.config.is_cloud_mode() {
-            self.config.ntfy_server_url()
-        } else {
-            user_server_url
-                .clone()
-                .unwrap_or_else(|| self.config.ntfy_server_url())
-        };
+        let server = user_server_url
+            .clone()
+            .unwrap_or_else(|| self.config.ntfy_server_url());
         let server = server.trim().trim_end_matches('/').to_string();
 
         let auth = if self
@@ -253,46 +241,6 @@ impl NotificationDispatcher {
             error!("Failed to log notification to database: {e}");
         }
     }
-
-    /// Alerts admins when SMS or email delivery keeps failing, and again when
-    /// it recovers.
-    async fn track_provider_health(&self, provider_name: &str, result: &NotificationResult) {
-        let (tracker, display_name) = match provider_name {
-            "twilio" => (&self.sms_failures, "SMS (Twilio)"),
-            "email" => (&self.email_failures, "Email (Resend)"),
-            _ => return,
-        };
-        let admin = || AdminNotifications::from_config(&self.config);
-
-        if result.success {
-            if tracker.record_success() {
-                let admin = admin();
-                if admin.is_enabled() {
-                    admin.notify_provider_recovery(display_name).await;
-                }
-            }
-            return;
-        }
-
-        let (should_alert, failures, category) = tracker
-            .record_failure(result.error_message.as_deref())
-            .await;
-        if should_alert {
-            let admin = admin();
-            if admin.is_enabled() {
-                admin
-                    .notify_provider_failure(
-                        display_name,
-                        failures,
-                        &category.to_string(),
-                        result.error_message.as_deref(),
-                        category.suggested_action(),
-                    )
-                    .await;
-            }
-            tracker.mark_alert_sent();
-        }
-    }
 }
 
 fn log_summary(
@@ -324,7 +272,7 @@ fn log_summary(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::{NetworkConfig, OperatingMode};
+    use crate::config::NetworkConfig;
     use crate::metadata::{
         BalanceAlertNotification, BalanceAlertType, EventType, ProviderType, Transaction,
         TransactionStatus,
@@ -394,7 +342,6 @@ mod tests {
             Some("tcp://127.0.0.1:1".to_string()),
             "127.0.0.1:3000".to_string(),
             directory.path().to_string_lossy().to_string(),
-            OperatingMode::SelfHosted,
             None,
             None,
         );

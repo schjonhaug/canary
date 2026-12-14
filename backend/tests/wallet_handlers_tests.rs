@@ -13,7 +13,6 @@ use bdk_wallet::rusqlite::Connection;
 use canary::{
     WalletDetailResponse, WalletMetadata, WalletsListResponse,
     api::AppServices,
-    config::OperatingMode,
     metadata::{EventType, TransactionCursor, TransactionInsert, TransactionStatus, WalletStatus},
 };
 use common::{
@@ -42,12 +41,7 @@ async fn create_test_app() -> (axum::Router, TempDir) {
 
 async fn create_test_app_with_services() -> (axum::Router, TempDir, Arc<AppServices>) {
     let temp_dir = tempdir().unwrap();
-    let config = test_config(
-        temp_dir.path(),
-        OperatingMode::SelfHosted,
-        None,
-        Some(TEST_SELF_HOSTED_JWT_SECRET),
-    );
+    let config = test_config(temp_dir.path(), None, Some(TEST_SELF_HOSTED_JWT_SECRET));
     let test_app = TestApp::new(temp_dir, config, true).await;
     create_self_hosted_admin_session(&test_app.app_services, TEST_SELF_HOSTED_JWT_SECRET).await;
     (test_app.router, test_app.temp_dir, test_app.app_services)
@@ -426,102 +420,45 @@ async fn test_create_wallet_network_mismatch() {
 }
 
 #[tokio::test]
-async fn test_self_hosted_register_is_forbidden() {
+async fn test_removed_cloud_auth_routes_return_not_found() {
     let (app, _temp_dir) = create_test_app().await;
 
-    let request = Request::builder()
-        .uri("/api/auth/register")
-        .method("POST")
-        .header("content-type", "application/json")
-        .body(Body::from(
-            json!({
+    for (method, uri, body) in [
+        (
+            "POST",
+            "/api/auth/register",
+            Some(json!({
                 "email": "admin@local",
                 "password": "password123",
                 "name": "Admin"
-            })
-            .to_string(),
-        ))
-        .unwrap();
-
-    let response = app.oneshot(request).await.unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-
-    let body = body_to_json(response.into_body()).await;
-    assert_eq!(
-        body["error"].as_str().unwrap(),
-        "Registration is disabled in self-hosted mode"
-    );
-}
-
-#[tokio::test]
-async fn test_self_hosted_verify_email_is_forbidden() {
-    let (app, _temp_dir) = create_test_app().await;
-
-    let request = Request::builder()
-        .uri("/api/auth/verify-email/test-token")
-        .body(Body::empty())
-        .unwrap();
-
-    let response = app.oneshot(request).await.unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-
-    let body = body_to_json(response.into_body()).await;
-    assert_eq!(
-        body["error"].as_str().unwrap(),
-        "Email verification is unavailable in self-hosted mode"
-    );
-}
-
-#[tokio::test]
-async fn test_self_hosted_forgot_password_is_forbidden() {
-    let (app, _temp_dir) = create_test_app().await;
-
-    let request = Request::builder()
-        .uri("/api/auth/forgot-password")
-        .method("POST")
-        .header("content-type", "application/json")
-        .body(Body::from(
-            json!({
-                "email": "admin@local"
-            })
-            .to_string(),
-        ))
-        .unwrap();
-
-    let response = app.oneshot(request).await.unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-
-    let body = body_to_json(response.into_body()).await;
-    assert_eq!(
-        body["error"].as_str().unwrap(),
-        "Password reset is unavailable in self-hosted mode"
-    );
-}
-
-#[tokio::test]
-async fn test_self_hosted_reset_password_is_forbidden() {
-    let (app, _temp_dir) = create_test_app().await;
-
-    let request = Request::builder()
-        .uri("/api/auth/reset-password/test-token")
-        .method("POST")
-        .header("content-type", "application/json")
-        .body(Body::from(
-            json!({
-                "password": "new-password123"
-            })
-            .to_string(),
-        ))
-        .unwrap();
-
-    let response = app.oneshot(request).await.unwrap();
-    assert_eq!(response.status(), StatusCode::FORBIDDEN);
-
-    let body = body_to_json(response.into_body()).await;
-    assert_eq!(
-        body["error"].as_str().unwrap(),
-        "Password reset is unavailable in self-hosted mode"
-    );
+            })),
+        ),
+        ("GET", "/api/auth/verify-email/test-token", None),
+        (
+            "POST",
+            "/api/auth/forgot-password",
+            Some(json!({ "email": "admin@local" })),
+        ),
+        (
+            "POST",
+            "/api/auth/reset-password/test-token",
+            Some(json!({ "password": "new-password123" })),
+        ),
+    ] {
+        let mut builder = Request::builder().uri(uri).method(method);
+        let req_body = if let Some(payload) = body {
+            builder = builder.header("content-type", "application/json");
+            Body::from(payload.to_string())
+        } else {
+            Body::empty()
+        };
+        let response = app
+            .clone()
+            .oneshot(builder.body(req_body).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{method} {uri}");
+    }
 }
 
 #[tokio::test]
@@ -1318,7 +1255,7 @@ async fn test_get_transaction_notifications_forbidden_for_non_owner() {
     let other_email = "other@example.com";
     let other_user_id = app_services
         .metadata_db
-        .create_user(other_email, "hash", Some("Other User"), true, None, None)
+        .create_user(other_email, "hash", Some("Other User"), None, None)
         .await
         .unwrap();
     create_session_for_user(
@@ -1361,7 +1298,7 @@ async fn test_get_transaction_notifications_success_for_non_admin_owner() {
     let owner_email = "owner@example.com";
     let owner_user_id = app_services
         .metadata_db
-        .create_user(owner_email, "hash", Some("Owner User"), true, None, None)
+        .create_user(owner_email, "hash", Some("Owner User"), None, None)
         .await
         .unwrap();
     create_session_for_user(

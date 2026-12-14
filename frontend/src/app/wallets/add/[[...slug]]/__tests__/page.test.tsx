@@ -17,20 +17,13 @@ jest.mock('next/navigation', () => ({
 
 // Mock createWallet function - will be configured per test
 const mockCreateWallet = jest.fn()
-const mockUpgradePrompt = jest.fn(() => <div>Wallet Limit Reached</div>)
 
-jest.mock('@/components/upgrade-prompt', () => ({
-  UpgradePrompt: (props: unknown) => mockUpgradePrompt(props),
-}))
-
-// Mock API (for checkout, billing, and wallet creation)
+// Mock API (for wallet creation)
 // Need to include ApiError re-export so component can use it
 jest.mock('../../../../../lib/api', () => {
   const actualUtils = jest.requireActual('../../../../../lib/utils')
   return {
     api: {
-      getBillingPricing: jest.fn().mockResolvedValue({ tiers: [] }),
-      createCheckoutSession: jest.fn(),
       createWallet: (...args: unknown[]) => mockCreateWallet(...args),
     },
     ApiError: actualUtils.ApiError,
@@ -59,15 +52,12 @@ jest.mock('../../../../../contexts/wallets-context', () => ({
   useWalletsContext: () => walletsContextMockValue,
 }))
 
-// Default auth mock - self-hosted mode
+// Default auth mock
 const defaultAuthMock = {
   user: null,
-  billingStatus: null,
   isSelfHostedMode: true,
-  isCloudMode: false,
   isLoading: false,
   isAuthenticated: true,
-  refreshBillingStatus: jest.fn(),
 }
 
 let authMockValue = { ...defaultAuthMock }
@@ -86,7 +76,6 @@ describe('AddWalletPage', () => {
   beforeEach(() => {
     jest.clearAllMocks()
     mockCreateWallet.mockReset()
-    mockUpgradePrompt.mockClear()
     authMockValue = { ...defaultAuthMock }
     walletsContextMockValue = { ...defaultWalletsContextMock }
   })
@@ -173,15 +162,7 @@ describe('AddWalletPage', () => {
     })
   })
 
-  describe('Self-hosted Mode', () => {
-    beforeEach(() => {
-      authMockValue = {
-        ...defaultAuthMock,
-        isSelfHostedMode: true,
-        isCloudMode: false,
-      }
-    })
-
+  describe('Sample wallets', () => {
     it('shows sample wallet options for first wallet', async () => {
       walletsContextMockValue = { ...defaultWalletsContextMock, wallets: [] }
 
@@ -253,79 +234,6 @@ describe('AddWalletPage', () => {
       expect(screen.queryByText(/Try with a sample wallet/)).not.toBeInTheDocument()
       expect(screen.queryByText('Use Bacon Wallet')).not.toBeInTheDocument()
       expect(screen.queryByText('Use Satoshi Genesis Address')).not.toBeInTheDocument()
-    })
-  })
-
-  describe('Cloud Mode', () => {
-    beforeEach(() => {
-      authMockValue = {
-        ...defaultAuthMock,
-        isSelfHostedMode: false,
-        isCloudMode: true,
-        isAuthenticated: true,
-        user: { id: 1, email: 'test@example.com', subscription_tier: 'personal' },
-        billingStatus: {
-          subscription_tier: 'personal',
-          subscription_status: 'active',
-        },
-      }
-    })
-
-    it('hides sample wallet options in cloud mode', async () => {
-      walletsContextMockValue = { ...defaultWalletsContextMock, wallets: [] }
-
-      await act(async () => {
-        renderWithSlug(undefined)
-      })
-
-      await waitFor(() => {
-        expect(screen.getByText('Sparrow')).toBeInTheDocument()
-      })
-
-      expect(screen.queryByText('Use Bacon Wallet')).not.toBeInTheDocument()
-      expect(screen.queryByText('Use Satoshi Genesis Address')).not.toBeInTheDocument()
-    })
-
-    it('shows upgrade prompt when wallet limit reached', async () => {
-      walletsContextMockValue = {
-        ...defaultWalletsContextMock,
-        wallets: [{ checksum: 'test', name: 'Test Wallet' }] as never[],
-      }
-
-      await act(async () => {
-        renderWithSlug(undefined)
-      })
-
-      await waitFor(() => {
-        expect(screen.getByText('Wallet Limit Reached')).toBeInTheDocument()
-      })
-    })
-
-    it('suppresses checkout for active BTCPay users at the wallet limit', async () => {
-      walletsContextMockValue = {
-        ...defaultWalletsContextMock,
-        wallets: [{ checksum: 'test', name: 'Test Wallet' }] as never[],
-      }
-      authMockValue = {
-        ...authMockValue,
-        billingStatus: {
-          subscription_tier: 'personal',
-          subscription_status: 'active',
-          can_manage_billing: false,
-        },
-      }
-
-      await act(async () => {
-        renderWithSlug(undefined)
-      })
-
-      await waitFor(() => expect(mockUpgradePrompt).toHaveBeenCalled())
-      const props = mockUpgradePrompt.mock.calls.at(-1)?.[0] as {
-        onUpgrade?: unknown
-        hasPaidSubscription?: boolean
-      }
-      expect(props.hasPaidSubscription).toBe(true)
-      expect(props.onUpgrade).toBeUndefined()
     })
   })
 

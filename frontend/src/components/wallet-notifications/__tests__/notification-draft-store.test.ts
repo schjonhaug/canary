@@ -31,12 +31,10 @@ describe("notification-draft-store", () => {
       draft,
       balanceDrafts: [],
       ntfyTopicWasEdited: false,
-      verification: { smsVerified: false, emailVerified: false },
     })
     setEditNotificationDraft("wallet-b", "contact-1", {
       draft,
       balanceDrafts: [],
-      verification: { smsVerified: false, emailVerified: false },
     })
 
     expect(getNotificationSession("wallet-a").create?.draft.name).toBe("Desk")
@@ -51,12 +49,10 @@ describe("notification-draft-store", () => {
       draft,
       balanceDrafts: [],
       ntfyTopicWasEdited: true,
-      verification: { smsVerified: true, emailVerified: false },
     })
     setEditNotificationDraft("wallet-a", "contact-1", {
       draft,
       balanceDrafts: [],
-      verification: { smsVerified: false, emailVerified: true },
     })
     clearCreateNotificationDraft("wallet-a")
 
@@ -74,7 +70,6 @@ describe("notification-draft-store", () => {
       draft,
       balanceDrafts: [],
       ntfyTopicWasEdited: false,
-      verification: { smsVerified: true, emailVerified: false },
     })
     resetNotificationDraftSessions()
     expect(getNotificationSession("wallet-a").create).toBeUndefined()

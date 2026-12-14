@@ -6,8 +6,6 @@ use crate::metadata::types::{
 };
 use anyhow::Result;
 use bdk_wallet::rusqlite::{Row, ToSql, params};
-use phonenumber::PhoneNumber;
-use std::str::FromStr;
 
 impl MetadataDb {
     pub async fn count_contacts_for_wallet(&self, wallet_checksum: &str) -> Result<usize> {
@@ -291,14 +289,6 @@ fn display_target_for_method(
     notification_target: &str,
 ) -> Option<String> {
     match provider_type {
-        ProviderType::Sms => PhoneNumber::from_str(notification_target)
-            .ok()
-            .map(|phone| {
-                phone
-                    .format()
-                    .mode(phonenumber::Mode::International)
-                    .to_string()
-            }),
         ProviderType::Nostr => crate::nostr_provider::nostr_display_target(notification_target),
         ProviderType::Webhook => Some(crate::webhook_provider::redact_webhook_url(
             notification_target,

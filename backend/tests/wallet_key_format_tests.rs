@@ -1,11 +1,7 @@
 mod common;
 
 use bdk_wallet::bitcoin::Network;
-use canary::{
-    config::{NetworkConfig, OperatingMode},
-    metadata::MetadataDb,
-    xpub_converter::XpubConverter,
-};
+use canary::{config::NetworkConfig, metadata::MetadataDb, xpub_converter::XpubConverter};
 use common::{test_config, test_metadata_db};
 use tempfile::TempDir;
 
@@ -15,7 +11,7 @@ async fn metadata_db_on(
     electrum_url: &str,
     temp_dir: &TempDir,
 ) -> MetadataDb {
-    let mut config = test_config(temp_dir.path(), OperatingMode::SelfHosted, None, None);
+    let mut config = test_config(temp_dir.path(), None, None);
     config.network = network;
     config.electrum_url = Some(electrum_url.to_string());
     test_metadata_db(&config).await
@@ -175,14 +171,7 @@ async fn test_duplicate_wallet_detection_zpub_xpub() {
 
     // Create a test user
     let user_id = metadata_db
-        .create_user(
-            "test@example.com",
-            "hash",
-            Some("Test User"),
-            false,
-            None,
-            None,
-        )
+        .create_user("test@example.com", "hash", Some("Test User"), None, None)
         .await
         .unwrap();
 
@@ -248,14 +237,7 @@ async fn test_duplicate_wallet_detection_vpub_tpub() {
 
     // Create a test user
     let user_id = metadata_db
-        .create_user(
-            "test@example.com",
-            "hash",
-            Some("Test User"),
-            false,
-            None,
-            None,
-        )
+        .create_user("test@example.com", "hash", Some("Test User"), None, None)
         .await
         .unwrap();
 

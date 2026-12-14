@@ -1,18 +1,14 @@
-//! Descriptor-wallet sync: the Electrum retry and reconnection loop around BDK's
+//! Descriptor-wallet sync: the Electrum sync and reconnection flow around BDK's
 //! sync, followed by the balance, transaction and balance-alert updates.
 
 use super::{DescriptorWalletSyncResult, WalletSyncService};
-use crate::admin_notifications::AdminNotifications;
-use crate::electrum::{ElectrumClient, ElectrumClientManager, ElectrumError};
+use crate::electrum::{ElectrumClient, ElectrumClientManager};
 use crate::utils::amount::sats_to_i64;
 use anyhow::{Result, anyhow};
 use bdk_wallet::{PersistedWallet, rusqlite::Connection};
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
 use tracing::{debug, error, info, warn};
-
-/// Number of consecutive reconnection failures before sending an alert
-const ALERT_FAILURE_THRESHOLD: u32 = 3;
 
 /// Time spent in, and attempts made at, the Electrum part of one descriptor sync.
 #[derive(Debug, Default)]
@@ -32,11 +28,11 @@ impl WalletSyncService {
         let sync_start = Instant::now();
         debug!("[{}] Starting descriptor-based sync", wallet_checksum);
 
-        // Perform the actual sync with Electrum with mode-based retry logic. When no client
-        // manager is configured, preserve the local transaction reconciliation that follows.
+        // Perform the actual sync with Electrum. When no client manager is configured,
+        // preserve the local transaction reconciliation that follows.
         let (sync_result, electrum) = if let Some(manager) = electrum_manager {
             let stats = self
-                .sync_with_electrum_retries(wallet, wallet_checksum, manager)
+                .sync_with_electrum(wallet, wallet_checksum, manager)
                 .await?;
             (DescriptorWalletSyncResult::Completed, stats)
         } else {
@@ -133,162 +129,88 @@ impl WalletSyncService {
             );
         }
 
-        // Log warning for unusually long syncs (cloud mode only)
-        if self.config.is_cloud_mode() && sync_duration.as_secs() > 120 {
-            warn!(
-                "[{}] WARNING: Sync took {:.1}s (>120s), potential performance issue",
-                wallet_checksum,
-                sync_duration.as_secs_f64()
-            );
-        }
         Ok(sync_result)
     }
 
-    /// Runs BDK's Electrum sync for `wallet`, reconnecting and retrying as the
-    /// operating mode allows. Cloud mode retries three times with exponential
-    /// backoff; self-hosted mode makes one attempt.
-    async fn sync_with_electrum_retries(
+    /// Runs BDK's Electrum sync for `wallet`, reconnecting if the client is
+    /// unavailable or the connection fails.
+    async fn sync_with_electrum(
         &self,
         wallet: &mut PersistedWallet<Connection>,
         wallet_checksum: &str,
         manager: &ElectrumClientManager,
     ) -> Result<ElectrumSyncStats> {
-        let max_retries: u32 = if self.config.is_cloud_mode() { 3 } else { 1 };
-        let use_exponential_backoff = self.config.is_cloud_mode();
-        let mut stats = ElectrumSyncStats::default();
-
-        let mut last_error: Option<anyhow::Error> = None;
-        let mut sync_completed = false;
-
-        for attempt in 1..=max_retries {
-            // Get fresh client from manager each attempt (may have reconnected)
-            let client = match self
-                .client_or_reconnect(manager, wallet_checksum, attempt)
-                .await
-            {
-                Ok(client) => client,
-                Err(e) => {
-                    last_error = Some(e);
-                    continue;
-                }
-            };
-
-            let attempt_start = Instant::now();
-            let result = client.sync_wallet(wallet).await;
-            let attempt_elapsed = attempt_start.elapsed();
-            stats.duration += attempt_elapsed;
-            stats.attempts = attempt;
-
-            match result {
-                Ok(()) => {
-                    debug!(
-                        "[{}] Electrum sync attempt {} succeeded in {:.2?}",
-                        wallet_checksum, attempt, attempt_elapsed
-                    );
-                    if attempt > 1 {
-                        debug!(
-                            "[{}] Sync succeeded on attempt {}/{}",
-                            wallet_checksum, attempt, max_retries
-                        );
-                    }
-                    last_error = None;
-                    sync_completed = true;
-                    break;
-                }
-                Err(e) => {
-                    let error_message = e.to_string();
-                    let error_type = e.kind();
-
-                    warn!(
-                        "[{}] Electrum sync attempt {} failed in {:.2?} ({}): {}",
-                        wallet_checksum, attempt, attempt_elapsed, error_type, error_message
-                    );
-                    last_error = Some(e.into());
-
-                    if error_type.requires_reconnect() {
-                        warn!(
-                            "[{}] {} error detected, triggering reconnection",
-                            wallet_checksum, error_type
-                        );
-                        manager.mark_disconnected(&error_message).await;
-                        self.reconnect_after_sync_error(manager, wallet_checksum)
-                            .await;
-                    }
-
-                    // Apply backoff delay before retry (cloud mode only)
-                    if self.config.is_cloud_mode() && attempt < max_retries {
-                        let delay_secs = if use_exponential_backoff {
-                            // Exponential backoff: 5s, 10s, 20s
-                            5 * (2u64.pow(attempt - 1))
-                        } else {
-                            0
-                        };
-
-                        warn!(
-                            "[{}] Sync attempt {}/{} failed ({}), retrying in {}s: {}",
-                            wallet_checksum,
-                            attempt,
-                            max_retries,
-                            error_type,
-                            delay_secs,
-                            error_message
-                        );
-
-                        if delay_secs > 0 {
-                            sleep(Duration::from_secs(delay_secs)).await;
-                        }
-                    } else if attempt < max_retries {
-                        // Self-hosted mode - simple retry without categorization
-                        warn!(
-                            "[{}] Sync attempt {}/{} failed: {}",
-                            wallet_checksum, attempt, max_retries, error_message
-                        );
-                    }
-                }
-            }
-        }
-
-        // A configured client that could not complete synchronization is a real failure,
-        // distinct from an installation with no client manager at all.
-        if !sync_completed {
-            let error = last_error.unwrap_or_else(|| anyhow!("Electrum sync did not complete"));
-            if self.config.is_cloud_mode() {
-                error!(
-                    "[{}] Failed to sync with Electrum after {} attempts: {}",
-                    wallet_checksum, max_retries, error
-                );
-            } else {
+        let client = match Self::client_or_reconnect(manager, wallet_checksum).await {
+            Ok(client) => client,
+            Err(error) => {
                 error!(
                     "[{}] Failed to sync with Electrum: {}",
                     wallet_checksum, error
                 );
+                return Err(error);
             }
-            return Err(error);
-        }
+        };
 
-        Ok(stats)
+        let attempt_start = Instant::now();
+        let result = client.sync_wallet(wallet).await;
+        let attempt_elapsed = attempt_start.elapsed();
+        let stats = ElectrumSyncStats {
+            duration: attempt_elapsed,
+            attempts: 1,
+        };
+
+        match result {
+            Ok(()) => {
+                debug!(
+                    "[{}] Electrum sync attempt 1 succeeded in {:.2?}",
+                    wallet_checksum, attempt_elapsed
+                );
+                Ok(stats)
+            }
+            Err(e) => {
+                let error_message = e.to_string();
+                let error_type = e.kind();
+
+                warn!(
+                    "[{}] Electrum sync attempt 1 failed in {:.2?} ({}): {}",
+                    wallet_checksum, attempt_elapsed, error_type, error_message
+                );
+
+                if error_type.requires_reconnect() {
+                    warn!(
+                        "[{}] {} error detected, triggering reconnection",
+                        wallet_checksum, error_type
+                    );
+                    manager.mark_disconnected(&error_message).await;
+                    Self::reconnect_after_sync_error(manager, wallet_checksum).await;
+                }
+
+                error!(
+                    "[{}] Failed to sync with Electrum: {}",
+                    wallet_checksum, error_message
+                );
+                Err(e.into())
+            }
+        }
     }
 
     /// Returns the manager's current client, reconnecting first when there is
     /// none. The error says why this attempt has no client.
     async fn client_or_reconnect(
-        &self,
         manager: &ElectrumClientManager,
         wallet_checksum: &str,
-        attempt: u32,
     ) -> Result<ElectrumClient> {
         if let Some(c) = manager.get_client().await {
             return Ok(c);
         }
 
         warn!(
-            "[{}] No Electrum client available (attempt {}), triggering reconnection",
-            wallet_checksum, attempt
+            "[{}] No Electrum client available, triggering reconnection",
+            wallet_checksum
         );
         match manager.reconnect().await {
             Ok(true) => {
                 info!("[{}] Reconnection successful", wallet_checksum);
-                self.notify_electrum_reconnected(manager).await;
                 if let Some(c) = manager.get_client().await {
                     Ok(c)
                 } else {
@@ -311,27 +233,17 @@ impl WalletSyncService {
             }
             Err(e) => {
                 error!("[{}] Reconnection failed: {}", wallet_checksum, e);
-                self.alert_on_repeated_electrum_failures(manager, wallet_checksum, &e)
-                    .await;
                 Err(anyhow!("Electrum reconnection failed: {e}"))
             }
         }
     }
 
     /// Reconnects after a sync error that left the connection unusable, so the
-    /// next attempt gets a fresh client.
-    async fn reconnect_after_sync_error(
-        &self,
-        manager: &ElectrumClientManager,
-        wallet_checksum: &str,
-    ) {
+    /// next sync gets a fresh client.
+    async fn reconnect_after_sync_error(manager: &ElectrumClientManager, wallet_checksum: &str) {
         match manager.reconnect().await {
             Ok(true) => {
-                info!(
-                    "[{}] Reconnection successful, will retry sync",
-                    wallet_checksum
-                );
-                self.notify_electrum_reconnected(manager).await;
+                info!("[{}] Reconnection successful", wallet_checksum);
             }
             Ok(false) => {
                 debug!(
@@ -343,46 +255,6 @@ impl WalletSyncService {
                 error!(
                     "[{}] Reconnection failed: {}",
                     wallet_checksum, reconnect_err
-                );
-                self.alert_on_repeated_electrum_failures(manager, wallet_checksum, &reconnect_err)
-                    .await;
-            }
-        }
-    }
-
-    /// Tells admins the Electrum connection is back, if they were told it was lost.
-    async fn notify_electrum_reconnected(&self, manager: &ElectrumClientManager) {
-        // Send reconnected notification if we had previous failures (atomic check)
-        if manager.should_send_reconnected_notification() {
-            let admin_notifications = AdminNotifications::from_config(&self.config);
-            if admin_notifications.is_enabled() {
-                admin_notifications
-                    .notify_electrum_reconnected(manager.url())
-                    .await;
-            }
-        }
-    }
-
-    /// Alerts admins once the consecutive reconnection failures reach
-    /// `ALERT_FAILURE_THRESHOLD`, at most once per outage.
-    async fn alert_on_repeated_electrum_failures(
-        &self,
-        manager: &ElectrumClientManager,
-        wallet_checksum: &str,
-        error: &ElectrumError,
-    ) {
-        // Check if we should send an alert
-        let failures = manager.get_consecutive_failures();
-        if failures >= ALERT_FAILURE_THRESHOLD && !manager.has_alert_been_sent() {
-            let admin_notifications = AdminNotifications::from_config(&self.config);
-            if admin_notifications.is_enabled() {
-                admin_notifications
-                    .notify_electrum_disconnect(manager.url(), failures, Some(&error.to_string()))
-                    .await;
-                manager.mark_alert_sent();
-                warn!(
-                    "[{}] Sent admin alert for {} consecutive Electrum failures",
-                    wallet_checksum, failures
                 );
             }
         }

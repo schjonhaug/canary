@@ -1,4 +1,5 @@
 import { NextRequest } from 'next/server';
+import { isWebsiteMode } from '@/lib/canary-mode';
 
 // Ensure Node.js runtime for full Headers API support (including getSetCookie)
 export const runtime = 'nodejs';
@@ -140,6 +141,13 @@ export async function DELETE(
 }
 
 async function proxyToBackend(request: NextRequest, slug: string[]) {
+  if (isWebsiteMode()) {
+    return new Response(JSON.stringify({ error: 'Not found' }), {
+      status: 404,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
   if (slug.includes('stream')) {
     return new Response('Stream endpoints not supported - system uses polling', { status: 404 });
   }
@@ -214,12 +222,6 @@ async function proxyToBackend(request: NextRequest, slug: string[]) {
     const cookie = request.headers.get('cookie');
     if (cookie) {
       headers['cookie'] = cookie;
-    }
-
-    // Forward Stripe webhook signature header
-    const stripeSignature = request.headers.get('stripe-signature');
-    if (stripeSignature) {
-      headers['stripe-signature'] = stripeSignature;
     }
 
     const body = request.method !== 'GET' && request.method !== 'HEAD' && request.body

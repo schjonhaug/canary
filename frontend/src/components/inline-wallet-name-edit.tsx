@@ -7,7 +7,6 @@ import { FieldError } from "@/components/ui/error-display"
 import { Edit, Check, X } from "lucide-react"
 import { api, ApiError } from "@/lib/api"
 import { getTranslatedApiError } from "@/lib/utils"
-import { useAuth } from "@/contexts/auth-context"
 import { useTranslations } from "next-intl"
 
 interface InlineWalletNameEditProps {
@@ -22,7 +21,6 @@ export function InlineWalletNameEdit({ walletChecksum, currentName, onNameUpdate
   const [name, setName] = useState(currentName)
   const [isUpdating, setIsUpdating] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const { user, isCloudMode } = useAuth()
   const t = useTranslations('wallets')
   const tCommon = useTranslations('common')
   const tApiErrors = useTranslations('errors.api')
@@ -113,15 +111,6 @@ export function InlineWalletNameEdit({ walletChecksum, currentName, onNameUpdate
         {error && (
           <FieldError message={error} announce />
         )}
-      </div>
-    )
-  }
-
-  // For admin or demo users in cloud mode, show only the name without edit button
-  if (isCloudMode && (user?.is_admin || user?.is_demo)) {
-    return (
-      <div className="flex items-center gap-2 min-w-0">
-        <span className={`${textClasses} truncate`} title={currentName}>{currentName}</span>
       </div>
     )
   }

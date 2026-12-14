@@ -24,8 +24,8 @@ export interface NotificationStatus {
   provider_name: string
   status: string
   error_message: string | null
-  notification_target?: string  // Phone number, email, or ntfy topic
-  provider_type?: string        // 'sms', 'email', 'ntfy', 'nostr'
+  notification_target?: string  // ntfy topic, Nostr recipient, webhook URL, or Telegram chat
+  provider_type?: string        // 'ntfy', 'nostr', 'webhook', 'telegram'
   created_at: string
   notification_type: string     // 'pending' | 'confirmed'
 }
@@ -64,10 +64,20 @@ export interface TransactionEvent {
   notification_status?: NotificationStatus[]
 }
 
+export const NOTIFICATION_PROVIDERS = ['ntfy', 'nostr', 'webhook', 'telegram'] as const
+
+export type NotificationProvider = (typeof NOTIFICATION_PROVIDERS)[number]
+
+export function isNotificationProvider(value: string): value is NotificationProvider {
+  return (NOTIFICATION_PROVIDERS as readonly string[]).includes(value)
+}
+
 export interface NotificationMethod {
   id: string
   contact_id: string
-  provider_type: 'sms' | 'ntfy' | 'email' | 'nostr' | 'webhook' | 'telegram'
+  // Older installs may still return retired providers (for example 'sms' or 'email').
+  // Use isNotificationProvider() before treating a method as deliverable.
+  provider_type: string
   notification_target: string
   display_target?: string
   created_at: string
