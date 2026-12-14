@@ -808,7 +808,7 @@
       "retry": "Reintentar",
       "keysNeeded": "Claves necesarias",
       "anyTime": "En cualquier momento",
-      "afterBlocks": "Después de {blocks} bloques (aprox. {duration})",
+      "afterBlocks": "Después de aproximadamente {duration} ({blocks} bloques)",
       "afterTime": "Después de aproximadamente {duration}",
       "fromBlock": "Desde el bloque {height}",
       "fromDate": "Desde el {date}",
@@ -849,8 +849,7 @@
         "cancel": "Cancelar",
         "saved": "Momento de los recordatorios guardado",
         "saveFailed": "No se pudo guardar la configuración de recordatorios.",
-        "coverage": "Los recordatorios cubren bloqueos de tiempo relativos de 30 días o más y toda fecha fija.",
-        "contacts": "Se envían a los contactos de esta billetera que tienen activados los recordatorios de bloqueo de tiempo.",
+        "contacts": "Los recordatorios se envían a los contactos de esta billetera que tienen activados los recordatorios de bloqueo de tiempo.",
         "manageContacts": "Administrar contactos"
       }
     }

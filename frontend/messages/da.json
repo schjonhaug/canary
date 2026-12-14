@@ -808,7 +808,7 @@
       "retry": "Prøv igen",
       "keysNeeded": "Nødvendige nøgler",
       "anyTime": "Når som helst",
-      "afterBlocks": "Efter {blocks} blokke (cirka {duration})",
+      "afterBlocks": "Efter cirka {duration} ({blocks} blokke)",
       "afterTime": "Efter cirka {duration}",
       "fromBlock": "Fra blok {height}",
       "fromDate": "Fra {date}",
@@ -849,8 +849,7 @@
         "cancel": "Annuller",
         "saved": "Tidspunkt for påmindelser gemt",
         "saveFailed": "Kunne ikke gemme indstillingerne for påmindelser.",
-        "coverage": "Påmindelser dækker relative tidslåse på 30 dage eller mere og alle faste datoer.",
-        "contacts": "De sendes til denne wallets kontakter, der har påmindelser om tidslåse slået til.",
+        "contacts": "Påmindelserne sendes til denne wallets kontakter, der har påmindelser om tidslåse slået til.",
         "manageContacts": "Administrer kontakter"
       }
     }

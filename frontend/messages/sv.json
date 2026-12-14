@@ -808,7 +808,7 @@
       "retry": "Försök igen",
       "keysNeeded": "Nycklar som behövs",
       "anyTime": "När som helst",
-      "afterBlocks": "Efter {blocks} block (cirka {duration})",
+      "afterBlocks": "Efter cirka {duration} ({blocks} block)",
       "afterTime": "Efter cirka {duration}",
       "fromBlock": "Från block {height}",
       "fromDate": "Från {date}",
@@ -849,8 +849,7 @@
         "cancel": "Avbryt",
         "saved": "Tidpunkt för påminnelser sparad",
         "saveFailed": "Det gick inte att spara inställningarna för påminnelser.",
-        "coverage": "Påminnelser omfattar relativa tidslås på 30 dagar eller mer och alla fasta datum.",
-        "contacts": "De skickas till den här plånbokens kontakter som har påminnelser om tidslås påslagna.",
+        "contacts": "Påminnelserna skickas till den här plånbokens kontakter som har påminnelser om tidslås påslagna.",
         "manageContacts": "Hantera kontakter"
       }
     }

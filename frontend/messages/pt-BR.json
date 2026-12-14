@@ -808,7 +808,7 @@
       "retry": "Tentar novamente",
       "keysNeeded": "Chaves necessárias",
       "anyTime": "A qualquer momento",
-      "afterBlocks": "Após {blocks} blocos (cerca de {duration})",
+      "afterBlocks": "Após cerca de {duration} ({blocks} blocos)",
       "afterTime": "Após cerca de {duration}",
       "fromBlock": "A partir do bloco {height}",
       "fromDate": "A partir de {date}",
@@ -849,8 +849,7 @@
         "cancel": "Cancelar",
         "saved": "Momento dos lembretes salvo",
         "saveFailed": "Não foi possível salvar as configurações de lembrete.",
-        "coverage": "Os lembretes cobrem bloqueios de tempo relativos de 30 dias ou mais e todas as datas fixas.",
-        "contacts": "Eles vão para os contatos desta carteira que têm os lembretes de bloqueio de tempo ativados.",
+        "contacts": "Os lembretes vão para os contatos desta carteira que têm os lembretes de bloqueio de tempo ativados.",
         "manageContacts": "Gerenciar contatos"
       }
     }

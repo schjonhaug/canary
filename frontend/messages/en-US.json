@@ -808,7 +808,7 @@
       "retry": "Try again",
       "keysNeeded": "Keys needed",
       "anyTime": "Any time",
-      "afterBlocks": "After {blocks} blocks (about {duration})",
+      "afterBlocks": "After about {duration} ({blocks} blocks)",
       "afterTime": "After about {duration}",
       "fromBlock": "From block {height}",
       "fromDate": "From {date}",
@@ -849,8 +849,7 @@
         "cancel": "Cancel",
         "saved": "Reminder timing saved",
         "saveFailed": "Could not save the reminder settings.",
-        "coverage": "Reminders cover relative timelocks of 30 days or more and every fixed date.",
-        "contacts": "They go to this wallet's contacts who have timelock reminders turned on.",
+        "contacts": "Reminders go to this wallet's contacts who have timelock reminders turned on.",
         "manageContacts": "Manage contacts"
       }
     }

@@ -808,7 +808,7 @@
       "retry": "Prøv igjen",
       "keysNeeded": "Nøkler som trengs",
       "anyTime": "Når som helst",
-      "afterBlocks": "Etter {blocks} blokker (omtrent {duration})",
+      "afterBlocks": "Etter omtrent {duration} ({blocks} blokker)",
       "afterTime": "Etter omtrent {duration}",
       "fromBlock": "Fra blokk {height}",
       "fromDate": "Fra {date}",
@@ -849,8 +849,7 @@
         "cancel": "Avbryt",
         "saved": "Tidspunkt for påminnelser lagret",
         "saveFailed": "Kunne ikke lagre innstillingene for påminnelser.",
-        "coverage": "Påminnelser dekker relative tidslåser på 30 dager eller mer og alle faste datoer.",
-        "contacts": "De sendes til kontaktene for denne lommeboken som har påminnelser om tidslåser slått på.",
+        "contacts": "Påminnelsene sendes til kontaktene for denne lommeboken som har påminnelser om tidslåser slått på.",
         "manageContacts": "Administrer kontakter"
       }
     }

@@ -808,7 +808,7 @@
       "retry": "Réessayer",
       "keysNeeded": "Clés nécessaires",
       "anyTime": "À tout moment",
-      "afterBlocks": "Après {blocks} blocs (environ {duration})",
+      "afterBlocks": "Après environ {duration} ({blocks} blocs)",
       "afterTime": "Après environ {duration}",
       "fromBlock": "À partir du bloc {height}",
       "fromDate": "À partir du {date}",
@@ -849,8 +849,7 @@
         "cancel": "Annuler",
         "saved": "Moment des rappels enregistré",
         "saveFailed": "Impossible d'enregistrer les paramètres de rappel.",
-        "coverage": "Les rappels couvrent les verrous temporels relatifs de 30 jours ou plus et toutes les dates fixes.",
-        "contacts": "Ils sont envoyés aux contacts de ce portefeuille qui ont activé les rappels de verrou temporel.",
+        "contacts": "Les rappels sont envoyés aux contacts de ce portefeuille qui ont activé les rappels de verrou temporel.",
         "manageContacts": "Gérer les contacts"
       }
     }

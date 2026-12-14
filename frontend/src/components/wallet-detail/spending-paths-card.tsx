@@ -431,7 +431,6 @@ function ReminderSettings({
       {saved && <p role="status" className="text-xs text-green-700 dark:text-green-500">{t("saved")}</p>}
       {saveError && <p role="alert" className="text-xs text-red-700 dark:text-red-400">{saveError}</p>}
 
-      <p className="text-xs text-muted-foreground">{t("coverage")}</p>
       <p className="text-xs text-muted-foreground">
         {t("contacts")}{" "}
         <Link href={`/wallets/${walletChecksum}/notifications`} className="underline underline-offset-2 hover:text-foreground">

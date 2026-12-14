@@ -808,7 +808,7 @@
       "retry": "再試行",
       "keysNeeded": "必要な鍵",
       "anyTime": "いつでも",
-      "afterBlocks": "{blocks}ブロック後 (約{duration})",
+      "afterBlocks": "約{duration}後 ({blocks}ブロック)",
       "afterTime": "約{duration}後",
       "fromBlock": "ブロック{height}以降",
       "fromDate": "{date}以降",
@@ -849,8 +849,7 @@
         "cancel": "キャンセル",
         "saved": "リマインダーのタイミングを保存しました",
         "saveFailed": "リマインダー設定を保存できませんでした。",
-        "coverage": "リマインダーの対象は、30日以上の相対タイムロックと、すべての固定日付です。",
-        "contacts": "タイムロックのリマインダーを有効にしている、このウォレットの連絡先に送信されます。",
+        "contacts": "リマインダーは、タイムロックのリマインダーを有効にしている、このウォレットの連絡先に送信されます。",
         "manageContacts": "連絡先を管理"
       }
     }

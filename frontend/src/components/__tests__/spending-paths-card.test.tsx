@@ -86,7 +86,7 @@ describe("SpendingPathsCard", () => {
     expect(await screen.findByRole("region", { name: "Spending paths" })).toBeInTheDocument()
     expect(screen.getByText("Any time")).toBeInTheDocument()
     expect(screen.getByText("2-of-3 (73c5da0a, f00dbabe, 0badc0de)")).toBeInTheDocument()
-    expect(screen.getByText(/^After 52,560 blocks \(about 12/)).toBeInTheDocument()
+    expect(screen.getByText(/^After about 12 .*\(52,560 blocks\)$/)).toBeInTheDocument()
     expect(screen.getByText(/^Opens for the oldest coin around Sep 1, 2027 \(/)).toBeInTheDocument()
     expect(screen.getByText(/at about 10 minutes per block/)).toBeInTheDocument()
     expect(screen.queryByText("Timelock open")).not.toBeInTheDocument()
@@ -136,7 +136,7 @@ describe("SpendingPathsCard", () => {
       paths: [anyTime, { ...recovery, timelock: { kind: "relative_blocks", blocks: 144 }, reminders: false }],
     }))
     renderCard()
-    expect(await screen.findByText(/^After 144 blocks \(about 24/)).toBeInTheDocument()
+    expect(await screen.findByText(/^After about 24 .*\(144 blocks\)$/)).toBeInTheDocument()
     expect(screen.getByText("No reminders: timelocks under 30 days are not covered.")).toBeInTheDocument()
   })
 

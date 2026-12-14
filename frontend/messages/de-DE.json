@@ -808,7 +808,7 @@
       "retry": "Erneut versuchen",
       "keysNeeded": "Benötigte Schlüssel",
       "anyTime": "Jederzeit",
-      "afterBlocks": "Nach {blocks} Blöcken (etwa {duration})",
+      "afterBlocks": "Wartezeit: etwa {duration} ({blocks} Blöcke)",
       "afterTime": "Wartezeit: etwa {duration}",
       "fromBlock": "Ab Block {height}",
       "fromDate": "Ab {date}",
@@ -849,8 +849,7 @@
         "cancel": "Abbrechen",
         "saved": "Erinnerungszeitpunkt gespeichert",
         "saveFailed": "Die Erinnerungseinstellungen konnten nicht gespeichert werden.",
-        "coverage": "Erinnerungen gelten für relative Timelocks ab 30 Tagen und für jedes feste Datum.",
-        "contacts": "Sie gehen an die Kontakte dieser Wallet, bei denen Timelock-Erinnerungen aktiviert sind.",
+        "contacts": "Die Erinnerungen gehen an die Kontakte dieser Wallet, bei denen Timelock-Erinnerungen aktiviert sind.",
         "manageContacts": "Kontakte verwalten"
       }
     }
