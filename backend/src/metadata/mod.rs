@@ -23,3 +23,4 @@ pub use status::{
     WalletStatus, WalletType,
 };
 pub use types::*;
+pub use user::{NtfyCredentials, PreferenceChanges};

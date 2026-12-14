@@ -53,15 +53,12 @@ pub async fn send_test_ntfy_notification(
     let topic = payload.topic.trim();
     validate_ntfy_topic(topic)?;
 
-    // Look up user's ntfy server URL
-    let user_ntfy_server_url = match app_services
+    let settings = app_services
         .metadata_db
-        .get_user_ntfy_server_url(&user.user_id)
+        .user_ntfy_settings(&user.user_id)
         .await
-    {
-        Ok(Some(url)) if !url.is_empty() => Some(url),
-        _ => None,
-    };
+        .unwrap_or_default();
+    let user_ntfy_server_url = settings.server_url.filter(|url| !url.is_empty());
     let ntfy_server = user_ntfy_server_url
         .clone()
         .unwrap_or_else(|| config.ntfy_server_url());
@@ -69,17 +66,10 @@ pub async fn send_test_ntfy_notification(
     let should_use_ntfy_auth =
         config.should_use_ntfy_auth_for_url(&ntfy_server, user_ntfy_server_url.as_deref());
 
-    // Look up user's ntfy auth credentials
     let ntfy_auth = if should_use_ntfy_auth {
-        match app_services
-            .metadata_db
-            .get_user_ntfy_auth(&user.user_id)
-            .await
-        {
-            Ok((Some(token), _, _)) => NtfyAuth::AccessToken(token),
-            Ok((None, Some(username), Some(password))) => {
-                NtfyAuth::BasicAuth { username, password }
-            }
+        match (settings.access_token, settings.username, settings.password) {
+            (Some(token), _, _) => NtfyAuth::AccessToken(token),
+            (None, Some(username), Some(password)) => NtfyAuth::BasicAuth { username, password },
             _ => NtfyAuth::None,
         }
     } else {

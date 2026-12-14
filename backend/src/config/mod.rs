@@ -682,6 +682,14 @@ impl AppConfig {
         self
     }
 
+    /// Set the self-hosted admin password on a test config.
+    #[cfg(test)]
+    #[must_use]
+    pub(crate) fn with_self_hosted_admin_password(mut self, password: &str) -> Self {
+        self.self_hosted_admin_password = Some(SecretString::new(password));
+        self
+    }
+
     /// Set the Telegram fallback bot token on a test config.
     #[cfg(test)]
     #[must_use]

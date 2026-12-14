@@ -6,6 +6,7 @@ use crate::config::AppConfig;
 use crate::exchange_rates;
 use crate::extractors::{AuthenticatedUser, require_non_demo};
 use crate::handlers::{ApiError, ApiResult, OrInternal};
+use crate::metadata::{NtfyCredentials, PreferenceChanges};
 use crate::outbound_target::validate_outbound_url;
 use axum::{extract::State, http::StatusCode, response::Json};
 
@@ -40,33 +41,15 @@ pub async fn get_user_preferences(
     AuthenticatedUser(user): AuthenticatedUser,
     State(app_services): State<AppServicesState>,
 ) -> ApiResult<Json<UserPreferencesResponse>> {
-    const LOAD_FAILED: &str = "Failed to get user preferences";
-    let db = &app_services.metadata_db;
-    let currency = db
-        .get_user_preferred_currency(&user.user_id)
+    load_preferences(&app_services, &user.user_id)
         .await
-        .or_internal(LOAD_FAILED)?;
-    let ntfy_server_url = db
-        .get_user_ntfy_server_url(&user.user_id)
-        .await
-        .or_internal(LOAD_FAILED)?;
-    let preferred_tx_explorer_id = db
-        .get_user_preferred_tx_explorer_id(&user.user_id)
-        .await
-        .or_internal(LOAD_FAILED)?;
-    let ntfy_auth = ntfy_auth_status(&app_services, &user.user_id).await;
-
-    Ok(Json(UserPreferencesResponse {
-        preferred_fiat_currency: currency,
-        preferred_tx_explorer_id,
-        ntfy_server_url,
-        ntfy_has_access_token: ntfy_auth.has_access_token,
-        ntfy_has_credentials: ntfy_auth.has_credentials,
-        ntfy_username: ntfy_auth.username,
-    }))
+        .map(Json)
 }
 
-/// Update user preferences
+/// Update user preferences.
+///
+/// Every field is validated before anything is stored, and the changes are
+/// applied together, so a request with one invalid field changes nothing.
 pub async fn update_user_preferences(
     AuthenticatedUser(user): AuthenticatedUser,
     State(app_services): State<AppServicesState>,
@@ -74,87 +57,96 @@ pub async fn update_user_preferences(
     Json(request): Json<UpdateUserPreferencesRequest>,
 ) -> ApiResult<Json<UserPreferencesResponse>> {
     require_non_demo(&user)?;
-    let db = &app_services.metadata_db;
-
-    let current_currency = if let Some(currency) = &request.preferred_fiat_currency {
-        if !exchange_rates::SUPPORTED_CURRENCIES.contains(&currency.as_str()) {
-            return Err(ApiError::uncoded(
-                StatusCode::BAD_REQUEST,
-                format!("Unsupported currency: {currency}"),
-            ));
-        }
-        db.update_user_preferred_currency(&user.user_id, currency)
-            .await
-            .or_internal("Failed to update preferences")?;
-        currency.clone()
-    } else {
-        db.get_user_preferred_currency(&user.user_id)
-            .await
-            .unwrap_or_else(|_| "USD".to_string())
-    };
-
-    if let Some(language) = &request.preferred_language {
-        if !SUPPORTED_LANGUAGES.contains(&language.as_str()) {
-            return Err(ApiError::uncoded(
-                StatusCode::BAD_REQUEST,
-                format!("Unsupported language: {language}"),
-            ));
-        }
-        db.update_user_preferred_language(&user.user_id, language)
-            .await
-            .or_internal("Failed to update language preference")?;
-    }
-
-    if let Some(explorer_id_update) = &request.preferred_tx_explorer_id {
-        let explorer_id_to_store = explorer_id_update
-            .as_deref()
-            .map(|explorer_id| validated_tx_explorer_id(&config, explorer_id))
-            .transpose()?
-            .flatten();
-        db.update_user_preferred_tx_explorer_id(&user.user_id, explorer_id_to_store.as_deref())
-            .await
-            .or_internal("Failed to update tx explorer preference")?;
-    }
-
-    let current_preferred_tx_explorer_id = db
-        .get_user_preferred_tx_explorer_id(&user.user_id)
+    let changes = validated_preference_changes(&config, &request).await?;
+    app_services
+        .metadata_db
+        .apply_user_preference_changes(&user.user_id, changes)
         .await
-        .or_internal("Failed to get tx explorer preference")?;
+        .or_internal("Failed to update preferences")?;
+    load_preferences(&app_services, &user.user_id)
+        .await
+        .map(Json)
+}
 
-    // An empty string clears the custom ntfy server.
-    let current_ntfy_url = if let Some(ntfy_url) = &request.ntfy_server_url {
-        let url_to_store = if ntfy_url.is_empty() {
-            None
-        } else {
-            validate_ntfy_server_url(&config, ntfy_url).await?;
-            Some(ntfy_url.as_str())
-        };
-        db.update_user_ntfy_server_url(&user.user_id, url_to_store)
-            .await
-            .or_internal("Failed to update ntfy server URL")?;
-        url_to_store.map(str::to_string)
-    } else {
-        db.get_user_ntfy_server_url(&user.user_id)
-            .await
-            .unwrap_or(None)
-    };
+async fn load_preferences(
+    app_services: &AppServicesState,
+    user_id: &str,
+) -> ApiResult<UserPreferencesResponse> {
+    const LOAD_FAILED: &str = "Failed to get user preferences";
+    let db = &app_services.metadata_db;
+    let currency = db
+        .get_user_preferred_currency(user_id)
+        .await
+        .or_internal(LOAD_FAILED)?;
+    let ntfy_server_url = db
+        .get_user_ntfy_server_url(user_id)
+        .await
+        .or_internal(LOAD_FAILED)?;
+    let preferred_tx_explorer_id = db
+        .get_user_preferred_tx_explorer_id(user_id)
+        .await
+        .or_internal(LOAD_FAILED)?;
+    let ntfy_auth = ntfy_auth_status(app_services, user_id).await;
 
-    if let Some((access_token, username, password)) = ntfy_auth_update(&request)? {
-        db.update_user_ntfy_auth(&user.user_id, access_token, username, password)
-            .await
-            .or_internal("Failed to update ntfy authentication")?;
-    }
-
-    let ntfy_auth = ntfy_auth_status(&app_services, &user.user_id).await;
-
-    Ok(Json(UserPreferencesResponse {
-        preferred_fiat_currency: current_currency,
-        preferred_tx_explorer_id: current_preferred_tx_explorer_id,
-        ntfy_server_url: current_ntfy_url,
+    Ok(UserPreferencesResponse {
+        preferred_fiat_currency: currency,
+        preferred_tx_explorer_id,
+        ntfy_server_url,
         ntfy_has_access_token: ntfy_auth.has_access_token,
         ntfy_has_credentials: ntfy_auth.has_credentials,
         ntfy_username: ntfy_auth.username,
-    }))
+    })
+}
+
+/// Checks every field of `request` and returns the changes to store.
+async fn validated_preference_changes(
+    config: &AppConfig,
+    request: &UpdateUserPreferencesRequest,
+) -> ApiResult<PreferenceChanges> {
+    if let Some(currency) = &request.preferred_fiat_currency
+        && !exchange_rates::SUPPORTED_CURRENCIES.contains(&currency.as_str())
+    {
+        return Err(ApiError::uncoded(
+            StatusCode::BAD_REQUEST,
+            format!("Unsupported currency: {currency}"),
+        ));
+    }
+    if let Some(language) = &request.preferred_language
+        && !SUPPORTED_LANGUAGES.contains(&language.as_str())
+    {
+        return Err(ApiError::uncoded(
+            StatusCode::BAD_REQUEST,
+            format!("Unsupported language: {language}"),
+        ));
+    }
+    let preferred_tx_explorer_id = match &request.preferred_tx_explorer_id {
+        None => None,
+        Some(None) => Some(None),
+        Some(Some(explorer_id)) => Some(validated_tx_explorer_id(config, explorer_id)?),
+    };
+    // An empty string clears the custom ntfy server.
+    let ntfy_server_url = match request.ntfy_server_url.as_deref() {
+        None => None,
+        Some("") => Some(None),
+        Some(ntfy_url) => {
+            validate_ntfy_server_url(config, ntfy_url).await?;
+            Some(Some(ntfy_url.to_string()))
+        }
+    };
+    let ntfy_credentials =
+        ntfy_auth_update(request)?.map(|(access_token, username, password)| NtfyCredentials {
+            access_token: access_token.map(str::to_string),
+            username: username.map(str::to_string),
+            password: password.map(str::to_string),
+        });
+
+    Ok(PreferenceChanges {
+        preferred_fiat_currency: request.preferred_fiat_currency.clone(),
+        preferred_language: request.preferred_language.clone(),
+        preferred_tx_explorer_id,
+        ntfy_server_url,
+        ntfy_credentials,
+    })
 }
 
 /// Validates a requested tx explorer ID and returns the value to store.

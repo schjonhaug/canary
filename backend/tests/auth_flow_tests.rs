@@ -1207,6 +1207,10 @@ async fn sign_in(app: &axum::Router, code: Option<String>) -> (StatusCode, Value
         .header("content-type", "application/json")
         .body(Body::from(json!({"email":"synthetic-admin@example.com", "password":"correct-horse-battery", "mfa_code":code}).to_string())).unwrap()).await.unwrap();
     let status = response.status();
+    assert_eq!(
+        find_set_cookie(&response, "login_device").is_some(),
+        status == StatusCode::OK
+    );
     (status, body_to_json(response.into_body()).await)
 }
 async fn me(app: &axum::Router, token: &str) -> StatusCode {
@@ -1338,4 +1342,274 @@ async fn cloud_admin_requires_fresh_non_replayed_mfa_and_rejects_old_sessions() 
         )
         .unwrap();
     assert_eq!(audit, 2);
+}
+
+fn find_set_cookie(response: &axum::response::Response, name: &str) -> Option<String> {
+    let prefix = format!("{name}=");
+    response
+        .headers()
+        .get_all("set-cookie")
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .find(|cookie| cookie.starts_with(&prefix))
+        .map(str::to_string)
+}
+
+async fn post_login(
+    router: &axum::Router,
+    email: &str,
+    password: &str,
+    client_address: SocketAddr,
+    cookie: Option<&str>,
+) -> axum::response::Response {
+    let mut builder = Request::builder()
+        .uri("/api/auth/login")
+        .method("POST")
+        .header("content-type", "application/json")
+        .header("origin", "http://localhost:3001")
+        .extension(ConnectInfo(client_address));
+    if let Some(cookie) = cookie {
+        builder = builder.header("cookie", cookie);
+    }
+    let request = builder
+        .body(Body::from(
+            json!({ "email": email, "password": password }).to_string(),
+        ))
+        .unwrap();
+    router.clone().oneshot(request).await.unwrap()
+}
+
+#[tokio::test]
+async fn recognized_login_device_bypasses_ip_lockout_and_keeps_own_device_limit() {
+    let test_app = create_test_app(OperatingMode::SelfHosted).await;
+    let shared_ip = SocketAddr::from(([192, 0, 2, 10], 4242));
+    let clean_ip = SocketAddr::from(([192, 0, 2, 30], 4242));
+
+    let initial_login = post_login(
+        &test_app.router,
+        "admin@local",
+        "test-self-hosted-password",
+        shared_ip,
+        None,
+    )
+    .await;
+    assert_eq!(initial_login.status(), StatusCode::OK);
+    let auth_set_cookie = find_set_cookie(&initial_login, "auth_token").unwrap();
+    let device_set_cookie = find_set_cookie(&initial_login, "login_device").unwrap();
+    let device_attributes: Vec<_> = device_set_cookie.split("; ").collect();
+    assert!(device_attributes.contains(&"HttpOnly"));
+    assert!(device_attributes.contains(&"SameSite=Lax"));
+    assert!(device_attributes.contains(&"Path=/api/auth/login"));
+    assert!(!device_attributes.contains(&"Secure"));
+
+    let auth_cookie = extract_auth_cookie(&auth_set_cookie).to_string();
+    let device_cookie = extract_auth_cookie(&device_set_cookie).to_string();
+    let initial_device_id = device_cookie.split('.').nth(1).unwrap().to_string();
+
+    // Logout clears auth_token without clearing login_device.
+    let logout_response = test_app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/auth/logout")
+                .method("POST")
+                .header("cookie", &auth_cookie)
+                .header("origin", "http://localhost:3001")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(logout_response.status(), StatusCode::OK);
+    assert!(find_set_cookie(&logout_response, "auth_token").is_some());
+    assert!(find_set_cookie(&logout_response, "login_device").is_none());
+
+    // Exhaust the IP bucket with unrecognized failed attempts.
+    for _ in 0..10 {
+        let failed = post_login(
+            &test_app.router,
+            "admin@local",
+            "wrong-password",
+            shared_ip,
+            None,
+        )
+        .await;
+        assert_eq!(failed.status(), StatusCode::BAD_REQUEST);
+    }
+    let blocked_failure = post_login(
+        &test_app.router,
+        "admin@local",
+        "wrong-password",
+        shared_ip,
+        None,
+    )
+    .await;
+    assert_eq!(blocked_failure.status(), StatusCode::TOO_MANY_REQUESTS);
+
+    // Unrecognized clients on the flooded IP are blocked even with the right password.
+    let blocked_valid = post_login(
+        &test_app.router,
+        "admin@local",
+        "test-self-hosted-password",
+        shared_ip,
+        None,
+    )
+    .await;
+    assert_eq!(blocked_valid.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(
+        body_to_json(blocked_valid.into_body()).await["error_code"],
+        "endpoint_rate_limit"
+    );
+
+    // The recognized device still signs in from the flooded IP and keeps its device ID.
+    let recognized_login = post_login(
+        &test_app.router,
+        "admin@local",
+        "test-self-hosted-password",
+        shared_ip,
+        Some(&device_cookie),
+    )
+    .await;
+    assert_eq!(recognized_login.status(), StatusCode::OK);
+    let refreshed_device_cookie = find_set_cookie(&recognized_login, "login_device").unwrap();
+    let refreshed_device_id = extract_auth_cookie(&refreshed_device_cookie)
+        .split('.')
+        .nth(1)
+        .unwrap()
+        .to_string();
+    assert_eq!(refreshed_device_id, initial_device_id);
+
+    // The recognized device enforces its own 10-failure limit without charging the IP bucket.
+    for _ in 0..10 {
+        let failed = post_login(
+            &test_app.router,
+            "admin@local",
+            "wrong-password",
+            clean_ip,
+            Some(&device_cookie),
+        )
+        .await;
+        assert_eq!(failed.status(), StatusCode::BAD_REQUEST);
+    }
+    let device_blocked = post_login(
+        &test_app.router,
+        "admin@local",
+        "wrong-password",
+        clean_ip,
+        Some(&device_cookie),
+    )
+    .await;
+    assert_eq!(device_blocked.status(), StatusCode::TOO_MANY_REQUESTS);
+
+    let device_blocked_valid = post_login(
+        &test_app.router,
+        "admin@local",
+        "test-self-hosted-password",
+        clean_ip,
+        Some(&device_cookie),
+    )
+    .await;
+    assert_eq!(device_blocked_valid.status(), StatusCode::TOO_MANY_REQUESTS);
+
+    // An unrecognized client on clean_ip was not charged by the recognized device's failures.
+    let clean_ip_login = post_login(
+        &test_app.router,
+        "admin@local",
+        "test-self-hosted-password",
+        clean_ip,
+        None,
+    )
+    .await;
+    assert_eq!(clean_ip_login.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn login_device_cookie_is_account_bound_tamper_resistant_and_excluded_from_demo() {
+    let test_app = create_test_app(OperatingMode::Cloud).await;
+    create_user(
+        &test_app.app_services,
+        "attacker@example.com",
+        "attacker-password-123",
+        true,
+    )
+    .await;
+    create_user(
+        &test_app.app_services,
+        "victim@example.com",
+        "victim-password-123",
+        true,
+    )
+    .await;
+
+    let attacker_ip = SocketAddr::from(([192, 0, 2, 40], 4242));
+    let attacker_login = post_login(
+        &test_app.router,
+        "attacker@example.com",
+        "attacker-password-123",
+        attacker_ip,
+        None,
+    )
+    .await;
+    assert_eq!(attacker_login.status(), StatusCode::OK);
+    let attacker_device_set_cookie = find_set_cookie(&attacker_login, "login_device").unwrap();
+    let attributes: Vec<_> = attacker_device_set_cookie.split("; ").collect();
+    assert!(attributes.contains(&"Secure"));
+    assert!(attributes.contains(&"HttpOnly"));
+    assert!(attributes.contains(&"SameSite=Lax"));
+    assert!(attributes.contains(&"Path=/api/auth/login"));
+    let attacker_device_cookie = extract_auth_cookie(&attacker_device_set_cookie).to_string();
+
+    // Attacker's device cookie is bound to attacker@example.com and falls back to IP limiting
+    // when used against victim@example.com.
+    for _ in 0..10 {
+        let failed = post_login(
+            &test_app.router,
+            "victim@example.com",
+            "wrong-password",
+            attacker_ip,
+            Some(&attacker_device_cookie),
+        )
+        .await;
+        assert_eq!(failed.status(), StatusCode::BAD_REQUEST);
+    }
+    let blocked = post_login(
+        &test_app.router,
+        "victim@example.com",
+        "wrong-password",
+        attacker_ip,
+        Some(&attacker_device_cookie),
+    )
+    .await;
+    assert_eq!(blocked.status(), StatusCode::TOO_MANY_REQUESTS);
+
+    // A tampered device cookie cannot bypass the blocked IP bucket either.
+    let tampered_cookie = format!("{attacker_device_cookie}x");
+    let tampered_attempt = post_login(
+        &test_app.router,
+        "attacker@example.com",
+        "attacker-password-123",
+        attacker_ip,
+        Some(&tampered_cookie),
+    )
+    .await;
+    assert_eq!(tampered_attempt.status(), StatusCode::TOO_MANY_REQUESTS);
+
+    // Password-less demo login never issues a login_device cookie.
+    let demo_response = test_app
+        .router
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/auth/demo-login")
+                .method("POST")
+                .header("content-type", "application/json")
+                .body(Body::from(json!({}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(demo_response.status(), StatusCode::OK);
+    assert!(find_set_cookie(&demo_response, "auth_token").is_some());
+    assert!(find_set_cookie(&demo_response, "login_device").is_none());
 }
