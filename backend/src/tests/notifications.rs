@@ -77,6 +77,7 @@ fn create_test_contact(name: &str) -> Contact {
         notify_cpfp: true,
         notify_rbf: true,
         include_wallet_balance_in_tx_notifications: false,
+        notify_timelock_reminders: true,
     }
 }
 

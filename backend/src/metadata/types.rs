@@ -224,6 +224,8 @@ pub struct Contact {
     pub notify_cpfp: bool,
     pub notify_rbf: bool,
     pub include_wallet_balance_in_tx_notifications: bool,
+    /// Whether this contact gets reminders before a timelocked spending path opens.
+    pub notify_timelock_reminders: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

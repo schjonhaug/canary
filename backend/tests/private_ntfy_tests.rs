@@ -411,6 +411,7 @@ async fn regular_transactions_and_balance_alerts_use_saved_private_server() {
             notify_cpfp: true,
             notify_rbf: true,
             include_wallet_balance_in_tx_notifications: true,
+            notify_timelock_reminders: true,
             notification_methods: vec![NotificationMethod {
                 id: Some("method".into()),
                 contact_id: "contact".into(),
