@@ -799,6 +799,60 @@
       "submit": "Gem ændringer",
       "failed": "Kunne ikke opdatere wallet-navn",
       "emptyName": "Wallet-navn må ikke være tomt"
+    },
+    "spendingPaths": {
+      "title": "Betalingsveje",
+      "intro": "Måder disse mønter kan bruges på. En tidslåst betalingsvej åbner af sig selv efter en ventetid.",
+      "tooComplex": "Betalingsreglerne for denne wallet er for komplekse til at blive vist her. Påmindelser er slået fra for den.",
+      "loadFailed": "Kunne ikke indlæse betalingsvejene.",
+      "retry": "Prøv igen",
+      "keysNeeded": "Nødvendige nøgler",
+      "anyTime": "Når som helst",
+      "afterBlocks": "Efter {blocks} blokke (cirka {duration})",
+      "afterTime": "Efter cirka {duration}",
+      "fromBlock": "Fra blok {height}",
+      "fromDate": "Fra {date}",
+      "duration": {
+        "hours": "{count} {count, plural, one {time} other {timer}}",
+        "days": "{count} {count, plural, one {dag} other {dage}}",
+        "months": "{count} {count, plural, one {måned} other {måneder}}",
+        "years": "{count} {count, plural, one {år} other {år}}"
+      },
+      "status": {
+        "opensAroundOldest": "Åbner for den ældste mønt omkring {date} ({relative})",
+        "opensAroundNext": "Åbner for den næste mønt omkring {date} ({relative})",
+        "opensAround": "Åbner omkring {date} ({relative})",
+        "opensOn": "Åbner {date} ({relative})",
+        "openNow": "Åben nu for {count} {count, plural, one {mønt} other {mønter}}",
+        "restartAdvice": "Flyt dem til en ny adresse i denne wallet for at genstarte nedtællingen.",
+        "noConfirmedCoins": "Ingen bekræftede mønter endnu",
+        "noCoins": "Ingen mønter endnu",
+        "notCounted": "Mønterne tælles ved næste synkronisering.",
+        "notCovered": "Ingen påmindelser: tidslåse under 30 dage er ikke omfattet."
+      },
+      "openAlert": {
+        "title": "Tidslås åben",
+        "description": "En tidslåst betalingsvej kan allerede bruge nogle af mønterne i denne wallet."
+      },
+      "blockEstimate": "Datoer for blokhøjder er skøn, med cirka 10 minutter pr. blok.",
+      "reminders": {
+        "switch": "Send påmindelser om tidslåse",
+        "timing": "Påmindelse {days} {count, plural, one {dag} other {dage}} før en tidslås åbner. Du får også besked, når den åbner.",
+        "openingOnly": "Du får besked, når en tidslås åbner.",
+        "off": "Ingen påmindelser om tidslåse for denne wallet.",
+        "changeTiming": "Skift tidspunkt",
+        "field": "Dage før åbning",
+        "helper": "Op til 5 værdier mellem 1 og 365, adskilt af kommaer. Lad feltet stå tomt for kun at få besked ved åbning.",
+        "invalid": "Indtast op til 5 værdier fra 1 til 365 dage.",
+        "save": "Gem",
+        "saving": "Gemmer...",
+        "cancel": "Annuller",
+        "saved": "Tidspunkt for påmindelser gemt",
+        "saveFailed": "Kunne ikke gemme indstillingerne for påmindelser.",
+        "coverage": "Påmindelser dækker relative tidslåse på 30 dage eller mere og alle faste datoer.",
+        "contacts": "De sendes til denne wallets kontakter, der har påmindelser om tidslåse slået til.",
+        "manageContacts": "Administrer kontakter"
+      }
     }
   },
   "contacts": {
@@ -1315,7 +1369,8 @@
       "invalid_telegram_chat_id": "Ugyldigt Telegram-chat-ID. Indtast et numerisk chat-ID eller et @brugernavn.",
       "telegram_not_configured": "Telegram-notifikationer er ikke konfigureret på denne server.",
       "telegram_test_self_hosted_only": "Telegram-testbeskeder er kun tilgængelige i self-hosted tilstand.",
-      "telegram_self_hosted_only": "Telegram-notifikationer er kun tilgængelige i self-hosted tilstand."
+      "telegram_self_hosted_only": "Telegram-notifikationer er kun tilgængelige i self-hosted tilstand.",
+      "invalid_timelock_reminder_lead_days": "Indtast op til 5 værdier fra 1 til 365 dage."
     }
   },
   "footer": {
@@ -1589,6 +1644,10 @@
       "cpfp": {
         "label": "CPFP-gebyrforhøjelse",
         "description": "Child Pays For Parent: en barnetransaktion bruges til at hjælpe med at bekræfte sin forælder."
+      },
+      "timelock": {
+        "label": "Påmindelser om tidslåse",
+        "description": "Før en tidslåst betalingsvej åbner for mønterne i denne wallet, og når den åbner."
       }
     },
     "balance": {
@@ -1696,6 +1755,11 @@
         "none": "Ingen saldoadvarsler",
         "one": "Saldo {condition} {amount}",
         "count": "{count} saldoadvarsler"
+      },
+      "timelockReminders": "Påmindelser om tidslåse",
+      "timelock": {
+        "on": "Til",
+        "off": "Fra"
       }
     },
     "discard": {

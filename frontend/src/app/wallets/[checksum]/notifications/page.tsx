@@ -53,6 +53,7 @@ export default function WalletNotificationsPage() {
   const [contacts, setContacts] = useState<Contact[]>([])
   const [alerts, setAlerts] = useState<BalanceAlert[]>([])
   const [registeredProviderNames, setRegisteredProviderNames] = useState<string[]>([])
+  const [hasTimelocks, setHasTimelocks] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
@@ -67,15 +68,18 @@ export default function WalletNotificationsPage() {
     setIsLoading(true)
     setError(null)
     try {
-      const [data, preferences, providers] = await Promise.all([
+      const [data, preferences, providers, spendingPaths] = await Promise.all([
         api.getWalletNotifications(checksum),
         api.getUserPreferences().catch(() => null),
         api.getProviders().catch(() => ({ providers: [] })),
+        api.getSpendingPaths(checksum).catch(() => null),
       ])
       setWallet(data.wallet)
       setContacts(data.contacts)
       setAlerts(data.balance_alerts)
       setRegisteredProviderNames(providers.providers.map((provider) => provider.name))
+      // The reminder toggle only matters for wallets that can send reminders.
+      setHasTimelocks(spendingPaths?.status === "ok")
       if (preferences?.preferred_fiat_currency) {
         setPreferredFiatCurrency(preferences.preferred_fiat_currency)
       }
@@ -198,6 +202,7 @@ export default function WalletNotificationsPage() {
               registeredProviderNames={registeredProviderNames}
               preferredFiatCurrency={preferredFiatCurrency}
               alertBalance={alertBalance}
+              hasTimelocks={hasTimelocks}
               onCancel={() => changeActiveFlow(null)}
               onCreated={reportCreationResult}
             />
@@ -222,6 +227,7 @@ export default function WalletNotificationsPage() {
                   registeredProviderNames={registeredProviderNames}
                   preferredFiatCurrency={preferredFiatCurrency}
                   alertBalance={alertBalance}
+                  hasTimelocks={hasTimelocks}
                   onCancel={() => changeActiveFlow(null)}
                   onSaved={(failedOperations) => {
                     if (failedOperations) setNotice(t("partial.save", { operations: failedOperations.join(", ") }))
@@ -238,6 +244,7 @@ export default function WalletNotificationsPage() {
                 alerts={alertsByContact[contact.id] || []}
                 isSelfHostedMode={isSelfHostedMode}
                 isReadOnly={isCloudViewOnlyUser || Boolean(activeFlow)}
+                hasTimelocks={hasTimelocks}
                 onEdit={() => { setNotice(null); changeActiveFlow({ type: "edit", contactId: contact.id }) }}
                 onDeleted={() => void load()}
               />

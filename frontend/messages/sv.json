@@ -799,6 +799,60 @@
       "submit": "Spara ändringar",
       "failed": "Misslyckades med att uppdatera plånbokens namn",
       "emptyName": "Plånbokens namn får inte vara tomt"
+    },
+    "spendingPaths": {
+      "title": "Betalningsvägar",
+      "intro": "Sätt som de här mynten kan spenderas på. En tidslåst betalningsväg öppnas av sig själv efter en väntetid.",
+      "tooComplex": "Utgiftsreglerna för den här plånboken är för komplexa för att visas här. Påminnelser är avstängda för den.",
+      "loadFailed": "Det gick inte att läsa in betalningsvägarna.",
+      "retry": "Försök igen",
+      "keysNeeded": "Nycklar som behövs",
+      "anyTime": "När som helst",
+      "afterBlocks": "Efter {blocks} block (cirka {duration})",
+      "afterTime": "Efter cirka {duration}",
+      "fromBlock": "Från block {height}",
+      "fromDate": "Från {date}",
+      "duration": {
+        "hours": "{count} {count, plural, one {timme} other {timmar}}",
+        "days": "{count} {count, plural, one {dag} other {dagar}}",
+        "months": "{count} {count, plural, one {månad} other {månader}}",
+        "years": "{count} {count, plural, one {år} other {år}}"
+      },
+      "status": {
+        "opensAroundOldest": "Öppnas för det äldsta myntet omkring {date} ({relative})",
+        "opensAroundNext": "Öppnas för nästa mynt omkring {date} ({relative})",
+        "opensAround": "Öppnas omkring {date} ({relative})",
+        "opensOn": "Öppnas {date} ({relative})",
+        "openNow": "Öppen nu för {count} {count, plural, one {mynt} other {mynt}}",
+        "restartAdvice": "Flytta dem till en ny adress i den här plånboken för att starta om nedräkningen.",
+        "noConfirmedCoins": "Inga bekräftade mynt ännu",
+        "noCoins": "Inga mynt ännu",
+        "notCounted": "Mynten räknas vid nästa synkronisering.",
+        "notCovered": "Inga påminnelser: tidslås under 30 dagar omfattas inte."
+      },
+      "openAlert": {
+        "title": "Tidslåset är öppet",
+        "description": "En tidslåst betalningsväg kan redan spendera en del av mynten i den här plånboken."
+      },
+      "blockEstimate": "Datum för blockhöjder är uppskattningar, med cirka 10 minuter per block.",
+      "reminders": {
+        "switch": "Skicka påminnelser om tidslås",
+        "timing": "Påminnelse {days} {count, plural, one {dag} other {dagar}} innan ett tidslås öppnas. Du får också besked när det öppnas.",
+        "openingOnly": "Du får besked när ett tidslås öppnas.",
+        "off": "Inga påminnelser om tidslås för den här plånboken.",
+        "changeTiming": "Ändra tidpunkt",
+        "field": "Dagar före öppning",
+        "helper": "Upp till 5 värden mellan 1 och 365, åtskilda med kommatecken. Lämna tomt för att bara få besked vid öppning.",
+        "invalid": "Ange upp till 5 värden från 1 till 365 dagar.",
+        "save": "Spara",
+        "saving": "Sparar...",
+        "cancel": "Avbryt",
+        "saved": "Tidpunkt för påminnelser sparad",
+        "saveFailed": "Det gick inte att spara inställningarna för påminnelser.",
+        "coverage": "Påminnelser omfattar relativa tidslås på 30 dagar eller mer och alla fasta datum.",
+        "contacts": "De skickas till den här plånbokens kontakter som har påminnelser om tidslås påslagna.",
+        "manageContacts": "Hantera kontakter"
+      }
     }
   },
   "contacts": {
@@ -1315,7 +1369,8 @@
       "invalid_telegram_chat_id": "Ogiltigt Telegram-chatt-ID. Ange ett numeriskt chatt-ID eller ett @användarnamn.",
       "telegram_not_configured": "Telegram-aviseringar är inte konfigurerade på den här servern.",
       "telegram_test_self_hosted_only": "Telegram-testmeddelanden är endast tillgängliga i självhostat läge.",
-      "telegram_self_hosted_only": "Telegram-aviseringar är endast tillgängliga i självhostat läge."
+      "telegram_self_hosted_only": "Telegram-aviseringar är endast tillgängliga i självhostat läge.",
+      "invalid_timelock_reminder_lead_days": "Ange upp till 5 värden från 1 till 365 dagar."
     }
   },
   "footer": {
@@ -1589,6 +1644,10 @@
       "cpfp": {
         "label": "CPFP-avgiftshöjning",
         "description": "Child Pays For Parent: en barntransaktion används för att hjälpa till att bekräfta sin förälder."
+      },
+      "timelock": {
+        "label": "Påminnelser om tidslås",
+        "description": "Innan en tidslåst betalningsväg öppnas för mynten i den här plånboken, och när den öppnas."
       }
     },
     "balance": {
@@ -1696,6 +1755,11 @@
         "none": "Inga saldovarningar",
         "one": "Saldo {condition} {amount}",
         "count": "{count} saldovarningar"
+      },
+      "timelockReminders": "Påminnelser om tidslås",
+      "timelock": {
+        "on": "På",
+        "off": "Av"
       }
     },
     "discard": {

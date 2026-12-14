@@ -799,6 +799,60 @@
       "submit": "Lagre endringer",
       "failed": "Kunne ikke oppdatere lommeboknavn",
       "emptyName": "Lommeboknavn kan ikke være tomt"
+    },
+    "spendingPaths": {
+      "title": "Betalingsveier",
+      "intro": "Måter disse myntene kan brukes på. En tidslåst betalingsvei åpnes av seg selv etter en ventetid.",
+      "tooComplex": "Betalingsreglene for denne lommeboken er for komplekse til å vises her. Påminnelser er slått av for den.",
+      "loadFailed": "Kunne ikke laste betalingsveiene.",
+      "retry": "Prøv igjen",
+      "keysNeeded": "Nøkler som trengs",
+      "anyTime": "Når som helst",
+      "afterBlocks": "Etter {blocks} blokker (omtrent {duration})",
+      "afterTime": "Etter omtrent {duration}",
+      "fromBlock": "Fra blokk {height}",
+      "fromDate": "Fra {date}",
+      "duration": {
+        "hours": "{count} {count, plural, one {time} other {timer}}",
+        "days": "{count} {count, plural, one {dag} other {dager}}",
+        "months": "{count} {count, plural, one {måned} other {måneder}}",
+        "years": "{count} {count, plural, one {år} other {år}}"
+      },
+      "status": {
+        "opensAroundOldest": "Åpnes for den eldste mynten rundt {date} ({relative})",
+        "opensAroundNext": "Åpnes for neste mynt rundt {date} ({relative})",
+        "opensAround": "Åpnes rundt {date} ({relative})",
+        "opensOn": "Åpnes {date} ({relative})",
+        "openNow": "Åpen nå for {count} {count, plural, one {mynt} other {mynter}}",
+        "restartAdvice": "Flytt dem til en ny adresse i denne lommeboken for å starte nedtellingen på nytt.",
+        "noConfirmedCoins": "Ingen bekreftede mynter ennå",
+        "noCoins": "Ingen mynter ennå",
+        "notCounted": "Myntene telles ved neste synkronisering.",
+        "notCovered": "Ingen påminnelser: tidslåser under 30 dager dekkes ikke."
+      },
+      "openAlert": {
+        "title": "Tidslåsen er åpen",
+        "description": "En tidslåst betalingsvei kan allerede bruke noen av myntene i denne lommeboken."
+      },
+      "blockEstimate": "Datoer for blokkhøyder er anslag, med omtrent 10 minutter per blokk.",
+      "reminders": {
+        "switch": "Send påminnelser om tidslåser",
+        "timing": "Påminnelse {days} {count, plural, one {dag} other {dager}} før en tidslås åpnes. Du får også beskjed når den åpnes.",
+        "openingOnly": "Du får beskjed når en tidslås åpnes.",
+        "off": "Ingen påminnelser om tidslåser for denne lommeboken.",
+        "changeTiming": "Endre tidspunkt",
+        "field": "Dager før åpning",
+        "helper": "Opptil 5 verdier mellom 1 og 365, skilt med komma. La feltet stå tomt for bare å få beskjed ved åpning.",
+        "invalid": "Skriv inn opptil 5 verdier fra 1 til 365 dager.",
+        "save": "Lagre",
+        "saving": "Lagrer...",
+        "cancel": "Avbryt",
+        "saved": "Tidspunkt for påminnelser lagret",
+        "saveFailed": "Kunne ikke lagre innstillingene for påminnelser.",
+        "coverage": "Påminnelser dekker relative tidslåser på 30 dager eller mer og alle faste datoer.",
+        "contacts": "De sendes til kontaktene for denne lommeboken som har påminnelser om tidslåser slått på.",
+        "manageContacts": "Administrer kontakter"
+      }
     }
   },
   "contacts": {
@@ -1315,7 +1369,8 @@
       "invalid_telegram_chat_id": "Ugyldig Telegram-chat-ID. Skriv inn et numerisk chat-ID eller et @brukernavn.",
       "telegram_not_configured": "Telegram-varsler er ikke konfigurert på denne serveren.",
       "telegram_test_self_hosted_only": "Telegram-testmeldinger er bare tilgjengelige i selvhostet modus.",
-      "telegram_self_hosted_only": "Telegram-varsler er bare tilgjengelige i selvhostet modus."
+      "telegram_self_hosted_only": "Telegram-varsler er bare tilgjengelige i selvhostet modus.",
+      "invalid_timelock_reminder_lead_days": "Skriv inn opptil 5 verdier fra 1 til 365 dager."
     }
   },
   "footer": {
@@ -1513,6 +1568,11 @@
         "none": "Ingen saldovarsler",
         "one": "Saldo {condition} {amount}",
         "count": "{count} saldovarsler"
+      },
+      "timelockReminders": "Påminnelser om tidslåser",
+      "timelock": {
+        "on": "På",
+        "off": "Av"
       }
     },
     "discard": {
@@ -1677,6 +1737,10 @@
       "cpfp": {
         "label": "CPFP-gebyrøkning",
         "description": "Child Pays For Parent: en barnetransaksjon brukes for å hjelpe forelderen med å bli bekreftet."
+      },
+      "timelock": {
+        "label": "Påminnelser om tidslåser",
+        "description": "Før en tidslåst betalingsvei åpnes for myntene i denne lommeboken, og når den åpnes."
       }
     },
     "balance": {

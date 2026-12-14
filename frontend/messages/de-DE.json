@@ -799,6 +799,60 @@
       "submit": "Änderungen speichern",
       "failed": "Wallet-Name konnte nicht aktualisiert werden",
       "emptyName": "Wallet-Name darf nicht leer sein"
+    },
+    "spendingPaths": {
+      "title": "Ausgabepfade",
+      "intro": "Wege, auf denen diese Coins ausgegeben werden können. Ein Pfad mit Timelock öffnet sich nach einer Wartezeit von selbst.",
+      "tooComplex": "Die Ausgaberichtlinie dieser Wallet ist zu komplex, um sie hier aufzulisten. Erinnerungen sind für sie deaktiviert.",
+      "loadFailed": "Die Ausgabepfade konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "keysNeeded": "Benötigte Schlüssel",
+      "anyTime": "Jederzeit",
+      "afterBlocks": "Nach {blocks} Blöcken (etwa {duration})",
+      "afterTime": "Wartezeit: etwa {duration}",
+      "fromBlock": "Ab Block {height}",
+      "fromDate": "Ab {date}",
+      "duration": {
+        "hours": "{count} {count, plural, one {Stunde} other {Stunden}}",
+        "days": "{count} {count, plural, one {Tag} other {Tage}}",
+        "months": "{count} {count, plural, one {Monat} other {Monate}}",
+        "years": "{count} {count, plural, one {Jahr} other {Jahre}}"
+      },
+      "status": {
+        "opensAroundOldest": "Öffnet sich für den ältesten Coin etwa am {date} ({relative})",
+        "opensAroundNext": "Öffnet sich für den nächsten Coin etwa am {date} ({relative})",
+        "opensAround": "Öffnet sich etwa am {date} ({relative})",
+        "opensOn": "Öffnet sich am {date} ({relative})",
+        "openNow": "Jetzt offen für {count} {count, plural, one {Coin} other {Coins}}",
+        "restartAdvice": "Verschieben Sie sie an eine neue Adresse in dieser Wallet, um den Countdown neu zu starten.",
+        "noConfirmedCoins": "Noch keine bestätigten Coins",
+        "noCoins": "Noch keine Coins",
+        "notCounted": "Die Coins werden bei der nächsten Synchronisierung gezählt.",
+        "notCovered": "Keine Erinnerungen: Timelocks unter 30 Tagen sind nicht abgedeckt."
+      },
+      "openAlert": {
+        "title": "Timelock offen",
+        "description": "Ein Ausgabepfad mit Timelock kann bereits einige Coins in dieser Wallet ausgeben."
+      },
+      "blockEstimate": "Daten für Blockhöhen sind Schätzungen mit etwa 10 Minuten pro Block.",
+      "reminders": {
+        "switch": "Timelock-Erinnerungen senden",
+        "timing": "Erinnerung {days} {count, plural, one {Tag} other {Tage}}, bevor sich ein Timelock öffnet. Sie werden auch benachrichtigt, wenn er sich öffnet.",
+        "openingOnly": "Sie werden benachrichtigt, wenn sich ein Timelock öffnet.",
+        "off": "Keine Timelock-Erinnerungen für diese Wallet.",
+        "changeTiming": "Zeitpunkt ändern",
+        "field": "Tage vor dem Öffnen",
+        "helper": "Bis zu 5 Werte zwischen 1 und 365, durch Kommas getrennt. Leer lassen, um nur beim Öffnen benachrichtigt zu werden.",
+        "invalid": "Geben Sie bis zu 5 Werte von 1 bis 365 Tagen ein.",
+        "save": "Speichern",
+        "saving": "Speichert...",
+        "cancel": "Abbrechen",
+        "saved": "Erinnerungszeitpunkt gespeichert",
+        "saveFailed": "Die Erinnerungseinstellungen konnten nicht gespeichert werden.",
+        "coverage": "Erinnerungen gelten für relative Timelocks ab 30 Tagen und für jedes feste Datum.",
+        "contacts": "Sie gehen an die Kontakte dieser Wallet, bei denen Timelock-Erinnerungen aktiviert sind.",
+        "manageContacts": "Kontakte verwalten"
+      }
     }
   },
   "contacts": {
@@ -1315,7 +1369,8 @@
       "invalid_telegram_chat_id": "Ungültige Telegram-Chat-ID. Geben Sie eine numerische Chat-ID oder einen @Benutzernamen ein.",
       "telegram_not_configured": "Telegram-Benachrichtigungen sind auf diesem Server nicht konfiguriert.",
       "telegram_test_self_hosted_only": "Telegram-Testnachrichten sind nur im selbst gehosteten Modus verfügbar.",
-      "telegram_self_hosted_only": "Telegram-Benachrichtigungen sind nur im selbst gehosteten Modus verfügbar."
+      "telegram_self_hosted_only": "Telegram-Benachrichtigungen sind nur im selbst gehosteten Modus verfügbar.",
+      "invalid_timelock_reminder_lead_days": "Geben Sie bis zu 5 Werte von 1 bis 365 Tagen ein."
     }
   },
   "footer": {
@@ -1589,6 +1644,10 @@
       "cpfp": {
         "label": "CPFP-Gebührenerhöhung",
         "description": "Child Pays For Parent: Eine Child-Transaktion hilft dabei, ihre Parent-Transaktion zu bestätigen."
+      },
+      "timelock": {
+        "label": "Timelock-Erinnerungen",
+        "description": "Bevor sich ein Ausgabepfad mit Timelock für die Coins dieser Wallet öffnet, und wenn er sich öffnet."
       }
     },
     "balance": {
@@ -1696,6 +1755,11 @@
         "none": "Keine Kontostandwarnungen",
         "one": "Guthaben {condition} {amount}",
         "count": "{count} Kontostandwarnungen"
+      },
+      "timelockReminders": "Timelock-Erinnerungen",
+      "timelock": {
+        "on": "An",
+        "off": "Aus"
       }
     },
     "discard": {

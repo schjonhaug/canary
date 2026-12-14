@@ -102,6 +102,7 @@ export interface Contact {
   notify_cpfp: boolean
   notify_rbf: boolean
   include_wallet_balance_in_tx_notifications: boolean
+  notify_timelock_reminders: boolean
 }
 
 
@@ -168,4 +169,37 @@ export interface CreateBalanceAlertRequest {
   // Option 2: Fiat threshold
   threshold_currency?: string
   threshold_fiat_amount?: number
+}
+
+// Spending paths and timelock reminders
+export type Timelock =
+  | { kind: 'relative_blocks'; blocks: number }
+  | { kind: 'relative_time'; units: number } // 512-second units
+  | { kind: 'absolute_height'; height: number }
+  | { kind: 'absolute_time'; unix_time: number }
+
+export interface SpendingPath {
+  id: string
+  signers: string
+  fingerprints: string[]
+  min_signatures: number | null
+  timelock: Timelock | null // null = usable at any time
+  reminders: boolean // whether timelock reminders cover this path
+  coins_open: number
+  coins_waiting: number
+  coins_unconfirmed: number
+  next_opening_height: number | null
+  next_opening_unix: number | null // estimated for block heights
+}
+
+export interface TimelockReminderSettings {
+  enabled: boolean
+  lead_days: number[]
+}
+
+export interface SpendingPathsResponse {
+  status: 'ok' | 'too_complex' | 'none'
+  paths: SpendingPath[]
+  reminders: TimelockReminderSettings
+  coins_counted: boolean
 }
