@@ -1,5 +1,6 @@
 //! Descriptor-wallet sync: the Electrum retry and reconnection loop around BDK's
-//! sync, followed by the balance, transaction and balance-alert updates.
+//! sync, followed by the balance, transaction, balance-alert and timelock
+//! reminder updates.
 
 use super::{DescriptorWalletSyncResult, WalletSyncService};
 use crate::admin_notifications::AdminNotifications;
@@ -107,6 +108,20 @@ impl WalletSyncService {
             "[{}] Balance alert checking took {:.2?}",
             wallet_checksum,
             balance_alert_start.elapsed()
+        );
+
+        // Remind contacts before a timelocked spending path opens
+        let timelock_reminder_start = Instant::now();
+        if let Err(e) = self.check_timelock_reminders(wallet, wallet_checksum).await {
+            warn!(
+                "[{}] Timelock reminder checking failed: {}",
+                wallet_checksum, e
+            );
+        }
+        debug!(
+            "[{}] Timelock reminder checking took {:.2?}",
+            wallet_checksum,
+            timelock_reminder_start.elapsed()
         );
 
         let sync_duration = sync_start.elapsed();

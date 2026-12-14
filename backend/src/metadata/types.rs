@@ -424,6 +424,39 @@ pub struct BalanceAlertNotification {
     pub exchange_rate_snapshot: Option<f64>, // BTC/fiat rate at trigger time
 }
 
+/// How far a timelock reminder is from the opening it announces.
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
+#[serde(tag = "stage", rename_all = "snake_case")]
+pub enum TimelockReminderStage {
+    /// The earliest covered path opens in about `days_left` days (at least 1).
+    Before { days_left: u16 },
+    /// A timelocked path can already spend the covered coins.
+    Open,
+}
+
+/// One wallet's timelock reminder: a single message covering every coin whose
+/// timelocked spending path reached a new reminder stage in the same sync.
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct TimelockReminderNotification {
+    /// `UUIDv4` identifying this reminder in the delivery log.
+    pub id: String,
+    pub wallet_checksum: String,
+    /// The most advanced stage among the covered coins.
+    pub stage: TimelockReminderStage,
+    /// Whether the earliest covered timelock is relative, so moving the coins
+    /// to a new address in the wallet restarts it.
+    pub relative: bool,
+    /// Distinct coins covered by this reminder.
+    pub coin_count: usize,
+    /// Total value of the covered coins.
+    pub amount_sats: i64,
+    /// UNIX time of the earliest covered opening: exact for time-based
+    /// timelocks, estimated from 10-minute blocks for height-based ones.
+    pub opens_at_unix: u64,
+    /// First block that can include a spend, for height-based timelocks.
+    pub opens_at_height: Option<u32>,
+}
+
 impl ProviderType {
     pub fn as_str(&self) -> &'static str {
         match self {
@@ -502,6 +535,8 @@ pub enum TransactionNotification {
     Confirmed(Transaction),
     /// Balance alert triggered (balance threshold crossed)
     BalanceAlert(BalanceAlertNotification),
+    /// A timelocked spending path is about to open, or has opened
+    TimelockReminder(TimelockReminderNotification),
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

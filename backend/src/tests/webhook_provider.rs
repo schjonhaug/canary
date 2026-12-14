@@ -1,7 +1,7 @@
 use crate::metadata::{
     BalanceAlertNotification, BalanceAlertType, Contact, ContentPrivacyLevel, EventType, Language,
-    NotificationContentFields, NotificationMethod, ProviderType, Transaction,
-    TransactionNotification, TransactionStatus,
+    NotificationContentFields, NotificationMethod, ProviderType, TimelockReminderNotification,
+    TimelockReminderStage, Transaction, TransactionNotification, TransactionStatus,
 };
 use crate::notifications::NotificationProvider;
 use crate::webhook_provider::{
@@ -276,6 +276,58 @@ fn builds_balance_alert_and_test_payloads() {
     assert_eq!(test.title, "Canary Webhook Test");
 }
 
+fn timelock_reminder(stage: TimelockReminderStage) -> TransactionNotification {
+    TransactionNotification::TimelockReminder(TimelockReminderNotification {
+        id: "reminder-id".to_string(),
+        wallet_checksum: "wallet-checksum".to_string(),
+        stage,
+        relative: true,
+        coin_count: 2,
+        amount_sats: 75_000,
+        opens_at_unix: 1_819_756_800,
+        opens_at_height: Some(912_345),
+    })
+}
+
+#[test]
+fn builds_timelock_reminder_payloads_for_each_privacy_level() {
+    let detailed = serde_json::to_value(payload_for(&timelock_reminder(
+        TimelockReminderStage::Before { days_left: 7 },
+    )))
+    .unwrap();
+    assert_eq!(detailed["event"], "timelock_reminder");
+    assert_eq!(
+        detailed["timelock_reminder"],
+        json!({
+            "days_left": 7,
+            "relative": true,
+            "coin_count": 2,
+            "amount_sats": 75_000,
+            "opens_at": "2027-09-01T00:00:00+00:00",
+            "opens_at_height": 912_345,
+        })
+    );
+    assert!(detailed.get("transaction").is_none());
+
+    let useful = serde_json::to_value(payload_for_level(
+        &timelock_reminder(TimelockReminderStage::Open),
+        ContentPrivacyLevel::Standard,
+    ))
+    .unwrap();
+    assert_eq!(useful["event"], "timelock_open");
+    assert_eq!(useful["timelock_reminder"], json!({ "relative": true }));
+
+    let private = serde_json::to_value(payload_for_level(
+        &timelock_reminder(TimelockReminderStage::Open),
+        ContentPrivacyLevel::Minimal,
+    ))
+    .unwrap();
+    assert_eq!(private["event"], "wallet_reminder");
+    assert!(private.get("timelock_reminder").is_none());
+    assert!(private.get("wallet").is_none());
+    assert_eq!(private["message"], "Wallet reminder: please check Canary");
+}
+
 #[test]
 fn saved_test_payload_includes_config_and_summary() {
     let contact = contact("https://hooks.example.com/canary", 1);
@@ -314,6 +366,7 @@ fn privacy_levels_omit_excluded_webhook_fields_for_every_event() {
         TransactionNotification::Pending(rbf),
         TransactionNotification::Pending(cpfp),
         TransactionNotification::BalanceAlert(balance_alert()),
+        timelock_reminder(TimelockReminderStage::Before { days_left: 30 }),
     ];
 
     for notification in notifications {
@@ -326,6 +379,7 @@ fn privacy_levels_omit_excluded_webhook_fields_for_every_event() {
         assert!(minimal.get("contact").is_none());
         assert!(minimal.get("transaction").is_none());
         assert!(minimal.get("balance_alert").is_none());
+        assert!(minimal.get("timelock_reminder").is_none());
         let minimal_text = minimal.to_string();
         for excluded in [
             "Cold Storage",
@@ -333,6 +387,9 @@ fn privacy_levels_omit_excluded_webhook_fields_for_every_event() {
             "Contact 1",
             "125000",
             "250000",
+            "75000",
+            "912345",
+            "days_left",
             &"11".repeat(32),
             &"22".repeat(32),
             &"33".repeat(32),
@@ -355,7 +412,15 @@ fn privacy_levels_omit_excluded_webhook_fields_for_every_event() {
         assert!(standard.get("transaction").is_none());
         assert!(standard.get("balance_alert").is_none());
         let standard_text = standard.to_string();
-        for excluded in ["wallet-checksum", "Contact 1", "125000", "250000"] {
+        for excluded in [
+            "wallet-checksum",
+            "Contact 1",
+            "125000",
+            "250000",
+            "75000",
+            "912345",
+            "opens_at",
+        ] {
             assert!(
                 !standard_text.contains(excluded),
                 "Standard leaked {excluded}"

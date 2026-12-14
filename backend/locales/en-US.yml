@@ -50,6 +50,7 @@ common:
 privacy:
   activity_detected: "Wallet activity detected"
   activity_confirmed: "Wallet activity confirmed"
+  wallet_reminder: "Wallet reminder: please check Canary"
 
 content_fields:
   wallet: "Wallet: %{value}"
@@ -62,6 +63,17 @@ content_fields:
     above: "Above"
     below: "Below"
     equals: "Equals"
+  timelock_opens_in_one: "Timelock opens in 1 day"
+  timelock_opens_in: "Timelock opens in %{days} days"
+  timelock_open: "Timelock open"
+  coins_affected: "Coins affected: %{count} (%{amount})"
+  opens_around: "Opens around: %{date} (block %{height})"
+  opens_on: "Opens on: %{date}"
+  timelock_advice:
+    relative_before: "Move the coins to a new address in this wallet before then to restart the countdown."
+    absolute_before: "This date is fixed. Moving the coins within this wallet won't delay it."
+    relative_open: "A timelocked path can now spend some coins in this wallet. Move them to restart the countdown."
+    absolute_open: "A timelocked path can now spend the coins in this wallet."
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -95,6 +107,8 @@ titles:
     confirmed: "Bitcoin Sent"
     cpfp: "CPFP Fee Bump"
   balance_alert: "Balance Alert"
+  timelock_reminder: "Timelock Reminder"
+  timelock_open: "Timelock Open"
 
 # Email template content (email_provider.rs)
 email:

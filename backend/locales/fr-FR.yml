@@ -50,6 +50,7 @@ common:
 privacy:
   activity_detected: "Activité du portefeuille détectée"
   activity_confirmed: "Activité du portefeuille confirmée"
+  wallet_reminder: "Rappel du portefeuille : veuillez consulter Canary"
 
 content_fields:
   wallet: "Portefeuille : %{value}"
@@ -62,6 +63,17 @@ content_fields:
     above: "Supérieur à"
     below: "Inférieur à"
     equals: "Égal à"
+  timelock_opens_in_one: "Le verrou temporel s'ouvre dans 1 jour"
+  timelock_opens_in: "Le verrou temporel s'ouvre dans %{days} jours"
+  timelock_open: "Verrou temporel ouvert"
+  coins_affected: "Pièces concernées : %{count} (%{amount})"
+  opens_around: "Ouverture vers le : %{date} (bloc %{height})"
+  opens_on: "Ouverture le : %{date}"
+  timelock_advice:
+    relative_before: "Déplacez les pièces vers une nouvelle adresse de ce portefeuille avant cette date pour relancer le compte à rebours."
+    absolute_before: "Cette date est fixe. Déplacer les pièces au sein de ce portefeuille ne la repousse pas."
+    relative_open: "Un chemin de dépense à verrou temporel peut désormais dépenser certaines pièces de ce portefeuille. Déplacez-les pour relancer le compte à rebours."
+    absolute_open: "Un chemin de dépense à verrou temporel peut désormais dépenser les pièces de ce portefeuille."
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -95,6 +107,8 @@ titles:
     confirmed: "Bitcoin Envoyé"
     cpfp: "Augmentation de frais CPFP"
   balance_alert: "Alerte de Solde"
+  timelock_reminder: "Rappel de Verrou Temporel"
+  timelock_open: "Verrou Temporel Ouvert"
 
 # Email template content (email_provider.rs)
 email:

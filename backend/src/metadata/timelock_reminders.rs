@@ -5,6 +5,7 @@ use crate::metadata::pool::MetadataDb;
 use crate::metadata::types::NotificationLogParams;
 use anyhow::{Context, Result};
 use bdk_wallet::rusqlite::{OptionalExtension, TransactionBehavior, params};
+use std::collections::HashSet;
 
 /// Lead times, in days, used when a wallet has no saved settings.
 pub const DEFAULT_TIMELOCK_REMINDER_LEAD_DAYS: [u16; 2] = [30, 7];
@@ -116,6 +117,32 @@ impl MetadataDb {
         .await
     }
 
+    /// The reminders already recorded as sent for the wallet. Read-only, so a
+    /// sync with nothing new to record takes no write lock.
+    pub async fn sent_timelock_reminders(
+        &self,
+        wallet_checksum: &str,
+    ) -> Result<HashSet<TimelockReminderKey>> {
+        let wallet_checksum = wallet_checksum.to_string();
+        self.with_conn(move |conn| {
+            let mut select = conn.prepare(
+                "SELECT outpoint, path_id, stage_days FROM timelock_reminders_sent
+                 WHERE wallet_checksum = ?1",
+            )?;
+            let keys = select
+                .query_map(params![wallet_checksum], |row| {
+                    Ok(TimelockReminderKey {
+                        outpoint: row.get(0)?,
+                        path_id: row.get(1)?,
+                        stage_days: row.get(2)?,
+                    })
+                })?
+                .collect::<Result<_, _>>()?;
+            Ok(keys)
+        })
+        .await
+    }
+
     /// Records `reminders` as sent and returns the ones that were not recorded
     /// before, in one transaction. Only the returned reminders may be
     /// delivered, so a reminder is sent at most once even if two syncs race or
@@ -174,7 +201,7 @@ impl MetadataDb {
                     .query_map(params![wallet_checksum], |row| row.get(0))?
                     .collect::<Result<_, _>>()?
             };
-            let live: std::collections::HashSet<String> = live_outpoints.into_iter().collect();
+            let live: HashSet<String> = live_outpoints.into_iter().collect();
             let mut removed = 0;
             for outpoint in stored.iter().filter(|outpoint| !live.contains(*outpoint)) {
                 removed += tx.execute(
@@ -361,6 +388,11 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(again, vec![reminder("a:0", 7)]);
+        let sent = db.sent_timelock_reminders(&wallet).await.unwrap();
+        assert_eq!(
+            sent,
+            HashSet::from([reminder("a:0", 30), reminder("a:0", 7), reminder("b:1", 30)])
+        );
 
         let removed = db
             .prune_timelock_reminders(&wallet, vec!["a:0".to_string()])

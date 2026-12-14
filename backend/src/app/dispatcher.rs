@@ -74,6 +74,7 @@ impl NotificationDispatcher {
                 &tx.wallet_checksum
             }
             TransactionNotification::BalanceAlert(alert) => &alert.wallet_checksum,
+            TransactionNotification::TimelockReminder(reminder) => &reminder.wallet_checksum,
         };
         let metadata_db = &self.wallet_manager.metadata_db;
 
@@ -248,6 +249,15 @@ impl NotificationDispatcher {
                     )
                     .await
             }
+            TransactionNotification::TimelockReminder(reminder) => {
+                metadata_db
+                    .insert_notification_log_for_timelock_reminder(
+                        &reminder.id,
+                        &reminder.wallet_checksum,
+                        &log_params,
+                    )
+                    .await
+            }
         };
         if let Err(e) = logged {
             error!("Failed to log notification to database: {e}");
@@ -326,8 +336,8 @@ mod tests {
     use super::*;
     use crate::config::{NetworkConfig, OperatingMode};
     use crate::metadata::{
-        BalanceAlertNotification, BalanceAlertType, EventType, ProviderType, Transaction,
-        TransactionStatus,
+        BalanceAlertNotification, BalanceAlertType, EventType, ProviderType,
+        TimelockReminderNotification, TimelockReminderStage, Transaction, TransactionStatus,
     };
     use crate::notifications::{NotificationManager, ProviderInfo};
     use async_trait::async_trait;
@@ -474,11 +484,35 @@ mod tests {
         })
     }
 
+    fn timelock_reminder(checksum: &str) -> TransactionNotification {
+        TransactionNotification::TimelockReminder(TimelockReminderNotification {
+            id: "reminder".to_string(),
+            wallet_checksum: checksum.to_string(),
+            stage: TimelockReminderStage::Before { days_left: 30 },
+            relative: true,
+            coin_count: 1,
+            amount_sats: 50_000,
+            opens_at_unix: 1_819_756_800,
+            opens_at_height: Some(912_345),
+        })
+    }
+
+    fn timelock_reminder_log_rows(dispatcher: &NotificationDispatcher) -> i64 {
+        let conn = dispatcher.wallet_manager.metadata_db.pool.get().unwrap();
+        conn.query_row(
+            "SELECT COUNT(*) FROM timelock_reminder_notification_logs WHERE reminder_id = 'reminder'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
     fn notification_log_rows(dispatcher: &NotificationDispatcher) -> i64 {
         let conn = dispatcher.wallet_manager.metadata_db.pool.get().unwrap();
         conn.query_row(
             "SELECT (SELECT COUNT(*) FROM notification_logs)
-                  + (SELECT COUNT(*) FROM balance_alert_notification_logs)",
+                  + (SELECT COUNT(*) FROM balance_alert_notification_logs)
+                  + (SELECT COUNT(*) FROM timelock_reminder_notification_logs)",
             [],
             |row| row.get(0),
         )
@@ -492,11 +526,36 @@ mod tests {
         for event in [
             incoming_transaction(&fixture.checksum),
             balance_alert(&fixture.checksum),
+            timelock_reminder(&fixture.checksum),
         ] {
             fixture.dispatcher.dispatch(&event).await;
         }
 
-        assert_eq!(fixture.provider.deliveries.load(Ordering::SeqCst), 2);
+        assert_eq!(fixture.provider.deliveries.load(Ordering::SeqCst), 3);
+        assert_eq!(timelock_reminder_log_rows(&fixture.dispatcher), 1);
+    }
+
+    #[tokio::test]
+    async fn skips_timelock_reminders_for_contacts_who_turned_them_off() {
+        let fixture = fixture().await;
+        let conn = fixture
+            .dispatcher
+            .wallet_manager
+            .metadata_db
+            .pool
+            .get()
+            .unwrap();
+        conn.execute("UPDATE contacts SET notify_timelock_reminders = 0", [])
+            .unwrap();
+        drop(conn);
+
+        fixture
+            .dispatcher
+            .dispatch(&timelock_reminder(&fixture.checksum))
+            .await;
+
+        assert_eq!(fixture.provider.deliveries.load(Ordering::SeqCst), 0);
+        assert_eq!(timelock_reminder_log_rows(&fixture.dispatcher), 0);
     }
 
     #[tokio::test]
@@ -513,6 +572,7 @@ mod tests {
         for event in [
             incoming_transaction(&fixture.checksum),
             balance_alert(&fixture.checksum),
+            timelock_reminder(&fixture.checksum),
         ] {
             fixture.dispatcher.dispatch(&event).await;
         }

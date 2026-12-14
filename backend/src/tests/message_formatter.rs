@@ -1,7 +1,8 @@
 use crate::message_formatter::MessageFormatter;
 use crate::metadata::{
     BalanceAlertNotification, BalanceAlertType, EventType, Language, NotificationContentFields,
-    Transaction, TransactionNotification, TransactionStatus,
+    TimelockReminderNotification, TimelockReminderStage, Transaction, TransactionNotification,
+    TransactionStatus,
 };
 
 fn create_test_transaction(
@@ -182,7 +183,150 @@ fn privacy_test_notifications() -> Vec<TransactionNotification> {
             threshold_fiat_amount: Some(50_000.0),
             exchange_rate_snapshot: Some(60_000.0),
         }),
+        TransactionNotification::TimelockReminder(timelock_reminder(
+            TimelockReminderStage::Before { days_left: 30 },
+            true,
+            Some(912_345),
+        )),
     ]
+}
+
+/// 1 September 2027, 00:00 UTC.
+const SEPTEMBER_1_2027: u64 = 1_819_756_800;
+
+fn timelock_reminder(
+    stage: TimelockReminderStage,
+    relative: bool,
+    opens_at_height: Option<u32>,
+) -> TimelockReminderNotification {
+    TimelockReminderNotification {
+        id: "reminder-secret".to_string(),
+        wallet_checksum: "wallet-checksum-secret".to_string(),
+        stage,
+        relative,
+        coin_count: 3,
+        amount_sats: 987_654_321,
+        opens_at_unix: SEPTEMBER_1_2027,
+        opens_at_height,
+    }
+}
+
+fn reminder_text(
+    reminder: TimelockReminderNotification,
+    fields: NotificationContentFields,
+) -> (String, String) {
+    let content = MessageFormatter::create_filtered_content(
+        &TransactionNotification::TimelockReminder(reminder),
+        "Savings",
+        Some(1),
+        fields,
+    );
+    (
+        MessageFormatter::create_localized_filtered_title(&content, Language::English),
+        MessageFormatter::create_localized_filtered_message(&content, Language::English),
+    )
+}
+
+#[test]
+fn timelock_reminders_disclose_only_what_each_preset_allows() {
+    let reminder = timelock_reminder(
+        TimelockReminderStage::Before { days_left: 30 },
+        true,
+        Some(912_345),
+    );
+
+    let (title, message) = reminder_text(reminder.clone(), NotificationContentFields::minimal());
+    assert_eq!(title, "Wallet reminder: please check Canary");
+    assert_eq!(message, "Wallet reminder: please check Canary");
+
+    let (title, message) = reminder_text(reminder.clone(), NotificationContentFields::standard());
+    assert_eq!(title, "Timelock Reminder - Savings");
+    assert_eq!(
+        message,
+        "Wallet reminder: please check Canary\n\
+         Wallet: Savings\n\
+         Event: Timelock opens in 30 days\n\
+         Move the coins to a new address in this wallet before then to restart the countdown."
+    );
+
+    let (_, message) = reminder_text(reminder, NotificationContentFields::detailed(true));
+    assert!(
+        message.ends_with(
+            "restart the countdown.\n\
+             Coins affected: 3 (9.87654321 BTC)\n\
+             Opens around: Sep 1, 2027 (block 912345)"
+        ),
+        "{message}"
+    );
+}
+
+#[test]
+fn timelock_openings_and_fixed_dates_get_their_own_advice() {
+    let (title, message) = reminder_text(
+        timelock_reminder(TimelockReminderStage::Open, true, Some(912_345)),
+        NotificationContentFields::standard(),
+    );
+    assert_eq!(title, "Timelock Open - Savings");
+    assert!(message.contains("Event: Timelock open\n"), "{message}");
+    assert!(message.ends_with("Move them to restart the countdown."));
+
+    let (_, message) = reminder_text(
+        timelock_reminder(TimelockReminderStage::Before { days_left: 1 }, false, None),
+        NotificationContentFields::detailed(false),
+    );
+    assert!(
+        message.contains("Event: Timelock opens in 1 day\n"),
+        "{message}"
+    );
+    assert!(message.contains("This date is fixed."), "{message}");
+    assert!(message.ends_with("Opens on: Sep 1, 2027"), "{message}");
+}
+
+#[test]
+fn timelock_reminder_texts_exist_in_every_language() {
+    for language in [
+        Language::English,
+        Language::Norwegian,
+        Language::Spanish,
+        Language::Portuguese,
+        Language::German,
+        Language::French,
+        Language::Japanese,
+        Language::Danish,
+        Language::Swedish,
+    ] {
+        for (stage, relative, height) in [
+            (
+                TimelockReminderStage::Before { days_left: 7 },
+                true,
+                Some(912_345),
+            ),
+            (TimelockReminderStage::Before { days_left: 1 }, false, None),
+            (TimelockReminderStage::Open, true, Some(912_345)),
+            (TimelockReminderStage::Open, false, None),
+        ] {
+            let content = MessageFormatter::create_filtered_content(
+                &TransactionNotification::TimelockReminder(timelock_reminder(
+                    stage, relative, height,
+                )),
+                "Savings",
+                None,
+                NotificationContentFields::detailed(true),
+            );
+            let message = MessageFormatter::create_localized_filtered_message(&content, language);
+            let title = MessageFormatter::create_localized_filtered_title(&content, language);
+            for text in [&message, &title] {
+                assert!(
+                    !text.contains("content_fields.")
+                        && !text.contains("titles.")
+                        && !text.contains("privacy.")
+                        && !text.contains("%{"),
+                    "{language:?} is missing a timelock text: {text}"
+                );
+            }
+            assert!(message.contains("2027"), "{language:?}: {message}");
+        }
+    }
 }
 
 #[test]
@@ -240,6 +384,9 @@ fn explicit_content_fields_never_render_unchecked_data_for_any_event_or_locale()
                 "wallet-checksum-secret",
                 "contact-secret",
                 "balance-alert-secret",
+                "reminder-secret",
+                "912345",
+                "2027",
             ] {
                 assert!(
                     !message.contains(excluded),

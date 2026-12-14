@@ -91,6 +91,8 @@ impl NotificationProvider for EmailProvider {
                 Some("cpfp") => "⚡",
                 Some("rbf") => "🔄",
                 Some("balance_alert") => "📊",
+                Some("timelock_reminder") => "⏳",
+                Some("timelock_open") => "🔓",
                 None | Some(_) => "🔔",
             };
             let html_body = Self::build_transaction_html(&subject, emoji, &message, *user_language);

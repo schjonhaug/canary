@@ -3,7 +3,8 @@
 //! methods receive which events.
 
 use crate::metadata::{
-    Contact, Language, NotificationMethod, TransactionNotification, TransactionStatus,
+    Contact, Language, NotificationMethod, TimelockReminderNotification, TimelockReminderStage,
+    TransactionNotification, TransactionStatus,
 };
 use anyhow::Result;
 use async_trait::async_trait;
@@ -85,6 +86,7 @@ pub fn contact_allows_notification(
             // every active contact until the user deletes or recreates them.
             None => true,
         },
+        TransactionNotification::TimelockReminder(_) => contact.notify_timelock_reminders,
     }
 }
 
@@ -107,6 +109,16 @@ pub fn notification_log_type(notification: &TransactionNotification) -> &'static
             crate::metadata::EventType::Receive => "received",
         },
         TransactionNotification::BalanceAlert(_) => "balance_alert",
+        TransactionNotification::TimelockReminder(reminder) => timelock_event_name(reminder),
+    }
+}
+
+/// Event name of a timelock reminder: `timelock_reminder` before the opening,
+/// `timelock_open` once a path is open.
+pub fn timelock_event_name(reminder: &TimelockReminderNotification) -> &'static str {
+    match reminder.stage {
+        TimelockReminderStage::Before { .. } => "timelock_reminder",
+        TimelockReminderStage::Open => "timelock_open",
     }
 }
 
