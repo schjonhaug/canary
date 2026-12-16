@@ -112,7 +112,10 @@ impl WalletSyncService {
 
         // Remind contacts before a timelocked spending path opens
         let timelock_reminder_start = Instant::now();
-        if let Err(e) = self.check_timelock_reminders(wallet, wallet_checksum).await {
+        if let Err(e) = self
+            .check_timelock_reminders(wallet, wallet_checksum, electrum_client.as_ref())
+            .await
+        {
             warn!(
                 "[{}] Timelock reminder checking failed: {}",
                 wallet_checksum, e

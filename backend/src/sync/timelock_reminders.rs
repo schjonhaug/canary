@@ -9,21 +9,28 @@
 //! opens, and is reminded about, when the later one passes. Each coin, path
 //! and stage is reminded at most once, and records go away when the coin is
 //! spent.
+//!
+//! Whether a path is open, and how far away its opening is, is measured on
+//! the chain's own clock: block heights, and median time past for time-based
+//! timelocks, read from Electrum block headers. The server's wall clock only
+//! turns a block height into the estimated date shown in a reminder.
 
 use super::{WalletSyncService, current_unix_timestamp_or};
+use crate::electrum::ElectrumClient;
 use crate::metadata::{
     TimelockPathStatus, TimelockReminderKey, TimelockReminderNotification, TimelockReminderStage,
     TransactionNotification,
 };
 use crate::utils::amount::sats_to_i64;
+use crate::wallet::median_time::{median_time_heights, median_time_past};
 use crate::wallet::spending_paths::{
-    AVERAGE_BLOCK_SECS, ChainNow, CoinPosition, Opening, PathOpening, RELATIVE_TIME_UNIT_SECS,
-    SpendingPath, Timelock, path_opening, spending_paths,
+    AVERAGE_BLOCK_SECS, ChainTip, CoinPosition, MedianTimeMissing, Opening, PathOpening,
+    RELATIVE_TIME_UNIT_SECS, SpendingPath, Timelock, path_opening, spending_paths,
 };
-use anyhow::Result;
+use anyhow::{Context, Result};
 use bdk_wallet::chain::ChainPosition;
-use bdk_wallet::{KeychainKind, PersistedWallet, rusqlite::Connection};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use bdk_wallet::{KeychainKind, LocalOutput, PersistedWallet, rusqlite::Connection};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use tracing::{debug, info, warn};
 
 const DAY_SECS: u64 = 86_400;
@@ -84,10 +91,8 @@ pub(crate) struct ReachedStage {
     pub outpoint: String,
     pub amount_sats: i64,
     pub relative: bool,
-    pub opening: Opening,
-    /// Exact for time-based openings, estimated for block heights.
-    pub opens_at_unix: u64,
-    pub open: bool,
+    /// When the path opens for the coin; open when nothing remains.
+    pub opening: PathOpening,
 }
 
 impl ReachedStage {
@@ -98,12 +103,18 @@ impl ReachedStage {
 }
 
 /// How many coins each path in `path_ids` can spend, is waiting for, or has
-/// not started counting for, with the earliest waiting opening.
+/// not started counting for, with the opening of the waiting coin that is
+/// closest to it.
+///
+/// # Errors
+///
+/// Returns [`MedianTimeMissing`] when a time-based timelock is evaluated
+/// without the median time past of `tip` or of a coin's baseline.
 pub(crate) fn path_statuses(
     coins: &[WatchedCoin<'_>],
     path_ids: &[String],
-    now: ChainNow,
-) -> Vec<TimelockPathStatus> {
+    tip: ChainTip,
+) -> Result<Vec<TimelockPathStatus>, MedianTimeMissing> {
     let mut statuses: Vec<TimelockPathStatus> = path_ids
         .iter()
         .map(|path_id| TimelockPathStatus {
@@ -115,61 +126,61 @@ pub(crate) fn path_statuses(
             next_opening_unix: None,
         })
         .collect();
-    // The estimated time of each path's earliest waiting opening so far.
-    let mut earliest: HashMap<&str, u64> = HashMap::new();
+    // How far away each path's closest waiting opening is so far.
+    let mut closest: HashMap<&str, u64> = HashMap::new();
     for coin in coins {
         for path in coin.paths.iter().filter(|path| path.is_timelocked()) {
             let Some(status) = statuses.iter_mut().find(|status| status.path_id == path.id) else {
                 continue;
             };
-            let opening = match path_opening(path, coin.position, now) {
-                None => {
-                    status.coins_unconfirmed += 1;
-                    continue;
-                }
-                Some(PathOpening { open: true, .. }) => {
-                    status.coins_open += 1;
-                    continue;
-                }
-                Some(PathOpening { opening, .. }) => opening,
+            let Some(opening) = path_opening(path, coin.position, tip)? else {
+                status.coins_unconfirmed += 1;
+                continue;
             };
+            if opening.is_open() {
+                status.coins_open += 1;
+                continue;
+            }
             status.coins_waiting += 1;
-            let opens_at_unix = opening.estimated_unix_time(now);
-            if earliest
+            if closest
                 .get(path.id.as_str())
-                .is_some_and(|earliest| *earliest <= opens_at_unix)
+                .is_some_and(|closest| *closest <= opening.remaining_secs)
             {
                 continue;
             }
-            earliest.insert(&path.id, opens_at_unix);
-            (status.next_opening_height, status.next_opening_unix) = match opening {
+            closest.insert(&path.id, opening.remaining_secs);
+            (status.next_opening_height, status.next_opening_unix) = match opening.opening {
                 Opening::Height { height } => (Some(height), None),
-                Opening::Time { unix_time } => (None, Some(unix_time)),
+                Opening::MedianTime { unix_time } => (None, Some(unix_time)),
             };
         }
     }
-    statuses
+    Ok(statuses)
 }
 
-/// The reminder stages each coin and path has reached at `now`.
+/// The reminder stages each coin and path has reached at `tip`.
 ///
 /// `lead_days` are the wallet's lead times, largest first. A stage is reached
-/// when the opening is at most that many days away; stage 0 is the opening.
-/// Only watched paths count (see [`is_watched_path`]). Unconfirmed coins
-/// have not started their relative timelocks and are skipped.
+/// when the opening is at most that many days away on the chain's own clock;
+/// stage 0 is the opening. Only watched paths count (see
+/// [`is_watched_path`]). Unconfirmed coins have not started their relative
+/// timelocks and are skipped.
+///
+/// # Errors
+///
+/// Returns [`MedianTimeMissing`] when a time-based timelock is evaluated
+/// without the median time past of `tip` or of a coin's baseline.
 pub(crate) fn reached_stages(
     coins: &[WatchedCoin<'_>],
     lead_days: &[u16],
-    now: ChainNow,
-) -> Vec<ReachedStage> {
+    tip: ChainTip,
+) -> Result<Vec<ReachedStage>, MedianTimeMissing> {
     let mut reached = Vec::new();
     for coin in coins {
         for path in coin.paths.iter().filter(|path| is_watched_path(path)) {
-            let Some(PathOpening { opening, open }) = path_opening(path, coin.position, now) else {
+            let Some(opening) = path_opening(path, coin.position, tip)? else {
                 continue;
             };
-            let opens_at_unix = opening.estimated_unix_time(now);
-            let remaining = opens_at_unix.saturating_sub(now.unix_time);
             let key = |stage_days: u16| TimelockReminderKey {
                 outpoint: coin.outpoint.clone(),
                 path_id: path.id.clone(),
@@ -177,10 +188,10 @@ pub(crate) fn reached_stages(
             };
             let mut keys: Vec<TimelockReminderKey> = lead_days
                 .iter()
-                .filter(|days| open || remaining <= u64::from(**days) * DAY_SECS)
+                .filter(|days| opening.remaining_secs <= u64::from(**days) * DAY_SECS)
                 .map(|days| key(*days))
                 .collect();
-            if open {
+            if opening.is_open() {
                 keys.push(key(0));
             }
             if keys.is_empty() {
@@ -192,27 +203,30 @@ pub(crate) fn reached_stages(
                 amount_sats: coin.amount_sats,
                 relative: path.has_relative_timelock(),
                 opening,
-                opens_at_unix,
-                open,
             });
         }
     }
-    reached
+    Ok(reached)
 }
 
-/// One reminder for the wallet covering `due`, announced at the earliest
-/// opening among them. `None` when nothing is due.
+/// One reminder for the wallet covering `due`, announced at the opening
+/// closest among them. `None` when nothing is due.
+///
+/// `now_unix` is the wall clock. It only dates the opening of a height-based
+/// timelock; the stage comes from how far away the opening is on the chain.
 pub(crate) fn build_reminder(
     wallet_checksum: &str,
     due: &[&ReachedStage],
-    now: ChainNow,
+    tip_height: u32,
+    now_unix: u64,
 ) -> Option<TimelockReminderNotification> {
-    let earliest = due.iter().min_by_key(|stage| stage.opens_at_unix)?;
-    let stage = if earliest.open {
+    let earliest = due
+        .iter()
+        .min_by_key(|stage| stage.opening.remaining_secs)?;
+    let stage = if earliest.opening.is_open() {
         TimelockReminderStage::Open
     } else {
-        let remaining = earliest.opens_at_unix.saturating_sub(now.unix_time);
-        let days_left = remaining.div_ceil(DAY_SECS).max(1);
+        let days_left = earliest.opening.remaining_secs.div_ceil(DAY_SECS).max(1);
         TimelockReminderStage::Before {
             days_left: u16::try_from(days_left).unwrap_or(u16::MAX),
         }
@@ -221,6 +235,7 @@ pub(crate) fn build_reminder(
         .iter()
         .map(|stage| (stage.outpoint.as_str(), stage.amount_sats))
         .collect();
+    let opening = earliest.opening.opening;
     Some(TimelockReminderNotification {
         id: uuid::Uuid::new_v4().to_string(),
         wallet_checksum: wallet_checksum.to_string(),
@@ -228,47 +243,95 @@ pub(crate) fn build_reminder(
         relative: earliest.relative,
         coin_count: coins.len(),
         amount_sats: coins.values().copied().fold(0, i64::saturating_add),
-        opens_at_unix: earliest.opens_at_unix,
-        opens_at_height: match earliest.opening {
+        opens_at_unix: opening.estimated_unix_time(tip_height, now_unix),
+        opens_at_height: match opening {
             Opening::Height { height } => Some(height),
-            Opening::Time { .. } => None,
+            Opening::MedianTime { .. } => None,
         },
     })
 }
 
-impl WalletSyncService {
-    /// Records the coin status of the wallet's timelocked paths, publishes
-    /// its timelock reminder when coins reached a new stage, and forgets
-    /// reminders for spent coins. Returns the reminder.
-    pub(crate) async fn check_timelock_reminders(
-        &self,
-        wallet: &PersistedWallet<Connection>,
-        wallet_checksum: &str,
-    ) -> Result<Option<TimelockReminderNotification>> {
+/// A wallet's timelocked spending paths and unspent coins, as one sync left
+/// them.
+pub(crate) struct WalletTimelocks {
+    tip_height: u32,
+    paths_by_keychain: HashMap<KeychainKind, Vec<SpendingPath>>,
+    unspent: Vec<LocalOutput>,
+}
+
+impl WalletTimelocks {
+    /// Reads the wallet. `None` when it has no timelocked path.
+    pub(crate) fn read(wallet: &PersistedWallet<Connection>) -> Option<Self> {
         let paths_by_keychain: HashMap<KeychainKind, Vec<SpendingPath>> = wallet
             .keychains()
             .map(|(keychain, descriptor)| (keychain, timelocked_paths(&descriptor.to_string())))
             .filter(|(_, paths)| !paths.is_empty())
             .collect();
         if paths_by_keychain.is_empty() {
-            return Ok(None);
+            return None;
         }
-        let now = ChainNow {
+        Some(Self {
             tip_height: wallet.latest_checkpoint().height(),
-            unix_time: current_unix_timestamp_or(0, "timelock reminders"),
-        };
+            paths_by_keychain,
+            unspent: wallet.list_unspent().collect(),
+        })
+    }
 
-        let unspent: Vec<_> = wallet.list_unspent().collect();
-        let coins: Vec<WatchedCoin<'_>> = unspent
+    /// The block heights whose header times the wallet's time-based
+    /// timelocks are compared with, in ascending order: the blocks behind
+    /// the tip's median time past, and for relative time locks those behind
+    /// the baseline of each confirmed coin. Empty when every timelock counts
+    /// blocks.
+    pub(crate) fn header_heights(&self) -> Vec<u32> {
+        let has_lock = |paths: &[SpendingPath], wanted: fn(&Timelock) -> bool| {
+            paths.iter().flat_map(|path| &path.timelocks).any(wanted)
+        };
+        let mut heights = BTreeSet::new();
+        if self
+            .paths_by_keychain
+            .values()
+            .any(|paths| has_lock(paths, |timelock| timelock.is_time_based()))
+        {
+            heights.extend(median_time_heights(self.tip_height));
+        }
+        for output in &self.unspent {
+            let counts_time = self
+                .paths_by_keychain
+                .get(&output.keychain)
+                .is_some_and(|paths| {
+                    has_lock(paths, |timelock| {
+                        matches!(timelock, Timelock::RelativeTime { .. })
+                    })
+                });
+            if let (true, Some(height)) = (counts_time, confirmation_height(output)) {
+                heights.extend(median_time_heights(baseline_height(height)));
+            }
+        }
+        heights.into_iter().collect()
+    }
+
+    /// The chain tip, with its median time past when `header_times` has the
+    /// blocks behind it.
+    fn tip(&self, header_times: &HashMap<u32, u64>) -> ChainTip {
+        ChainTip {
+            height: self.tip_height,
+            median_time_past: median_time_past(self.tip_height, header_times),
+        }
+    }
+
+    /// The wallet's coins on timelocked paths, each with the baseline of its
+    /// relative time locks when `header_times` has the blocks behind it.
+    fn coins(&self, header_times: &HashMap<u32, u64>) -> Vec<WatchedCoin<'_>> {
+        self.unspent
             .iter()
             .filter_map(|output| {
-                let paths = paths_by_keychain.get(&output.keychain)?;
-                let position = match output.chain_position {
-                    ChainPosition::Confirmed { anchor, .. } => CoinPosition::Confirmed {
-                        height: anchor.block_id.height,
-                        time: anchor.confirmation_time,
+                let paths = self.paths_by_keychain.get(&output.keychain)?;
+                let position = match confirmation_height(output) {
+                    Some(height) => CoinPosition::Confirmed {
+                        height,
+                        time_baseline: median_time_past(baseline_height(height), header_times),
                     },
-                    ChainPosition::Unconfirmed { .. } => CoinPosition::Unconfirmed,
+                    None => CoinPosition::Unconfirmed,
                 };
                 Some(WatchedCoin {
                     outpoint: output.outpoint.to_string(),
@@ -277,17 +340,88 @@ impl WalletSyncService {
                     paths,
                 })
             })
-            .collect();
+            .collect()
+    }
 
-        let mut path_ids: Vec<String> = paths_by_keychain
+    fn path_ids(&self) -> Vec<String> {
+        let mut path_ids: Vec<String> = self
+            .paths_by_keychain
             .values()
             .flatten()
             .map(|path| path.id.clone())
             .collect();
         path_ids.sort();
         path_ids.dedup();
+        path_ids
+    }
+}
+
+fn confirmation_height(output: &LocalOutput) -> Option<u32> {
+    match output.chain_position {
+        ChainPosition::Confirmed { anchor, .. } => Some(anchor.block_id.height),
+        ChainPosition::Unconfirmed { .. } => None,
+    }
+}
+
+/// The block whose median time past a relative time lock counts from, for a
+/// coin confirmed at `height`: the block before it (BIP 68).
+fn baseline_height(height: u32) -> u32 {
+    height.saturating_sub(1)
+}
+
+impl WalletSyncService {
+    /// Records the coin status of the wallet's timelocked paths, publishes
+    /// its timelock reminder when coins reached a new stage, and forgets
+    /// reminders for spent coins. Returns the reminder.
+    ///
+    /// Wallets whose timelocks all count blocks need no `electrum` client.
+    ///
+    /// # Errors
+    ///
+    /// Fails, leaving the stored status as it was, when the wallet has a
+    /// time-based timelock and the block header times it is compared with
+    /// cannot be read from Electrum, and on database errors.
+    pub(crate) async fn check_timelock_reminders(
+        &self,
+        wallet: &PersistedWallet<Connection>,
+        wallet_checksum: &str,
+        electrum: Option<&ElectrumClient>,
+    ) -> Result<Option<TimelockReminderNotification>> {
+        let Some(timelocks) = WalletTimelocks::read(wallet) else {
+            return Ok(None);
+        };
+        let heights = timelocks.header_heights();
+        let header_times: HashMap<u32, u64> = if heights.is_empty() {
+            HashMap::new()
+        } else {
+            let times = electrum
+                .context("No Electrum connection to read block times for time-based timelocks")?
+                .get_block_times(heights.clone())
+                .await?;
+            heights.into_iter().zip(times).collect()
+        };
+        let now_unix = current_unix_timestamp_or(0, "timelock reminders");
+        self.remind_about_timelocks(wallet_checksum, &timelocks, &header_times, now_unix)
+            .await
+    }
+
+    /// [`Self::check_timelock_reminders`] for a wallet already read, with the
+    /// header times of [`WalletTimelocks::header_heights`] by height and the
+    /// wall clock, which only dates height-based openings.
+    pub(crate) async fn remind_about_timelocks(
+        &self,
+        wallet_checksum: &str,
+        timelocks: &WalletTimelocks,
+        header_times: &HashMap<u32, u64>,
+        now_unix: u64,
+    ) -> Result<Option<TimelockReminderNotification>> {
+        let tip = timelocks.tip(header_times);
+        let coins = timelocks.coins(header_times);
         self.metadata_db
-            .set_timelock_path_status(wallet_checksum, &path_statuses(&coins, &path_ids, now))
+            .set_timelock_path_status(
+                wallet_checksum,
+                &path_statuses(&coins, &timelocks.path_ids(), tip)?,
+            )
             .await?;
 
         let settings = self
@@ -301,7 +435,8 @@ impl WalletSyncService {
             .metadata_db
             .sent_timelock_reminders(wallet_checksum)
             .await?;
-        let live: HashSet<String> = unspent
+        let live: HashSet<String> = timelocks
+            .unspent
             .iter()
             .map(|output| output.outpoint.to_string())
             .collect();
@@ -311,7 +446,7 @@ impl WalletSyncService {
                 .await?;
         }
 
-        let reached: Vec<ReachedStage> = reached_stages(&coins, &settings.lead_days, now)
+        let reached: Vec<ReachedStage> = reached_stages(&coins, &settings.lead_days, tip)?
             .into_iter()
             .filter(|stage| stage.headline().is_some_and(|key| !sent.contains(key)))
             .collect();
@@ -336,7 +471,7 @@ impl WalletSyncService {
             .filter(|stage| stage.headline().is_some_and(|key| claimed.contains(key)))
             .collect();
 
-        let Some(reminder) = build_reminder(wallet_checksum, &due, now) else {
+        let Some(reminder) = build_reminder(wallet_checksum, &due, tip.height, now_unix) else {
             return Ok(None);
         };
         info!(
@@ -360,12 +495,15 @@ impl WalletSyncService {
 mod tests {
     use super::*;
 
+    /// The server's wall clock.
     const NOW: u64 = 1_800_000_000;
+    /// The chain's median time past, about an hour behind the wall clock.
+    const MEDIAN_TIME_PAST: u64 = NOW - 3_600;
 
-    fn now(tip_height: u32) -> ChainNow {
-        ChainNow {
-            tip_height,
-            unix_time: NOW,
+    fn tip(height: u32) -> ChainTip {
+        ChainTip {
+            height,
+            median_time_past: Some(MEDIAN_TIME_PAST),
         }
     }
 
@@ -392,13 +530,25 @@ mod tests {
         WatchedCoin {
             outpoint: outpoint.to_string(),
             amount_sats: sats,
-            position: CoinPosition::Confirmed { height, time: NOW },
+            position: CoinPosition::Confirmed {
+                height,
+                time_baseline: None,
+            },
             paths,
         }
     }
 
     fn stages(reached: &ReachedStage) -> Vec<u16> {
         reached.keys.iter().map(|key| key.stage_days).collect()
+    }
+
+    fn reached(coins: &[WatchedCoin<'_>], tip: ChainTip) -> Vec<ReachedStage> {
+        reached_stages(coins, &[30, 7], tip).unwrap()
+    }
+
+    fn reminder(reached: &[ReachedStage], tip: ChainTip) -> TimelockReminderNotification {
+        let due: Vec<&ReachedStage> = reached.iter().collect();
+        build_reminder("wallet", &due, tip.height, NOW).unwrap()
     }
 
     #[test]
@@ -422,19 +572,19 @@ mod tests {
         let coins = [coin("a:0", 50_000, 100_000, &paths)];
         let blocks_before = |days: u32| 152_560 - 1 - days * 144;
 
-        assert!(reached_stages(&coins, &[30, 7], now(blocks_before(31))).is_empty());
+        assert!(reached(&coins, tip(blocks_before(31))).is_empty());
 
-        let at_30 = reached_stages(&coins, &[30, 7], now(blocks_before(30)));
+        let at_30 = reached(&coins, tip(blocks_before(30)));
         assert_eq!(stages(&at_30[0]), vec![30]);
-        assert!(!at_30[0].open);
+        assert!(!at_30[0].opening.is_open());
 
-        let at_7 = reached_stages(&coins, &[30, 7], now(blocks_before(7)));
+        let at_7 = reached(&coins, tip(blocks_before(7)));
         assert_eq!(stages(&at_7[0]), vec![30, 7]);
 
-        let open = reached_stages(&coins, &[30, 7], now(152_559));
+        let open = reached(&coins, tip(152_559));
         assert_eq!(stages(&open[0]), vec![30, 7, 0]);
-        assert!(open[0].open);
-        assert_eq!(open[0].opening, Opening::Height { height: 152_560 });
+        assert!(open[0].opening.is_open());
+        assert_eq!(open[0].opening.opening, Opening::Height { height: 152_560 });
     }
 
     #[test]
@@ -451,28 +601,29 @@ mod tests {
         let coins = [coin("a:0", 50_000, 100_000, &paths)];
 
         // The relative timelock has passed, the absolute one is far away.
-        let relative_passed = now(104_320);
-        assert!(reached_stages(&coins, &[30, 7], relative_passed).is_empty());
-        let status = &path_statuses(&coins, &ids, relative_passed)[0];
+        let relative_passed = tip(104_320);
+        assert!(reached(&coins, relative_passed).is_empty());
+        let status = &path_statuses(&coins, &ids, relative_passed).unwrap()[0];
         assert_eq!((status.coins_open, status.coins_waiting), (0, 1));
         assert_eq!(status.next_opening_height, Some(200_001));
 
-        let a_week_before = reached_stages(&coins, &[30, 7], now(200_000 - 7 * 144));
+        let a_week_before = reached(&coins, tip(200_000 - 7 * 144));
         assert_eq!(stages(&a_week_before[0]), vec![30, 7]);
-        assert!(!a_week_before[0].open);
+        assert!(!a_week_before[0].opening.is_open());
         assert!(a_week_before[0].relative);
         assert_eq!(
-            a_week_before[0].opening,
+            a_week_before[0].opening.opening,
             Opening::Height { height: 200_001 }
         );
 
-        let open = reached_stages(&coins, &[30, 7], now(200_000));
+        let open = reached(&coins, tip(200_000));
         assert_eq!(stages(&open[0]), vec![30, 7, 0]);
-        assert_eq!(path_statuses(&coins, &ids, now(200_000))[0].coins_open, 1);
+        let status = &path_statuses(&coins, &ids, tip(200_000)).unwrap()[0];
+        assert_eq!(status.coins_open, 1);
 
         // A coin confirmed after block 200,000 waits for its own 4,320 blocks.
         let late = [coin("b:0", 50_000, 250_000, &paths)];
-        let status = &path_statuses(&late, &ids, now(250_010))[0];
+        let status = &path_statuses(&late, &ids, tip(250_010)).unwrap()[0];
         assert_eq!((status.coins_open, status.coins_waiting), (0, 1));
         assert_eq!(status.next_opening_height, Some(254_320));
     }
@@ -493,21 +644,19 @@ mod tests {
             position: CoinPosition::Unconfirmed,
             ..coin("a:0", 1, 0, &paths)
         }];
-        assert!(reached_stages(&coins, &[30, 7], now(900_000)).is_empty());
+        assert!(reached(&coins, tip(900_000)).is_empty());
     }
 
     #[test]
     fn one_reminder_covers_every_due_coin_at_the_earliest_opening() {
         let paths = [path("vault", Timelock::RelativeBlocks { blocks: 4_320 })];
         // Coin a opens in 5 days, coin b in 7 days.
-        let tip = 200_000;
+        let height = 200_000;
         let coins = [
-            coin("a:0", 30_000, tip + 1 - 4_320 + 5 * 144, &paths),
-            coin("b:1", 20_000, tip + 1 - 4_320 + 7 * 144, &paths),
+            coin("a:0", 30_000, height + 1 - 4_320 + 5 * 144, &paths),
+            coin("b:1", 20_000, height + 1 - 4_320 + 7 * 144, &paths),
         ];
-        let reached = reached_stages(&coins, &[30, 7], now(tip));
-        let due: Vec<&ReachedStage> = reached.iter().collect();
-        let reminder = build_reminder("wallet", &due, now(tip)).unwrap();
+        let reminder = reminder(&reached(&coins, tip(height)), tip(height));
 
         assert_eq!(
             reminder.stage,
@@ -516,7 +665,8 @@ mod tests {
         assert!(reminder.relative);
         assert_eq!(reminder.coin_count, 2);
         assert_eq!(reminder.amount_sats, 50_000);
-        assert_eq!(reminder.opens_at_height, Some(tip + 1 + 5 * 144));
+        assert_eq!(reminder.opens_at_height, Some(height + 1 + 5 * 144));
+        // The date of a block height is estimated from the wall clock.
         assert_eq!(reminder.opens_at_unix, NOW + 5 * DAY_SECS);
     }
 
@@ -532,9 +682,7 @@ mod tests {
             ),
         ];
         let coins = [coin("a:0", 10_000, 100_000, &paths)];
-        let reached = reached_stages(&coins, &[30, 7], now(110_000));
-        let due: Vec<&ReachedStage> = reached.iter().collect();
-        let reminder = build_reminder("wallet", &due, now(110_000)).unwrap();
+        let reminder = reminder(&reached(&coins, tip(110_000)), tip(110_000));
 
         assert_eq!(reminder.stage, TimelockReminderStage::Open);
         assert!(reminder.relative);
@@ -544,38 +692,103 @@ mod tests {
     }
 
     #[test]
-    fn absolute_time_reminders_use_the_exact_date() {
-        let opens = NOW + 2 * DAY_SECS + 60;
+    fn absolute_time_reminders_count_days_on_median_time_past() {
+        // Two days and a minute ahead of the chain's median time past.
+        let lock_time = MEDIAN_TIME_PAST + 2 * DAY_SECS + 60;
         let paths = [path(
             "inheritance",
             Timelock::AbsoluteTime {
-                unix_time: u32::try_from(opens).unwrap(),
+                unix_time: u32::try_from(lock_time).unwrap(),
             },
         )];
         let coins = [coin("a:0", 1_000, 1, &paths)];
-        let reached = reached_stages(&coins, &[30, 7], now(800_000));
+        let reached = reached(&coins, tip(800_000));
         assert_eq!(stages(&reached[0]), vec![30, 7]);
-        let due: Vec<&ReachedStage> = reached.iter().collect();
-        let reminder = build_reminder("wallet", &due, now(800_000)).unwrap();
+        let reminder = reminder(&reached, tip(800_000));
         assert_eq!(
             reminder.stage,
             TimelockReminderStage::Before { days_left: 3 }
         );
         assert!(!reminder.relative);
-        assert_eq!(reminder.opens_at_unix, opens);
+        // The median time past has to get above the lock time.
+        assert_eq!(reminder.opens_at_unix, lock_time + 1);
         assert_eq!(reminder.opens_at_height, None);
     }
 
     #[test]
+    fn time_locks_open_on_median_time_past_whatever_the_wall_clock_says() {
+        let lock_time = 1_800_000_000;
+        let paths = [path(
+            "inheritance",
+            Timelock::AbsoluteTime {
+                unix_time: lock_time,
+            },
+        )];
+        let ids = ["inheritance".to_string()];
+        let coins = [coin("a:0", 1_000, 1, &paths)];
+        let lock_time = u64::from(lock_time);
+        let tip_with = |median_time_past: u64| ChainTip {
+            height: 900_000,
+            median_time_past: Some(median_time_past),
+        };
+
+        // A wall clock ten days past the lock time opens nothing: the median
+        // time past is at the lock time, not above it.
+        let not_yet = tip_with(lock_time);
+        let waiting = reached_stages(&coins, &[30, 7], not_yet).unwrap();
+        assert_eq!(stages(&waiting[0]), vec![30, 7]);
+        let due: Vec<&ReachedStage> = waiting.iter().collect();
+        let reminder =
+            build_reminder("wallet", &due, not_yet.height, lock_time + 10 * DAY_SECS).unwrap();
+        assert_eq!(
+            reminder.stage,
+            TimelockReminderStage::Before { days_left: 1 }
+        );
+        let status = &path_statuses(&coins, &ids, not_yet).unwrap()[0];
+        assert_eq!((status.coins_open, status.coins_waiting), (0, 1));
+        assert_eq!(status.next_opening_unix, Some(lock_time + 1));
+
+        // A wall clock ten days behind delays nothing once the median time
+        // past is above the lock time.
+        let passed = tip_with(lock_time + 1);
+        let open = reached_stages(&coins, &[30, 7], passed).unwrap();
+        assert_eq!(stages(&open[0]), vec![30, 7, 0]);
+        let due: Vec<&ReachedStage> = open.iter().collect();
+        let reminder =
+            build_reminder("wallet", &due, passed.height, lock_time - 10 * DAY_SECS).unwrap();
+        assert_eq!(reminder.stage, TimelockReminderStage::Open);
+        let status = &path_statuses(&coins, &ids, passed).unwrap()[0];
+        assert_eq!((status.coins_open, status.coins_waiting), (1, 0));
+    }
+
+    #[test]
+    fn time_locks_are_not_evaluated_without_median_time_past() {
+        let paths = [path("inheritance", Timelock::AbsoluteTime { unix_time: 1 })];
+        let coins = [coin("a:0", 1_000, 1, &paths)];
+        let unknown = ChainTip {
+            height: 900_000,
+            median_time_past: None,
+        };
+        assert_eq!(
+            reached_stages(&coins, &[30, 7], unknown),
+            Err(MedianTimeMissing)
+        );
+        assert_eq!(
+            path_statuses(&coins, &["inheritance".to_string()], unknown),
+            Err(MedianTimeMissing)
+        );
+    }
+
+    #[test]
     fn nothing_due_builds_no_reminder() {
-        assert!(build_reminder("wallet", &[], now(1)).is_none());
+        assert!(build_reminder("wallet", &[], 1, NOW).is_none());
     }
 
     #[test]
     fn short_relative_timelocks_get_no_reminders() {
         let paths = [path("decay", Timelock::RelativeBlocks { blocks: 144 })];
         let coins = [coin("a:0", 1_000, 100, &paths)];
-        assert!(reached_stages(&coins, &[30, 7], now(900_000)).is_empty());
+        assert!(reached(&coins, tip(900_000)).is_empty());
     }
 
     #[test]
@@ -584,7 +797,6 @@ mod tests {
             path("decay", Timelock::RelativeBlocks { blocks: 144 }),
             path("vault", Timelock::RelativeBlocks { blocks: 4_320 }),
         ];
-        let tip = 10_000;
         let coins = [
             coin("old:0", 1, 1_000, &paths),
             coin("new:0", 1, 9_000, &paths),
@@ -598,7 +810,7 @@ mod tests {
             "vault".to_string(),
             "unused".to_string(),
         ];
-        let statuses = path_statuses(&coins, &ids, now(tip));
+        let statuses = path_statuses(&coins, &ids, tip(10_000)).unwrap();
 
         let decay = &statuses[0];
         assert_eq!((decay.coins_open, decay.coins_waiting), (2, 0));
@@ -638,18 +850,25 @@ mod tests {
         use tokio::sync::broadcast;
 
         const CONFIRMED_AT: u32 = 100;
+        /// Header time of the block that confirmed the coin.
+        const CONFIRMATION_HEADER_TIME: u64 = 1_700_000_000;
         /// About 60 days of blocks.
         const DELAY: u32 = 8_640;
+        /// `older()` value for 5,063 units of 512 seconds: 30 days and 256
+        /// seconds, counted in time rather than in blocks.
+        const TIME_DELAY: u32 = (1 << 22) + 5_063;
+        const TIME_DELAY_SECS: u64 = 5_063 * 512;
 
         fn xpub(seed: u8) -> String {
             let master = Xpriv::new_master(Network::Testnet, &[seed; 32]).unwrap();
             Xpub::from_priv(&Secp256k1::new(), &master).to_string()
         }
 
-        /// A vault: the owner spends any time, a recovery key after `DELAY` blocks.
-        fn vault_descriptor(branch: u8) -> String {
+        /// A vault: the owner spends any time, a recovery key once `timelock`
+        /// has passed.
+        fn vault_descriptor(timelock: &str, branch: u8) -> String {
             format!(
-                "wsh(or_d(pk({}/{branch}/*),and_v(v:pk({}/{branch}/*),older({DELAY}))))",
+                "wsh(or_d(pk({}/{branch}/*),and_v(v:pk({}/{branch}/*),{timelock})))",
                 xpub(1),
                 xpub(2)
             )
@@ -695,7 +914,7 @@ mod tests {
             tx_update.anchors.insert((
                 ConfirmationBlockTime {
                     block_id: block(CONFIRMED_AT),
-                    confirmation_time: 1_700_000_000,
+                    confirmation_time: CONFIRMATION_HEADER_TIME,
                 },
                 tx.compute_txid(),
             ));
@@ -708,6 +927,17 @@ mod tests {
             wallet.apply_update(update).unwrap();
         }
 
+        /// Header times for the 11 blocks up to `height`, in ascending
+        /// order. Their median is `median_time_past`; the block at `height`
+        /// itself carries `header_time`.
+        fn header_times(height: u32, median_time_past: u64, header_time: u64) -> HashMap<u32, u64> {
+            let mut times: HashMap<u32, u64> = median_time_heights(height)
+                .zip(median_time_past - 5..)
+                .collect();
+            times.insert(height, header_time);
+            times
+        }
+
         struct Fixture {
             service: WalletSyncService,
             metadata_db: MetadataDb,
@@ -717,7 +947,38 @@ mod tests {
             _directory: tempfile::TempDir,
         }
 
+        impl Fixture {
+            /// Checks reminders with the given block header times and wall clock.
+            async fn remind(
+                &self,
+                header_times: &HashMap<u32, u64>,
+                now_unix: u64,
+            ) -> Result<Option<TimelockReminderNotification>> {
+                let timelocks = WalletTimelocks::read(&self.wallet).expect("timelocked wallet");
+                self.service
+                    .remind_about_timelocks(&self.checksum, &timelocks, header_times, now_unix)
+                    .await
+            }
+
+            async fn recovery_path_status(&self) -> TimelockPathStatus {
+                let status = self
+                    .metadata_db
+                    .get_timelock_path_status(&self.checksum)
+                    .await
+                    .unwrap()
+                    .expect("status stored by the check");
+                assert_eq!(status.len(), 1);
+                status[0].clone()
+            }
+        }
+
+        /// A vault whose recovery path opens `DELAY` blocks after a coin
+        /// confirms, holding one coin.
         async fn fixture() -> Fixture {
+            fixture_with(&format!("older({DELAY})")).await
+        }
+
+        async fn fixture_with(timelock: &str) -> Fixture {
             let directory = tempfile::tempdir().unwrap();
             let config = AppConfig::new_for_test(
                 NetworkConfig::Regtest,
@@ -733,17 +994,18 @@ mod tests {
                 .await
                 .unwrap();
             let checksum = metadata_db
-                .insert_wallet("Vault", &vault_descriptor(0), "foss-user")
+                .insert_wallet("Vault", &vault_descriptor(timelock, 0), "foss-user")
                 .await
                 .unwrap();
             let (sender, events) = broadcast::channel(8);
             let service = WalletSyncService::new(metadata_db.clone(), sender, config);
 
             let mut conn = Connection::open_in_memory().unwrap();
-            let mut wallet = Wallet::create(vault_descriptor(0), vault_descriptor(1))
-                .network(Network::Regtest)
-                .create_wallet(&mut conn)
-                .unwrap();
+            let mut wallet =
+                Wallet::create(vault_descriptor(timelock, 0), vault_descriptor(timelock, 1))
+                    .network(Network::Regtest)
+                    .create_wallet(&mut conn)
+                    .unwrap();
             receive_coin(&mut wallet);
             Fixture {
                 service,
@@ -760,11 +1022,12 @@ mod tests {
             let mut fixture = fixture().await;
             let opens_at = CONFIRMED_AT + DELAY;
 
-            // 31 days before the opening: nothing yet.
+            // 31 days before the opening: nothing yet. A wallet whose
+            // timelocks count blocks needs no Electrum client.
             set_tip(&mut fixture.wallet, opens_at - 1 - 31 * 144);
             let early = fixture
                 .service
-                .check_timelock_reminders(&fixture.wallet, &fixture.checksum)
+                .check_timelock_reminders(&fixture.wallet, &fixture.checksum, None)
                 .await
                 .unwrap();
             assert!(early.is_none());
@@ -773,7 +1036,7 @@ mod tests {
             set_tip(&mut fixture.wallet, opens_at - 1 - 7 * 144);
             let reminder = fixture
                 .service
-                .check_timelock_reminders(&fixture.wallet, &fixture.checksum)
+                .check_timelock_reminders(&fixture.wallet, &fixture.checksum, None)
                 .await
                 .unwrap()
                 .expect("a reminder 7 days before the opening");
@@ -785,15 +1048,9 @@ mod tests {
             assert_eq!(reminder.coin_count, 1);
             assert_eq!(reminder.amount_sats, 50_000);
             assert_eq!(reminder.opens_at_height, Some(opens_at));
-            let status = fixture
-                .metadata_db
-                .get_timelock_path_status(&fixture.checksum)
-                .await
-                .unwrap()
-                .unwrap();
-            assert_eq!(status.len(), 1);
-            assert_eq!(status[0].coins_waiting, 1);
-            assert_eq!(status[0].next_opening_height, Some(opens_at));
+            let status = fixture.recovery_path_status().await;
+            assert_eq!(status.coins_waiting, 1);
+            assert_eq!(status.next_opening_height, Some(opens_at));
             let TransactionNotification::TimelockReminder(published) =
                 fixture.events.try_recv().unwrap()
             else {
@@ -804,7 +1061,7 @@ mod tests {
             // The next sync sends nothing new.
             let again = fixture
                 .service
-                .check_timelock_reminders(&fixture.wallet, &fixture.checksum)
+                .check_timelock_reminders(&fixture.wallet, &fixture.checksum, None)
                 .await
                 .unwrap();
             assert!(again.is_none());
@@ -814,7 +1071,7 @@ mod tests {
             set_tip(&mut fixture.wallet, opens_at - 1);
             let open = fixture
                 .service
-                .check_timelock_reminders(&fixture.wallet, &fixture.checksum)
+                .check_timelock_reminders(&fixture.wallet, &fixture.checksum, None)
                 .await
                 .unwrap()
                 .expect("a reminder at the opening");
@@ -839,10 +1096,135 @@ mod tests {
 
             let reminder = fixture
                 .service
-                .check_timelock_reminders(&fixture.wallet, &fixture.checksum)
+                .check_timelock_reminders(&fixture.wallet, &fixture.checksum, None)
                 .await
                 .unwrap();
             assert!(reminder.is_none());
+            assert!(fixture.events.try_recv().is_err());
+        }
+
+        #[tokio::test]
+        async fn asks_for_block_times_only_where_a_time_lock_needs_them() {
+            let tip = 5_000;
+            let tip_blocks: Vec<u32> = (tip - 10..=tip).collect();
+
+            // Timelocks that count blocks need none.
+            let mut blocks = fixture().await;
+            set_tip(&mut blocks.wallet, tip);
+            let timelocks = WalletTimelocks::read(&blocks.wallet).unwrap();
+            assert!(timelocks.header_heights().is_empty());
+
+            // An absolute time lock is compared with the tip's median time past.
+            let mut absolute = fixture_with("after(1800000000)").await;
+            set_tip(&mut absolute.wallet, tip);
+            let timelocks = WalletTimelocks::read(&absolute.wallet).unwrap();
+            assert_eq!(timelocks.header_heights(), tip_blocks);
+
+            // A relative time lock also counts from the median time past of
+            // the block before the coin's.
+            let mut relative = fixture_with(&format!("older({TIME_DELAY})")).await;
+            set_tip(&mut relative.wallet, tip);
+            let timelocks = WalletTimelocks::read(&relative.wallet).unwrap();
+            let expected: Vec<u32> = (CONFIRMED_AT - 11..CONFIRMED_AT)
+                .chain(tip_blocks)
+                .collect();
+            assert_eq!(timelocks.header_heights(), expected);
+        }
+
+        #[tokio::test]
+        async fn a_relative_time_lock_opens_on_median_time_past_alone() {
+            let mut fixture = fixture_with(&format!("older({TIME_DELAY})")).await;
+            let tip = 5_000;
+            set_tip(&mut fixture.wallet, tip);
+            // The countdown starts at the median time past of the block
+            // before the coin's, an hour before the coin's own header time.
+            let baseline = CONFIRMATION_HEADER_TIME - 3_600;
+            let opens_at = baseline + TIME_DELAY_SECS;
+            let times = |tip_median_time_past: u64, tip_header_time: u64| {
+                let mut times =
+                    header_times(CONFIRMED_AT - 1, baseline, CONFIRMATION_HEADER_TIME - 600);
+                times.extend(header_times(tip, tip_median_time_past, tip_header_time));
+                times
+            };
+
+            // One second short on the chain's clock. The tip's own header
+            // time and the wall clock are both well past the opening.
+            let early = fixture
+                .remind(&times(opens_at - 1, opens_at + 3_000), opens_at + 86_400)
+                .await
+                .unwrap()
+                .expect("a reminder before the opening");
+            assert_eq!(early.stage, TimelockReminderStage::Before { days_left: 1 });
+            assert_eq!(early.opens_at_unix, opens_at);
+            assert_eq!(early.opens_at_height, None);
+            let status = fixture.recovery_path_status().await;
+            assert_eq!((status.coins_open, status.coins_waiting), (0, 1));
+            assert_eq!(status.next_opening_unix, Some(opens_at));
+
+            // The chain's clock reaches the opening while the wall clock is
+            // ten days behind. Counting from the coin's own header time would
+            // still leave an hour to go.
+            let open = fixture
+                .remind(&times(opens_at, opens_at + 3_000), opens_at - 864_000)
+                .await
+                .unwrap()
+                .expect("a reminder at the opening");
+            assert_eq!(open.stage, TimelockReminderStage::Open);
+            let status = fixture.recovery_path_status().await;
+            assert_eq!((status.coins_open, status.coins_waiting), (1, 0));
+        }
+
+        #[tokio::test]
+        async fn an_absolute_time_lock_opens_when_median_time_past_is_above_it() {
+            let lock_time: u64 = 1_800_000_000;
+            let mut fixture = fixture_with(&format!("after({lock_time})")).await;
+            let tip = 5_000;
+            set_tip(&mut fixture.wallet, tip);
+
+            // The tip's header time and the wall clock are past the lock
+            // time, the median time past is exactly at it: not open yet.
+            let at_lock_time = header_times(tip, lock_time, lock_time + 3_000);
+            let early = fixture
+                .remind(&at_lock_time, lock_time + 86_400)
+                .await
+                .unwrap()
+                .expect("a reminder before the opening");
+            assert_eq!(early.stage, TimelockReminderStage::Before { days_left: 1 });
+            assert!(!early.relative);
+            assert_eq!(fixture.recovery_path_status().await.coins_open, 0);
+
+            let above = header_times(tip, lock_time + 1, lock_time + 3_000);
+            let open = fixture
+                .remind(&above, lock_time - 864_000)
+                .await
+                .unwrap()
+                .expect("a reminder at the opening");
+            assert_eq!(open.stage, TimelockReminderStage::Open);
+            assert_eq!(fixture.recovery_path_status().await.coins_open, 1);
+        }
+
+        #[tokio::test]
+        async fn a_time_lock_is_left_alone_when_block_times_cannot_be_read() {
+            let mut fixture = fixture_with("after(1700000000)").await;
+            set_tip(&mut fixture.wallet, 5_000);
+
+            // No Electrum client: nothing is decided from another clock.
+            let without_client = fixture
+                .service
+                .check_timelock_reminders(&fixture.wallet, &fixture.checksum, None)
+                .await;
+            assert!(without_client.is_err());
+            // A header missing from the median is an error too.
+            let mut incomplete = header_times(5_000, 1_800_000_000, 1_800_000_000);
+            incomplete.remove(&4_995);
+            assert!(fixture.remind(&incomplete, 1_800_000_000).await.is_err());
+
+            let status = fixture
+                .metadata_db
+                .get_timelock_path_status(&fixture.checksum)
+                .await
+                .unwrap();
+            assert_eq!(status, None);
             assert!(fixture.events.try_recv().is_err());
         }
     }

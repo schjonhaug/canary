@@ -11,7 +11,7 @@ use crate::models::UpdateTimelockRemindersRequest;
 use crate::sync::is_watched_timelock_path;
 use crate::utils::current_unix_timestamp;
 use crate::wallet::spending_paths::{
-    ChainNow, Opening, SpendingPath, SpendingPathError, Timelock, spending_paths,
+    Opening, SpendingPath, SpendingPathError, Timelock, spending_paths,
 };
 use axum::{
     extract::{Path, State},
@@ -50,8 +50,9 @@ pub(crate) struct SpendingPathResponse {
     /// First block of the earliest waiting coin's opening, when the timelock
     /// it waits for counts blocks.
     pub next_opening_height: Option<u32>,
-    /// When the earliest waiting coin's path opens: exact when the timelock
-    /// it waits for is a time, estimated from the latest block otherwise.
+    /// When the earliest waiting coin's path opens. For a time-based
+    /// timelock, the time the chain's median time past has to reach;
+    /// otherwise estimated from the latest block.
     pub next_opening_unix: Option<u64>,
 }
 
@@ -98,15 +99,16 @@ pub(crate) async fn get_wallet_spending_paths(
             .await
             .or_internal("Failed to get timelock path status")?
     };
+    // The latest block and the wall clock, to date height-based openings.
     let now = match metadata_db
         .get_current_block_header()
         .await
         .or_internal("Failed to get block header")?
     {
-        Some(tip) => Some(ChainNow {
-            tip_height: tip.height,
-            unix_time: current_unix_timestamp().or_internal("Failed to get timestamp")?,
-        }),
+        Some(tip) => Some((
+            tip.height,
+            current_unix_timestamp().or_internal("Failed to get timestamp")?,
+        )),
         None => None,
     };
 
@@ -125,7 +127,7 @@ pub(crate) async fn get_wallet_spending_paths(
 fn path_response(
     path: SpendingPath,
     counted: &[TimelockPathStatus],
-    now: Option<ChainNow>,
+    now: Option<(u32, u64)>,
 ) -> SpendingPathResponse {
     let status = counted.iter().find(|status| status.path_id == path.id);
     let next_opening_height = status.and_then(|status| status.next_opening_height);
@@ -133,7 +135,8 @@ fn path_response(
         .and_then(|status| status.next_opening_unix)
         .or_else(|| {
             let height = next_opening_height?;
-            Some(Opening::Height { height }.estimated_unix_time(now?))
+            let (tip_height, now_unix) = now?;
+            Some(Opening::Height { height }.estimated_unix_time(tip_height, now_unix))
         });
     SpendingPathResponse {
         reminders: is_watched_timelock_path(&path),

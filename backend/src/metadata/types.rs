@@ -450,8 +450,10 @@ pub struct TimelockReminderNotification {
     pub coin_count: usize,
     /// Total value of the covered coins.
     pub amount_sats: i64,
-    /// UNIX time of the earliest covered opening: exact for time-based
-    /// timelocks, estimated from 10-minute blocks for height-based ones.
+    /// UNIX time of the earliest covered opening. For a time-based timelock,
+    /// the time the chain's median time past has to reach, which wall clocks
+    /// pass about an hour earlier; for a height-based one, an estimate from
+    /// 10-minute blocks.
     pub opens_at_unix: u64,
     /// First block that can include a spend, for height-based timelocks.
     pub opens_at_height: Option<u32>,

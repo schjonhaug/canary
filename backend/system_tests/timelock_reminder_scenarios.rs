@@ -1,10 +1,15 @@
 //! Timelock reminders on a regtest chain.
 //!
 //! A vault wallet can be spent by two keys at any time, or by one key once a
-//! coin is 5,000 blocks old (about 35 days). After a coin arrives, mining
-//! moves the chain towards that opening: Canary must remind once 30 days
-//! before, once 7 days before and once when the path opens, and never twice
-//! for the same stage.
+//! timelock has passed.
+//!
+//! * With a 5,000-block timelock (about 35 days), mining moves the chain
+//!   towards the opening: Canary must remind once 30 days before, once 7
+//!   days before and once when the path opens, and never twice for the same
+//!   stage.
+//! * With a timelock at a fixed time, the path must open when the chain's
+//!   median time past gets above that time, whatever the latest block's own
+//!   time or the server's clock say.
 
 use canary::metadata::{
     TimelockReminderNotification, TimelockReminderStage, TransactionNotification,
@@ -13,7 +18,7 @@ use canary::wallet::WalletCreationService;
 use miniscript::bitcoin::Network;
 use miniscript::{Descriptor, DescriptorPublicKey};
 use std::str::FromStr;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::broadcast;
 
 mod common;
@@ -28,12 +33,15 @@ const VAULT_DEPOSIT_SATS: i64 = 50_000_000;
 const ALICE: &str = "[805c684b/84h/1h/0h]tpubDDDa5znrsZrYc3yVHe1iGrmsdrfSELKXK9AkkJL9LNQB2FwTbgtZBdVEunSv5qdLADWyTDXcA5scsjGBjPGsrWmxHuanS6nH5iRh3uZ4Uj5";
 const BOB: &str = "[aeea3541/84h/1h/0h]tpubDDCjkgMuodinFyfhacZPTzffAKtCbuZejpkSMJB673c9ZSsVrq5FnL5rhjFjyCDva5Pka7sn9UDe7xmzpRCNnKNqXbteTnPzLRVNcsvCcpk";
 
+/// A vault that Alice and Bob spend together at any time, and Bob alone once
+/// `timelock` has passed.
+///
 /// Alice's and Bob's account keys from the harness, on derivation branches
 /// their own wallets don't use. Bob's recovery key sits on another branch than
 /// his cosigning key, since a descriptor may not repeat a key.
-fn vault_descriptor() -> String {
+fn vault_descriptor(timelock: &str) -> String {
     let descriptor = format!(
-        "wsh(or_d(multi(2,{ALICE}/<2;3>/*,{BOB}/<2;3>/*),and_v(v:pk({BOB}/<4;5>/*),older({RECOVERY_DELAY}))))"
+        "wsh(or_d(multi(2,{ALICE}/<2;3>/*,{BOB}/<2;3>/*),and_v(v:pk({BOB}/<4;5>/*),{timelock})))"
     );
     // Display adds the checksum that wallet creation expects.
     Descriptor::<DescriptorPublicKey>::from_str(&descriptor)
@@ -90,6 +98,46 @@ async fn add_vault(env: &IsolatedTestEnvironment, descriptor: &str) -> String {
     panic!("vault wallet never became ready");
 }
 
+/// Sends 0.5 BTC from Alice to the vault and confirms it.
+async fn fund_vault(env: &IsolatedTestEnvironment, descriptor: &str) {
+    let address = vault_address(descriptor);
+    eprintln!("Alice sends 0.5 BTC to the vault at {address}");
+    IsolatedTestEnvironment::bitcoin_cli(
+        &format!("test-bitcoin-{}", env.test_id),
+        &["-rpcwallet=alice", "sendtoaddress", &address, "0.5"],
+    )
+    .expect("fund the vault");
+    env.mine_blocks(1).await.expect("confirm the deposit");
+}
+
+/// A numeric field of bitcoind's `getblockchaininfo`.
+fn chain_info(env: &IsolatedTestEnvironment, field: &str) -> u64 {
+    let info = IsolatedTestEnvironment::bitcoin_cli(
+        &format!("test-bitcoin-{}", env.test_id),
+        &["getblockchaininfo"],
+    )
+    .expect("getblockchaininfo");
+    let info: serde_json::Value = serde_json::from_str(&info).expect("chain info is JSON");
+    info[field]
+        .as_u64()
+        .unwrap_or_else(|| panic!("no {field} in {info}"))
+}
+
+/// The path that waits for, or can spend, the deposit.
+async fn recovery_path_status(
+    env: &IsolatedTestEnvironment,
+    checksum: &str,
+) -> canary::metadata::TimelockPathStatus {
+    env.metadata_db
+        .get_timelock_path_status(checksum)
+        .await
+        .expect("path status")
+        .expect("status stored by the sync")
+        .into_iter()
+        .find(|path| path.coins_open + path.coins_waiting == 1)
+        .expect("the recovery path covers the deposit")
+}
+
 fn block_height(env: &IsolatedTestEnvironment) -> u32 {
     IsolatedTestEnvironment::bitcoin_cli(
         &format!("test-bitcoin-{}", env.test_id),
@@ -129,6 +177,7 @@ async fn sync_reminders(
 fn assert_single_reminder(
     reminders: &[TimelockReminderNotification],
     expected: TimelockReminderStage,
+    relative: bool,
 ) {
     assert_eq!(
         reminders.len(),
@@ -141,7 +190,10 @@ fn assert_single_reminder(
         format!("{expected:?}"),
         "unexpected stage in {reminder:?}"
     );
-    assert!(reminder.relative, "older() is a relative timelock");
+    assert_eq!(
+        reminder.relative, relative,
+        "older() is relative, after() is not"
+    );
     assert_eq!(reminder.coin_count, 1);
     assert_eq!(reminder.amount_sats, VAULT_DEPOSIT_SATS);
 }
@@ -156,16 +208,9 @@ async fn test_reminds_before_and_when_the_recovery_path_opens() {
         .expect("Failed to create test environment");
     let mut events = env.wallet_manager.notification_sender.subscribe();
 
-    let descriptor = vault_descriptor();
+    let descriptor = vault_descriptor(&format!("older({RECOVERY_DELAY})"));
     let vault = add_vault(&env, &descriptor).await;
-    let address = vault_address(&descriptor);
-    eprintln!("Alice sends 0.5 BTC to the vault at {address}");
-    IsolatedTestEnvironment::bitcoin_cli(
-        &format!("test-bitcoin-{}", env.test_id),
-        &["-rpcwallet=alice", "sendtoaddress", &address, "0.5"],
-    )
-    .expect("fund the vault");
-    env.mine_blocks(1).await.expect("confirm the deposit");
+    fund_vault(&env, &descriptor).await;
     let confirmed_at = block_height(&env);
     let opens_at = confirmed_at + RECOVERY_DELAY;
 
@@ -175,16 +220,7 @@ async fn test_reminds_before_and_when_the_recovery_path_opens() {
             .await
             .is_empty()
     );
-    let status = env
-        .metadata_db
-        .get_timelock_path_status(&vault)
-        .await
-        .expect("path status")
-        .expect("status stored by the sync");
-    let recovery = status
-        .iter()
-        .find(|path| path.coins_waiting == 1)
-        .expect("the recovery path waits for the deposit");
+    let recovery = recovery_path_status(&env, &vault).await;
     assert_eq!(recovery.next_opening_height, Some(opens_at));
     assert_eq!(recovery.coins_open, 0);
 
@@ -199,7 +235,11 @@ async fn test_reminds_before_and_when_the_recovery_path_opens() {
     // Exactly 30 days before the opening.
     mine_to(&env, opens_at - 1 - 30 * BLOCKS_PER_DAY).await;
     let reminders = sync_reminders(&mut env, &mut events, &vault).await;
-    assert_single_reminder(&reminders, TimelockReminderStage::Before { days_left: 30 });
+    assert_single_reminder(
+        &reminders,
+        TimelockReminderStage::Before { days_left: 30 },
+        true,
+    );
 
     // The same stage is never sent twice.
     assert!(
@@ -211,23 +251,18 @@ async fn test_reminds_before_and_when_the_recovery_path_opens() {
     // 7 days before the opening.
     mine_to(&env, opens_at - 1 - 7 * BLOCKS_PER_DAY).await;
     let reminders = sync_reminders(&mut env, &mut events, &vault).await;
-    assert_single_reminder(&reminders, TimelockReminderStage::Before { days_left: 7 });
+    assert_single_reminder(
+        &reminders,
+        TimelockReminderStage::Before { days_left: 7 },
+        true,
+    );
 
     // The next block can spend the coin through the recovery path.
     mine_to(&env, opens_at - 1).await;
     let reminders = sync_reminders(&mut env, &mut events, &vault).await;
-    assert_single_reminder(&reminders, TimelockReminderStage::Open);
+    assert_single_reminder(&reminders, TimelockReminderStage::Open, true);
 
-    let status = env
-        .metadata_db
-        .get_timelock_path_status(&vault)
-        .await
-        .expect("path status")
-        .expect("status stored by the sync");
-    assert!(
-        status.iter().any(|path| path.coins_open == 1),
-        "the recovery path is open for the deposit: {status:?}"
-    );
+    assert_eq!(recovery_path_status(&env, &vault).await.coins_open, 1);
     assert!(
         sync_reminders(&mut env, &mut events, &vault)
             .await
@@ -235,10 +270,74 @@ async fn test_reminds_before_and_when_the_recovery_path_opens() {
     );
 }
 
+/// A timelock at a fixed time opens when the chain's median time past gets
+/// above it: not when a block carries a later time, and not by the server's
+/// clock.
+#[tokio::test]
+#[ignore = "requires the Docker regtest environment; run via run-system-tests.sh"]
+async fn test_a_time_lock_opens_on_median_time_past() {
+    const HOUR: u64 = 3_600;
+    let mut env = IsolatedTestEnvironment::new()
+        .await
+        .expect("Failed to create test environment");
+    let mut events = env.wallet_manager.notification_sender.subscribe();
+    let bitcoind = format!("test-bitcoin-{}", env.test_id);
+
+    // Two hours ahead of the chain's clock, which on a fresh regtest chain
+    // is about the wall clock.
+    let lock_time = chain_info(&env, "mediantime") + 2 * HOUR;
+    let descriptor = vault_descriptor(&format!("after({lock_time})"));
+    let vault = add_vault(&env, &descriptor).await;
+    fund_vault(&env, &descriptor).await;
+
+    // Two hours to go is inside both lead times: one reminder.
+    let reminders = sync_reminders(&mut env, &mut events, &vault).await;
+    assert_single_reminder(
+        &reminders,
+        TimelockReminderStage::Before { days_left: 1 },
+        false,
+    );
+    let recovery = recovery_path_status(&env, &vault).await;
+    assert_eq!(recovery.coins_open, 0);
+    // The median time past has to get above the lock time.
+    assert_eq!(recovery.next_opening_unix, Some(lock_time + 1));
+
+    // Blocks stamped an hour past the lock time. After five of them the
+    // median of the last eleven is still one of the earlier blocks.
+    IsolatedTestEnvironment::bitcoin_cli(
+        &bitcoind,
+        &["setmocktime", &(lock_time + HOUR).to_string()],
+    )
+    .expect("setmocktime");
+    env.mine_blocks(5).await.expect("mine blocks");
+    assert!(chain_info(&env, "time") > lock_time);
+    assert!(chain_info(&env, "mediantime") <= lock_time);
+    assert!(
+        sync_reminders(&mut env, &mut events, &vault)
+            .await
+            .is_empty(),
+        "a later header time alone opens nothing"
+    );
+    assert_eq!(recovery_path_status(&env, &vault).await.coins_open, 0);
+
+    // The sixth block moves the median above the lock time, while the
+    // server's own clock still reads about two hours before it.
+    env.mine_blocks(1).await.expect("mine a block");
+    assert!(chain_info(&env, "mediantime") > lock_time);
+    let wall_clock = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("clock after 1970")
+        .as_secs();
+    assert!(wall_clock < lock_time);
+    let reminders = sync_reminders(&mut env, &mut events, &vault).await;
+    assert_single_reminder(&reminders, TimelockReminderStage::Open, false);
+    assert_eq!(recovery_path_status(&env, &vault).await.coins_open, 1);
+}
+
 /// The vault descriptor is checked without Docker.
 #[test]
 fn vault_descriptor_parses_and_derives_a_regtest_address() {
-    let descriptor = vault_descriptor();
+    let descriptor = vault_descriptor(&format!("older({RECOVERY_DELAY})"));
     assert!(descriptor.contains("older(5000)"));
     assert!(vault_address(&descriptor).starts_with("bcrt1q"));
 }

@@ -67,9 +67,11 @@ pub struct TimelockPathStatus {
     pub coins_waiting: usize,
     /// Unconfirmed coins, whose relative timelock has not started.
     pub coins_unconfirmed: usize,
-    /// First block of the earliest waiting coin's opening, for height locks.
+    /// First block that can spend the waiting coin closest to its opening,
+    /// when the timelock it waits for counts blocks.
     pub next_opening_height: Option<u32>,
-    /// UNIX time of the earliest waiting coin's opening, for time locks.
+    /// The time the chain's median time past has to reach for that coin, when
+    /// the timelock it waits for is time-based.
     pub next_opening_unix: Option<u64>,
 }
 
