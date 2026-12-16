@@ -9,7 +9,8 @@
 //!
 //! A relative timelock (`older`) counts from the block that confirmed the
 //! coin (BIP 68), so each coin has its own opening. An absolute timelock
-//! (`after`) opens at the same height or time for every coin.
+//! (`after`) opens at the same height or time for every coin. A path that
+//! needs both opens for a coin only once both have passed.
 
 use miniscript::bitcoin::hashes::{Hash, sha256};
 use miniscript::bitcoin::{absolute, relative};
@@ -125,14 +126,21 @@ pub(crate) struct SpendingPath {
     pub fingerprints: Vec<String>,
     /// Fewest signatures that satisfy this path, when it needs only keys.
     pub min_signatures: Option<usize>,
-    /// The timelock that must pass first; `None` for a path usable at any time.
-    pub timelock: Option<Timelock>,
+    /// Every timelock that must pass before this path can spend: at most one
+    /// relative timelock, then at most one absolute timelock. Empty for a
+    /// path usable at any time.
+    pub timelocks: Vec<Timelock>,
 }
 
 impl SpendingPath {
     /// Whether this path only opens after a timelock.
     pub(crate) fn is_timelocked(&self) -> bool {
-        self.timelock.is_some()
+        !self.timelocks.is_empty()
+    }
+
+    /// Whether moving a coin restarts a timelock on this path.
+    pub(crate) fn has_relative_timelock(&self) -> bool {
+        self.timelocks.iter().any(|timelock| timelock.is_relative())
     }
 }
 
@@ -140,7 +148,8 @@ impl SpendingPath {
 ///
 /// The result is empty of timelocked paths for descriptors without `older()`
 /// or `after()`, so callers can skip those wallets. Paths are ordered: paths
-/// usable at any time first, then timelocked paths from the earliest opening.
+/// usable at any time first, then paths with one timelock from the earliest
+/// opening, then paths that need two timelocks.
 ///
 /// # Errors
 ///
@@ -163,12 +172,13 @@ pub(crate) fn spending_paths(descriptor: &str) -> Result<Vec<SpendingPath>, Spen
 }
 
 fn sort_key(path: &SpendingPath) -> (u8, u64, String) {
-    let (group, value) = match path.timelock {
-        None => (0, 0),
-        Some(Timelock::RelativeBlocks { blocks }) => (1, u64::from(blocks) * AVERAGE_BLOCK_SECS),
-        Some(Timelock::RelativeTime { units }) => (1, u64::from(units) * RELATIVE_TIME_UNIT_SECS),
-        Some(Timelock::AbsoluteHeight { height }) => (2, u64::from(height)),
-        Some(Timelock::AbsoluteTime { unix_time }) => (3, u64::from(unix_time)),
+    let (group, value) = match path.timelocks.as_slice() {
+        [] => (0, 0),
+        [Timelock::RelativeBlocks { blocks }] => (1, u64::from(*blocks) * AVERAGE_BLOCK_SECS),
+        [Timelock::RelativeTime { units }] => (1, u64::from(*units) * RELATIVE_TIME_UNIT_SECS),
+        [Timelock::AbsoluteHeight { height }] => (2, u64::from(*height)),
+        [Timelock::AbsoluteTime { unix_time }] => (3, u64::from(*unix_time)),
+        _ => (4, 0),
     };
     (group, value, path.id.clone())
 }
@@ -257,12 +267,14 @@ impl Condition {
             ),
         };
         let signers_policy = signers_policy.normalized().sorted();
-        // A path with both kinds of timelock is shown by its relative one,
-        // which is the one that keeps moving with each coin.
-        let timelock = self
+        // `older()` and `after()` on the same path must both pass, so the
+        // path keeps both.
+        let timelocks: Vec<Timelock> = self
             .older
             .map(Timelock::from_relative)
-            .or(self.after.map(Timelock::from_absolute));
+            .into_iter()
+            .chain(self.after.map(Timelock::from_absolute))
+            .collect();
 
         let mut fingerprints: Vec<String> = Vec::new();
         signers_policy.for_each_key(|key| {
@@ -292,7 +304,7 @@ impl Condition {
             }),
             fingerprints,
             min_signatures: signers_policy.minimum_n_keys(),
-            timelock,
+            timelocks,
         }
     }
 }
@@ -431,38 +443,39 @@ pub(crate) enum CoinPosition {
     Unconfirmed,
 }
 
-/// When a timelocked path opens for one coin.
+/// When one timelock opens for one coin.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(crate) enum Opening {
-    /// The first block height that can include a spend on this path.
+    /// The first block height that can include a spend.
     Height { height: u32 },
-    /// The UNIX time from which a spend on this path is valid. For relative
-    /// time locks this uses the confirming block's header time; consensus
-    /// uses median time past, which is usually about an hour earlier.
+    /// The UNIX time from which a spend is valid. For relative time locks
+    /// this uses the confirming block's header time; consensus uses median
+    /// time past, which is usually about an hour earlier.
     Time { unix_time: u64 },
-    /// The coin is unconfirmed, so a relative timelock has not started.
-    NotStarted,
 }
 
-/// When `timelock` opens for a coin at `position`.
-pub(crate) fn path_opening(timelock: Timelock, position: CoinPosition) -> Opening {
+/// When `timelock` opens for a coin at `position`. `None` while the coin is
+/// unconfirmed and the timelock is relative: it has not started counting.
+pub(crate) fn timelock_opening(timelock: Timelock, position: CoinPosition) -> Option<Opening> {
     match (timelock, position) {
         (Timelock::RelativeBlocks { blocks }, CoinPosition::Confirmed { height, .. }) => {
-            Opening::Height {
+            Some(Opening::Height {
                 height: height.saturating_add(u32::from(blocks)),
-            }
+            })
         }
-        (Timelock::RelativeTime { units }, CoinPosition::Confirmed { time, .. }) => Opening::Time {
-            unix_time: time.saturating_add(u64::from(units) * RELATIVE_TIME_UNIT_SECS),
-        },
-        (Timelock::RelativeBlocks { .. } | Timelock::RelativeTime { .. }, _) => Opening::NotStarted,
-        (Timelock::AbsoluteHeight { height }, _) => Opening::Height {
+        (Timelock::RelativeTime { units }, CoinPosition::Confirmed { time, .. }) => {
+            Some(Opening::Time {
+                unix_time: time.saturating_add(u64::from(units) * RELATIVE_TIME_UNIT_SECS),
+            })
+        }
+        (Timelock::RelativeBlocks { .. } | Timelock::RelativeTime { .. }, _) => None,
+        (Timelock::AbsoluteHeight { height }, _) => Some(Opening::Height {
             height: height.saturating_add(1),
-        },
-        (Timelock::AbsoluteTime { unix_time }, _) => Opening::Time {
+        }),
+        (Timelock::AbsoluteTime { unix_time }, _) => Some(Opening::Time {
             unix_time: u64::from(unix_time),
-        },
+        }),
     }
 }
 
@@ -481,26 +494,69 @@ impl Opening {
         match self {
             Opening::Height { height } => now.tip_height.saturating_add(1) >= height,
             Opening::Time { unix_time } => now.unix_time >= unix_time,
-            Opening::NotStarted => false,
         }
     }
 
     /// Estimated UNIX time of the opening, assuming one block every
-    /// [`AVERAGE_BLOCK_SECS`] from now. `None` while the coin is unconfirmed.
-    pub(crate) fn estimated_unix_time(self, now: ChainNow) -> Option<u64> {
+    /// [`AVERAGE_BLOCK_SECS`] from now.
+    pub(crate) fn estimated_unix_time(self, now: ChainNow) -> u64 {
         match self {
             Opening::Height { height } => {
                 let next_height = now.tip_height.saturating_add(1);
                 let blocks_left = u64::from(height.saturating_sub(next_height));
-                Some(
-                    now.unix_time
-                        .saturating_add(blocks_left * AVERAGE_BLOCK_SECS),
-                )
+                now.unix_time
+                    .saturating_add(blocks_left * AVERAGE_BLOCK_SECS)
             }
-            Opening::Time { unix_time } => Some(unix_time),
-            Opening::NotStarted => None,
+            Opening::Time { unix_time } => unix_time,
         }
     }
+
+    /// Whether this opening comes after `other`, by estimated time and then,
+    /// for openings of the same kind, by their exact height or time.
+    fn is_after(self, other: Opening, now: ChainNow) -> bool {
+        let (own, theirs) = (
+            self.estimated_unix_time(now),
+            other.estimated_unix_time(now),
+        );
+        if own != theirs {
+            return own > theirs;
+        }
+        match (self, other) {
+            (Opening::Height { height }, Opening::Height { height: other }) => height > other,
+            (Opening::Time { unix_time }, Opening::Time { unix_time: other }) => unix_time > other,
+            _ => false,
+        }
+    }
+}
+
+/// When a spending path opens for one coin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PathOpening {
+    /// The opening of the timelock that passes last: the path can spend the
+    /// coin once this one has passed.
+    pub opening: Opening,
+    /// Whether every timelock on the path has passed for the coin.
+    pub open: bool,
+}
+
+/// When `path` opens for a coin at `position`: every timelock on the path
+/// must have passed. `None` while a relative timelock has not started
+/// counting, and for a path without timelocks.
+pub(crate) fn path_opening(
+    path: &SpendingPath,
+    position: CoinPosition,
+    now: ChainNow,
+) -> Option<PathOpening> {
+    let mut last: Option<Opening> = None;
+    let mut open = true;
+    for timelock in &path.timelocks {
+        let opening = timelock_opening(*timelock, position)?;
+        open &= opening.is_open(now);
+        if last.is_none_or(|last| opening.is_after(last, now)) {
+            last = Some(opening);
+        }
+    }
+    last.map(|opening| PathOpening { opening, open })
 }
 
 #[cfg(test)]
@@ -571,14 +627,14 @@ mod tests {
         assert_eq!(paths.len(), 2);
 
         let normal = &paths[0];
-        assert_eq!(normal.timelock, None);
+        assert!(normal.timelocks.is_empty());
         assert_eq!(normal.min_signatures, Some(3));
         assert!(normal.fingerprints.contains(&fingerprint(3)));
 
         let recovery = &paths[1];
         assert_eq!(
-            recovery.timelock,
-            Some(Timelock::RelativeBlocks { blocks: 26280 })
+            recovery.timelocks,
+            vec![Timelock::RelativeBlocks { blocks: 26280 }]
         );
         assert_eq!(recovery.min_signatures, Some(2));
         assert!(!recovery.fingerprints.contains(&fingerprint(3)));
@@ -599,13 +655,13 @@ mod tests {
             heir = key(3),
         );
         let paths = spending_paths(&descriptor).unwrap();
-        let locks: Vec<Option<Timelock>> = paths.iter().map(|path| path.timelock).collect();
+        let locks: Vec<&[Timelock]> = paths.iter().map(|path| &path.timelocks[..]).collect();
         assert_eq!(
             locks,
             vec![
-                None,
-                Some(Timelock::RelativeBlocks { blocks: 26280 }),
-                Some(Timelock::RelativeBlocks { blocks: 52560 }),
+                &[][..],
+                &[Timelock::RelativeBlocks { blocks: 26280 }][..],
+                &[Timelock::RelativeBlocks { blocks: 52560 }][..],
             ]
         );
         assert_eq!(paths[1].fingerprints, vec![fingerprint(2)]);
@@ -627,8 +683,8 @@ mod tests {
             "{paths:?}"
         );
         assert_eq!(
-            timelocked(&paths)[0].timelock,
-            Some(Timelock::RelativeBlocks { blocks: 4320 })
+            timelocked(&paths)[0].timelocks,
+            vec![Timelock::RelativeBlocks { blocks: 4320 }]
         );
     }
 
@@ -640,12 +696,134 @@ mod tests {
             recovery = key(2),
         );
         let paths = spending_paths(&descriptor).unwrap();
-        assert_eq!(paths[0].timelock, None);
+        assert!(paths[0].timelocks.is_empty());
         assert_eq!(paths[0].fingerprints, vec![fingerprint(1)]);
         assert_eq!(
-            paths[1].timelock,
-            Some(Timelock::AbsoluteHeight { height: 900_000 })
+            paths[1].timelocks,
+            vec![Timelock::AbsoluteHeight { height: 900_000 }]
         );
+    }
+
+    /// A key that needs both `older()` and `after()`.
+    const BOTH_TIMELOCKS: &str = "wsh(and_v(v:pk(0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798),and_v(v:older(4320),after(900000))))";
+
+    fn chain_at(tip_height: u32) -> ChainNow {
+        ChainNow {
+            tip_height,
+            unix_time: 1_700_000_000,
+        }
+    }
+
+    #[test]
+    fn a_path_with_older_and_after_keeps_both_timelocks() {
+        let paths = spending_paths(BOTH_TIMELOCKS).unwrap();
+        assert_eq!(paths.len(), 1);
+        assert_eq!(
+            paths[0].timelocks,
+            vec![
+                Timelock::RelativeBlocks { blocks: 4320 },
+                Timelock::AbsoluteHeight { height: 900_000 },
+            ]
+        );
+        assert!(paths[0].has_relative_timelock());
+    }
+
+    #[test]
+    fn a_path_with_older_and_after_opens_when_both_have_passed() {
+        let path = &spending_paths(BOTH_TIMELOCKS).unwrap()[0];
+        let coin = CoinPosition::Confirmed {
+            height: 800_000,
+            time: 1_600_000_000,
+        };
+
+        // `older(4320)` has passed at tip 804,319, `after(900000)` has not.
+        for tip in [804_319, 804_320, 899_999] {
+            let opening = path_opening(path, coin, chain_at(tip)).unwrap();
+            assert!(!opening.open, "tip {tip}");
+            assert_eq!(opening.opening, Opening::Height { height: 900_001 });
+        }
+        let opening = path_opening(path, coin, chain_at(900_000)).unwrap();
+        assert!(opening.open);
+        assert_eq!(opening.opening, Opening::Height { height: 900_001 });
+    }
+
+    #[test]
+    fn a_path_with_older_and_after_waits_for_the_relative_one_on_a_late_coin() {
+        let path = &spending_paths(BOTH_TIMELOCKS).unwrap()[0];
+        // Confirmed after `after(900000)` passed: only `older(4320)` is left.
+        let coin = CoinPosition::Confirmed {
+            height: 899_000,
+            time: 1_600_000_000,
+        };
+
+        let waiting = path_opening(path, coin, chain_at(903_318)).unwrap();
+        assert!(!waiting.open);
+        assert_eq!(waiting.opening, Opening::Height { height: 903_320 });
+        assert!(path_opening(path, coin, chain_at(903_319)).unwrap().open);
+
+        // An unconfirmed coin has not started its relative timelock.
+        assert_eq!(
+            path_opening(path, CoinPosition::Unconfirmed, chain_at(950_000)),
+            None
+        );
+    }
+
+    #[test]
+    fn mixed_height_and_time_timelocks_wait_for_the_later_one() {
+        let now = ChainNow {
+            tip_height: 800_000,
+            unix_time: 1_700_000_000,
+        };
+        let coin = CoinPosition::Confirmed {
+            height: 799_000,
+            time: 1_690_000_000,
+        };
+        let path = |unix_time: u32| SpendingPath {
+            id: "path".to_string(),
+            signers: "aabbccdd".to_string(),
+            fingerprints: vec!["aabbccdd".to_string()],
+            min_signatures: Some(1),
+            timelocks: vec![
+                Timelock::RelativeBlocks { blocks: 1_144 },
+                Timelock::AbsoluteTime { unix_time },
+            ],
+        };
+
+        // The relative timelock opens at block 800,144, about a day away.
+        let time_first = path_opening(&path(1_700_000_600), coin, now).unwrap();
+        assert!(!time_first.open);
+        assert_eq!(time_first.opening, Opening::Height { height: 800_144 });
+
+        let time_last = path_opening(&path(1_700_200_000), coin, now).unwrap();
+        assert_eq!(
+            time_last.opening,
+            Opening::Time {
+                unix_time: 1_700_200_000
+            }
+        );
+
+        // The relative timelock alone is not enough.
+        let later = ChainNow {
+            tip_height: 800_143,
+            ..now
+        };
+        assert!(
+            !path_opening(&path(1_700_200_000), coin, later)
+                .unwrap()
+                .open
+        );
+        assert!(
+            path_opening(&path(1_700_000_000), coin, later)
+                .unwrap()
+                .open
+        );
+    }
+
+    #[test]
+    fn a_path_without_timelocks_has_no_opening() {
+        let paths = spending_paths(&format!("wpkh({})", key(1))).unwrap();
+        let coin = CoinPosition::Confirmed { height: 1, time: 1 };
+        assert_eq!(path_opening(&paths[0], coin, chain_at(10)), None);
     }
 
     #[test]
@@ -692,21 +870,21 @@ mod tests {
             time: 1_700_000_000,
         };
         assert_eq!(
-            path_opening(Timelock::RelativeBlocks { blocks: 144 }, confirmed),
-            Opening::Height { height: 800_144 }
+            timelock_opening(Timelock::RelativeBlocks { blocks: 144 }, confirmed),
+            Some(Opening::Height { height: 800_144 })
         );
         assert_eq!(
-            path_opening(Timelock::RelativeTime { units: 10 }, confirmed),
-            Opening::Time {
+            timelock_opening(Timelock::RelativeTime { units: 10 }, confirmed),
+            Some(Opening::Time {
                 unix_time: 1_700_005_120
-            }
+            })
         );
         assert_eq!(
-            path_opening(
+            timelock_opening(
                 Timelock::RelativeBlocks { blocks: 144 },
                 CoinPosition::Unconfirmed
             ),
-            Opening::NotStarted
+            None
         );
     }
 
@@ -717,19 +895,19 @@ mod tests {
             CoinPosition::Confirmed { height: 1, time: 1 },
         ] {
             assert_eq!(
-                path_opening(Timelock::AbsoluteHeight { height: 900_000 }, position),
-                Opening::Height { height: 900_001 }
+                timelock_opening(Timelock::AbsoluteHeight { height: 900_000 }, position),
+                Some(Opening::Height { height: 900_001 })
             );
             assert_eq!(
-                path_opening(
+                timelock_opening(
                     Timelock::AbsoluteTime {
                         unix_time: 1_800_000_000
                     },
                     position
                 ),
-                Opening::Time {
+                Some(Opening::Time {
                     unix_time: 1_800_000_000
-                }
+                })
             );
         }
     }
@@ -747,12 +925,12 @@ mod tests {
         };
         assert!(!opening.is_open(before));
         assert!(opening.is_open(at));
-        assert_eq!(opening.estimated_unix_time(before), Some(1_700_000_600));
-        assert_eq!(opening.estimated_unix_time(at), Some(1_700_000_000));
+        assert_eq!(opening.estimated_unix_time(before), 1_700_000_600);
+        assert_eq!(opening.estimated_unix_time(at), 1_700_000_000);
     }
 
     #[test]
-    fn time_opening_and_unconfirmed_coins() {
+    fn time_opening_is_open_from_its_time() {
         let now = ChainNow {
             tip_height: 1,
             unix_time: 1_700_000_000,
@@ -769,8 +947,6 @@ mod tests {
             }
             .is_open(now)
         );
-        assert!(!Opening::NotStarted.is_open(now));
-        assert_eq!(Opening::NotStarted.estimated_unix_time(now), None);
     }
 
     #[test]

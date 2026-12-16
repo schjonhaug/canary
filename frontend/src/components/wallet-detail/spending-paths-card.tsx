@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { AlertTriangle } from "lucide-react"
-import { useEffect, useId, useRef, useState } from "react"
+import { Fragment, useEffect, useId, useRef, useState } from "react"
 import { useLocale, useTranslations } from "next-intl"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -170,9 +170,9 @@ function SpendingPathList({
   onRemindersSaved: (reminders: TimelockReminderSettings) => void
 }) {
   const t = useTranslations("wallets.spendingPaths")
-  const anyOpen = data.paths.some((path) => path.timelock && path.coins_open > 0)
+  const anyOpen = data.paths.some((path) => path.timelocks.length > 0 && path.coins_open > 0)
   const estimatesBlocks = data.paths.some((path) =>
-    path.timelock?.kind === "relative_blocks" || path.timelock?.kind === "absolute_height"
+    path.timelocks.some((timelock) => timelock.kind === "relative_blocks" || timelock.kind === "absolute_height")
   )
 
   return (
@@ -234,8 +234,10 @@ function SpendingPathRow({ path, coinsCounted }: { path: SpendingPath; coinsCoun
     }
   }
 
-  const timelock = path.timelock
-  const relative = timelock ? isRelative(timelock) : false
+  const timelocked = path.timelocks.length > 0
+  const relative = path.timelocks.some(isRelative)
+  // Without a block height the opening is a fixed time, not an estimate.
+  const exactOpening = path.next_opening_height === null
   const opensAt = path.next_opening_unix
   const opening = opensAt === null ? null : {
     date: formatDate(opensAt),
@@ -244,18 +246,29 @@ function SpendingPathRow({ path, coinsCounted }: { path: SpendingPath; coinsCoun
 
   return (
     <li className="space-y-2 py-3 first:pt-0 last:pb-0">
-      <Badge
-        variant={timelock ? "secondary" : "outline"}
-        className="h-auto whitespace-normal text-left"
-      >
-        {timelock ? timelockLabel(timelock) : t("anyTime")}
-      </Badge>
+      {timelocked ? (
+        // A path with two timelocks needs both: "+" joins them, as it joins keys.
+        <div className="flex flex-wrap items-center gap-1.5">
+          {path.timelocks.map((timelock, index) => (
+            <Fragment key={timelock.kind}>
+              {index > 0 && <span className="text-xs text-muted-foreground">+</span>}
+              <Badge variant="secondary" className="h-auto whitespace-normal text-left">
+                {timelockLabel(timelock)}
+              </Badge>
+            </Fragment>
+          ))}
+        </div>
+      ) : (
+        <Badge variant="outline" className="h-auto whitespace-normal text-left">
+          {t("anyTime")}
+        </Badge>
+      )}
       <div>
         <div className="text-xs text-muted-foreground">{t("keysNeeded")}</div>
         <div className="break-words font-mono text-xs">{path.signers}</div>
       </div>
 
-      {timelock && (
+      {timelocked && (
         <div className="space-y-1 text-xs">
           {!coinsCounted ? (
             <p className="text-muted-foreground">{t("status.notCounted")}</p>
@@ -272,13 +285,13 @@ function SpendingPathRow({ path, coinsCounted }: { path: SpendingPath; coinsCoun
               )}
               {path.coins_waiting > 0 && opening && (
                 <p>
-                  {timelock.kind === "absolute_time"
-                    ? t("status.opensOn", opening)
-                    : !relative
-                      ? t("status.opensAround", opening)
-                      : path.coins_open > 0
-                        ? t("status.opensAroundNext", opening)
-                        : t("status.opensAroundOldest", opening)}
+                  {!relative
+                    ? exactOpening
+                      ? t("status.opensOn", opening)
+                      : t("status.opensAround", opening)
+                    : path.coins_open > 0
+                      ? t("status.opensAroundNext", opening)
+                      : t("status.opensAroundOldest", opening)}
                 </p>
               )}
               {path.coins_open === 0 && path.coins_waiting === 0 && (

@@ -5,8 +5,10 @@
 //!
 //! Stages are the wallet's lead times in days plus the opening itself. Every
 //! absolute timelock is watched; relative timelocks only from 30 days, so short
-//! routine delays do not cause reminders. Each coin, path and stage is
-//! reminded at most once, and records go away when the coin is spent.
+//! routine delays do not cause reminders. A path that needs two timelocks
+//! opens, and is reminded about, when the later one passes. Each coin, path
+//! and stage is reminded at most once, and records go away when the coin is
+//! spent.
 
 use super::{WalletSyncService, current_unix_timestamp_or};
 use crate::metadata::{
@@ -15,8 +17,8 @@ use crate::metadata::{
 };
 use crate::utils::amount::sats_to_i64;
 use crate::wallet::spending_paths::{
-    AVERAGE_BLOCK_SECS, ChainNow, CoinPosition, Opening, RELATIVE_TIME_UNIT_SECS, SpendingPath,
-    Timelock, path_opening, spending_paths,
+    AVERAGE_BLOCK_SECS, ChainNow, CoinPosition, Opening, PathOpening, RELATIVE_TIME_UNIT_SECS,
+    SpendingPath, Timelock, path_opening, spending_paths,
 };
 use anyhow::Result;
 use bdk_wallet::chain::ChainPosition;
@@ -42,6 +44,11 @@ pub(crate) fn is_watched(timelock: Timelock) -> bool {
         }
         Timelock::AbsoluteHeight { .. } | Timelock::AbsoluteTime { .. } => true,
     }
+}
+
+/// Whether a spending path gets reminders: any of its timelocks is watched.
+pub(crate) fn is_watched_path(path: &SpendingPath) -> bool {
+    path.timelocks.iter().copied().any(is_watched)
 }
 
 /// The timelocked paths of a descriptor, or none when the descriptor has no
@@ -108,35 +115,37 @@ pub(crate) fn path_statuses(
             next_opening_unix: None,
         })
         .collect();
+    // The estimated time of each path's earliest waiting opening so far.
+    let mut earliest: HashMap<&str, u64> = HashMap::new();
     for coin in coins {
-        for path in coin.paths {
-            let (Some(timelock), Some(status)) = (
-                path.timelock,
-                statuses.iter_mut().find(|status| status.path_id == path.id),
-            ) else {
+        for path in coin.paths.iter().filter(|path| path.is_timelocked()) {
+            let Some(status) = statuses.iter_mut().find(|status| status.path_id == path.id) else {
                 continue;
             };
-            let opening = path_opening(timelock, coin.position);
-            match opening {
-                Opening::NotStarted => status.coins_unconfirmed += 1,
-                _ if opening.is_open(now) => status.coins_open += 1,
-                Opening::Height { height } => {
-                    status.coins_waiting += 1;
-                    status.next_opening_height = Some(
-                        status
-                            .next_opening_height
-                            .map_or(height, |next| next.min(height)),
-                    );
+            let opening = match path_opening(path, coin.position, now) {
+                None => {
+                    status.coins_unconfirmed += 1;
+                    continue;
                 }
-                Opening::Time { unix_time } => {
-                    status.coins_waiting += 1;
-                    status.next_opening_unix = Some(
-                        status
-                            .next_opening_unix
-                            .map_or(unix_time, |next| next.min(unix_time)),
-                    );
+                Some(PathOpening { open: true, .. }) => {
+                    status.coins_open += 1;
+                    continue;
                 }
+                Some(PathOpening { opening, .. }) => opening,
+            };
+            status.coins_waiting += 1;
+            let opens_at_unix = opening.estimated_unix_time(now);
+            if earliest
+                .get(path.id.as_str())
+                .is_some_and(|earliest| *earliest <= opens_at_unix)
+            {
+                continue;
             }
+            earliest.insert(&path.id, opens_at_unix);
+            (status.next_opening_height, status.next_opening_unix) = match opening {
+                Opening::Height { height } => (Some(height), None),
+                Opening::Time { unix_time } => (None, Some(unix_time)),
+            };
         }
     }
     statuses
@@ -146,8 +155,8 @@ pub(crate) fn path_statuses(
 ///
 /// `lead_days` are the wallet's lead times, largest first. A stage is reached
 /// when the opening is at most that many days away; stage 0 is the opening.
-/// Only watched timelocks count (see [`is_watched`]). Unconfirmed coins have
-/// not started their relative timelocks and are skipped.
+/// Only watched paths count (see [`is_watched_path`]). Unconfirmed coins
+/// have not started their relative timelocks and are skipped.
 pub(crate) fn reached_stages(
     coins: &[WatchedCoin<'_>],
     lead_days: &[u16],
@@ -155,15 +164,11 @@ pub(crate) fn reached_stages(
 ) -> Vec<ReachedStage> {
     let mut reached = Vec::new();
     for coin in coins {
-        for path in coin.paths {
-            let Some(timelock) = path.timelock.filter(|timelock| is_watched(*timelock)) else {
+        for path in coin.paths.iter().filter(|path| is_watched_path(path)) {
+            let Some(PathOpening { opening, open }) = path_opening(path, coin.position, now) else {
                 continue;
             };
-            let opening = path_opening(timelock, coin.position);
-            let Some(opens_at_unix) = opening.estimated_unix_time(now) else {
-                continue;
-            };
-            let open = opening.is_open(now);
+            let opens_at_unix = opening.estimated_unix_time(now);
             let remaining = opens_at_unix.saturating_sub(now.unix_time);
             let key = |stage_days: u16| TimelockReminderKey {
                 outpoint: coin.outpoint.clone(),
@@ -185,7 +190,7 @@ pub(crate) fn reached_stages(
                 keys,
                 outpoint: coin.outpoint.clone(),
                 amount_sats: coin.amount_sats,
-                relative: timelock.is_relative(),
+                relative: path.has_relative_timelock(),
                 opening,
                 opens_at_unix,
                 open,
@@ -226,7 +231,7 @@ pub(crate) fn build_reminder(
         opens_at_unix: earliest.opens_at_unix,
         opens_at_height: match earliest.opening {
             Opening::Height { height } => Some(height),
-            Opening::Time { .. } | Opening::NotStarted => None,
+            Opening::Time { .. } => None,
         },
     })
 }
@@ -365,12 +370,16 @@ mod tests {
     }
 
     fn path(id: &str, timelock: Timelock) -> SpendingPath {
+        path_with(id, vec![timelock])
+    }
+
+    fn path_with(id: &str, timelocks: Vec<Timelock>) -> SpendingPath {
         SpendingPath {
             id: id.to_string(),
             signers: "aabbccdd".to_string(),
             fingerprints: vec!["aabbccdd".to_string()],
             min_signatures: Some(1),
-            timelock: Some(timelock),
+            timelocks,
         }
     }
 
@@ -426,6 +435,55 @@ mod tests {
         assert_eq!(stages(&open[0]), vec![30, 7, 0]);
         assert!(open[0].open);
         assert_eq!(open[0].opening, Opening::Height { height: 152_560 });
+    }
+
+    #[test]
+    fn a_path_with_two_timelocks_follows_the_one_that_passes_last() {
+        // Open once a coin is 4,320 blocks old and block 200,000 has passed.
+        let paths = [path_with(
+            "both",
+            vec![
+                Timelock::RelativeBlocks { blocks: 4_320 },
+                Timelock::AbsoluteHeight { height: 200_000 },
+            ],
+        )];
+        let ids = ["both".to_string()];
+        let coins = [coin("a:0", 50_000, 100_000, &paths)];
+
+        // The relative timelock has passed, the absolute one is far away.
+        let relative_passed = now(104_320);
+        assert!(reached_stages(&coins, &[30, 7], relative_passed).is_empty());
+        let status = &path_statuses(&coins, &ids, relative_passed)[0];
+        assert_eq!((status.coins_open, status.coins_waiting), (0, 1));
+        assert_eq!(status.next_opening_height, Some(200_001));
+
+        let a_week_before = reached_stages(&coins, &[30, 7], now(200_000 - 7 * 144));
+        assert_eq!(stages(&a_week_before[0]), vec![30, 7]);
+        assert!(!a_week_before[0].open);
+        assert!(a_week_before[0].relative);
+        assert_eq!(
+            a_week_before[0].opening,
+            Opening::Height { height: 200_001 }
+        );
+
+        let open = reached_stages(&coins, &[30, 7], now(200_000));
+        assert_eq!(stages(&open[0]), vec![30, 7, 0]);
+        assert_eq!(path_statuses(&coins, &ids, now(200_000))[0].coins_open, 1);
+
+        // A coin confirmed after block 200,000 waits for its own 4,320 blocks.
+        let late = [coin("b:0", 50_000, 250_000, &paths)];
+        let status = &path_statuses(&late, &ids, now(250_010))[0];
+        assert_eq!((status.coins_open, status.coins_waiting), (0, 1));
+        assert_eq!(status.next_opening_height, Some(254_320));
+    }
+
+    #[test]
+    fn a_path_is_watched_when_any_of_its_timelocks_is() {
+        let short = Timelock::RelativeBlocks { blocks: 144 };
+        let absolute = Timelock::AbsoluteHeight { height: 900_000 };
+        assert!(!is_watched_path(&path("short", short)));
+        assert!(is_watched_path(&path_with("both", vec![short, absolute])));
+        assert!(!is_watched_path(&path_with("none", Vec::new())));
     }
 
     #[test]

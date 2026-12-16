@@ -88,6 +88,39 @@ fn vault_descriptor() -> String {
 }
 
 #[tokio::test]
+async fn lists_both_timelocks_of_a_path_that_needs_two() {
+    let (app, _temp_dir, services) = create_test_app().await;
+    // The owner spends any time; a recovery key once a coin is 144 blocks old
+    // and block 900,000 has passed.
+    let descriptor = with_checksum(&format!(
+        "wsh(or_d(pk({}/<0;1>/*),and_v(v:pk({}/<0;1>/*),and_v(v:older(144),after(900000)))))",
+        xpub(1),
+        xpub(2)
+    ));
+    let checksum = services
+        .metadata_db
+        .insert_wallet("Vault", &descriptor, SELF_HOSTED_USER_ID)
+        .await
+        .unwrap();
+    let uri = format!("/api/wallets/{checksum}/spending-paths");
+
+    let (status, body) = call(&app, request_as(SELF_HOSTED_USER_ID, "GET", &uri, None)).await;
+    assert_eq!(status, StatusCode::OK);
+    let paths = body["paths"].as_array().unwrap();
+    assert_eq!(paths.len(), 2);
+    assert_eq!(
+        paths[1]["timelocks"],
+        json!([
+            { "kind": "relative_blocks", "blocks": 144 },
+            { "kind": "absolute_height", "height": 900_000 },
+        ])
+    );
+    // The absolute timelock is watched, so the path gets reminders although
+    // its relative timelock alone would be too short.
+    assert_eq!(paths[1]["reminders"], true);
+}
+
+#[tokio::test]
 async fn lists_spending_paths_of_a_timelocked_wallet() {
     let (app, _temp_dir, services) = create_test_app().await;
     let checksum = services
@@ -107,11 +140,11 @@ async fn lists_spending_paths_of_a_timelocked_wallet() {
     );
     let paths = body["paths"].as_array().unwrap();
     assert_eq!(paths.len(), 2);
-    assert_eq!(paths[0]["timelock"], Value::Null);
+    assert_eq!(paths[0]["timelocks"], json!([]));
     assert_eq!(paths[0]["reminders"], false);
     assert_eq!(
-        paths[1]["timelock"],
-        json!({ "kind": "relative_blocks", "blocks": 4320 })
+        paths[1]["timelocks"],
+        json!([{ "kind": "relative_blocks", "blocks": 4320 }])
     );
     assert_eq!(paths[1]["reminders"], true);
     assert_eq!(paths[1]["min_signatures"], 1);

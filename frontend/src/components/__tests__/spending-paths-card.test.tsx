@@ -31,7 +31,7 @@ const anyTime: SpendingPath = {
   signers: "2-of-3 (73c5da0a, f00dbabe, 0badc0de)",
   fingerprints: ["73c5da0a", "f00dbabe", "0badc0de"],
   min_signatures: 2,
-  timelock: null,
+  timelocks: [],
   reminders: false,
   coins_open: 0,
   coins_waiting: 0,
@@ -45,7 +45,7 @@ const recovery: SpendingPath = {
   signers: "0badc0de",
   fingerprints: ["0badc0de"],
   min_signatures: null,
-  timelock: { kind: "relative_blocks", blocks: 52560 },
+  timelocks: [{ kind: "relative_blocks", blocks: 52560 }],
   reminders: true,
   coins_open: 0,
   coins_waiting: 2,
@@ -107,7 +107,7 @@ describe("SpendingPathsCard", () => {
     mockApi.getSpendingPaths.mockResolvedValue(response({
       paths: [anyTime, {
         ...recovery,
-        timelock: { kind: "absolute_time", unix_time: SEPTEMBER_1_2027 },
+        timelocks: [{ kind: "absolute_time", unix_time: SEPTEMBER_1_2027 }],
         next_opening_height: null,
       }],
     }))
@@ -116,6 +116,24 @@ describe("SpendingPathsCard", () => {
     expect(screen.getByText(/^Opens on Sep 1, 2027 \(/)).toBeInTheDocument()
     expect(screen.queryByText(/restart the countdown/)).not.toBeInTheDocument()
     expect(screen.queryByText(/per block/)).not.toBeInTheDocument()
+  })
+
+  it("shows both timelocks of a path that needs two", async () => {
+    mockApi.getSpendingPaths.mockResolvedValue(response({
+      paths: [anyTime, {
+        ...recovery,
+        timelocks: [
+          { kind: "relative_blocks", blocks: 4320 },
+          { kind: "absolute_height", height: 900000 },
+        ],
+        next_opening_height: 900001,
+      }],
+    }))
+    renderCard()
+    expect(await screen.findByText(/^After about 30 .*\(4,320 blocks\)$/)).toBeInTheDocument()
+    expect(screen.getByText("From block 900,000")).toBeInTheDocument()
+    expect(screen.getByText(/^Opens for the oldest coin around Sep 1, 2027 \(/)).toBeInTheDocument()
+    expect(screen.getByText(/per block/)).toBeInTheDocument()
   })
 
   it("says when coins are not confirmed or not counted yet", async () => {
@@ -133,7 +151,7 @@ describe("SpendingPathsCard", () => {
 
   it("marks short relative timelocks as not covered by reminders", async () => {
     mockApi.getSpendingPaths.mockResolvedValue(response({
-      paths: [anyTime, { ...recovery, timelock: { kind: "relative_blocks", blocks: 144 }, reminders: false }],
+      paths: [anyTime, { ...recovery, timelocks: [{ kind: "relative_blocks", blocks: 144 }], reminders: false }],
     }))
     renderCard()
     expect(await screen.findByText(/^After about 24 .*\(144 blocks\)$/)).toBeInTheDocument()

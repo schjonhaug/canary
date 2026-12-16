@@ -8,7 +8,7 @@ use crate::extractors::{AuthenticatedUser, require_non_demo};
 use crate::handlers::helpers::{verify_wallet_access, verify_wallet_read_access};
 use crate::metadata::{TimelockPathStatus, TimelockReminderSettings, WalletType};
 use crate::models::UpdateTimelockRemindersRequest;
-use crate::sync::is_watched_timelock;
+use crate::sync::is_watched_timelock_path;
 use crate::utils::current_unix_timestamp;
 use crate::wallet::spending_paths::{
     ChainNow, Opening, SpendingPath, SpendingPathError, Timelock, spending_paths,
@@ -39,17 +39,19 @@ pub(crate) struct SpendingPathResponse {
     pub signers: String,
     pub fingerprints: Vec<String>,
     pub min_signatures: Option<usize>,
-    /// `None` for a path usable at any time.
-    pub timelock: Option<Timelock>,
+    /// Every timelock that must pass before this path can spend, a relative
+    /// one first. Empty for a path usable at any time.
+    pub timelocks: Vec<Timelock>,
     /// Whether timelock reminders cover this path.
     pub reminders: bool,
     pub coins_open: usize,
     pub coins_waiting: usize,
     pub coins_unconfirmed: usize,
-    /// First block of the earliest waiting coin's opening, for height locks.
+    /// First block of the earliest waiting coin's opening, when the timelock
+    /// it waits for counts blocks.
     pub next_opening_height: Option<u32>,
-    /// When the earliest waiting coin's path opens: exact for time locks,
-    /// estimated from the latest block for height locks.
+    /// When the earliest waiting coin's path opens: exact when the timelock
+    /// it waits for is a time, estimated from the latest block otherwise.
     pub next_opening_unix: Option<u64>,
 }
 
@@ -131,10 +133,10 @@ fn path_response(
         .and_then(|status| status.next_opening_unix)
         .or_else(|| {
             let height = next_opening_height?;
-            Opening::Height { height }.estimated_unix_time(now?)
+            Some(Opening::Height { height }.estimated_unix_time(now?))
         });
     SpendingPathResponse {
-        reminders: path.timelock.is_some_and(is_watched_timelock),
+        reminders: is_watched_timelock_path(&path),
         coins_open: status.map_or(0, |status| status.coins_open),
         coins_waiting: status.map_or(0, |status| status.coins_waiting),
         coins_unconfirmed: status.map_or(0, |status| status.coins_unconfirmed),
@@ -144,7 +146,7 @@ fn path_response(
         signers: path.signers,
         fingerprints: path.fingerprints,
         min_signatures: path.min_signatures,
-        timelock: path.timelock,
+        timelocks: path.timelocks,
     }
 }
 

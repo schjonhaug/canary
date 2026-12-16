@@ -21,7 +21,7 @@ mod relationships;
 mod timelock_reminders;
 mod transactions;
 
-pub(crate) use timelock_reminders::is_watched as is_watched_timelock;
+pub(crate) use timelock_reminders::is_watched_path as is_watched_timelock_path;
 
 use crate::config::AppConfig;
 use crate::metadata::{MetadataDb, TransactionNotification};

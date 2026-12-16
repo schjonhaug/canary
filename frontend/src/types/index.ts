@@ -183,13 +183,13 @@ export interface SpendingPath {
   signers: string
   fingerprints: string[]
   min_signatures: number | null
-  timelock: Timelock | null // null = usable at any time
+  timelocks: Timelock[] // all must pass, a relative one first; empty = usable at any time
   reminders: boolean // whether timelock reminders cover this path
   coins_open: number
   coins_waiting: number
   coins_unconfirmed: number
   next_opening_height: number | null
-  next_opening_unix: number | null // estimated for block heights
+  next_opening_unix: number | null // estimated when next_opening_height is set
 }
 
 export interface TimelockReminderSettings {
