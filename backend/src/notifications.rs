@@ -90,6 +90,19 @@ pub fn contact_allows_notification(
     }
 }
 
+/// The notification methods a wallet's timelock reminders go to: the enabled
+/// methods of the contacts [`contact_allows_notification`] lets them through
+/// for. Reminder deliveries are tracked for each of them.
+pub fn timelock_reminder_recipients(contacts: &[Contact]) -> Vec<String> {
+    contacts
+        .iter()
+        .filter(|contact| contact.is_active && contact.notify_timelock_reminders)
+        .flat_map(|contact| &contact.notification_methods)
+        .filter(|method| method.is_enabled)
+        .filter_map(|method| method.id.clone())
+        .collect()
+}
+
 pub fn notification_log_type(notification: &TransactionNotification) -> &'static str {
     match notification {
         TransactionNotification::Pending(tx) => {

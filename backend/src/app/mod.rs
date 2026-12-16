@@ -5,7 +5,7 @@
 //! logging) and then hands over to [`run`].
 
 mod demo;
-mod dispatcher;
+pub(crate) mod dispatcher;
 mod logging;
 mod providers;
 mod tasks;

@@ -4,9 +4,13 @@
 --   next to the per-contact transaction toggles.
 -- * wallet_timelock_reminder_settings: per-wallet switch and lead times in
 --   days. A wallet without a row uses the defaults (enabled, 30 and 7 days).
--- * timelock_reminders_sent: one row per coin, spending path and stage
---   (lead time in days, 0 for the opening itself), so a reminder is sent
---   once even across restarts.
+-- * timelock_reminder_deliveries: the reminder outbox. One row per coin,
+--   spending path, stage (lead time in days, 0 for the opening itself) and
+--   recipient, a contact's notification method. A row is written when the
+--   reminder is published and stays pending (delivered_at IS NULL) until a
+--   provider reports the delivery, so a failed send is tried again after
+--   retry_after and a recipient added later still gets the current stage.
+--   Delivery is at least once, and normally once, even across restarts.
 -- * timelock_reminder_notification_logs: delivery audit trail, like
 --   balance_alert_notification_logs.
 -- * wallet_timelock_path_status: coin counts and next opening per timelocked
@@ -26,15 +30,28 @@ CREATE TABLE IF NOT EXISTS wallet_timelock_reminder_settings (
     FOREIGN KEY (wallet_checksum) REFERENCES wallets (checksum) ON DELETE CASCADE
 );
 
-CREATE TABLE IF NOT EXISTS timelock_reminders_sent (
+CREATE TABLE IF NOT EXISTS timelock_reminder_deliveries (
     wallet_checksum TEXT NOT NULL,
     outpoint TEXT NOT NULL,
     path_id TEXT NOT NULL,
     stage_days INTEGER NOT NULL CHECK (stage_days >= 0),
-    sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (wallet_checksum, outpoint, path_id, stage_days),
-    FOREIGN KEY (wallet_checksum) REFERENCES wallets (checksum) ON DELETE CASCADE
+    notification_method_id TEXT NOT NULL,
+    -- The reminder event that last carried this row to the providers.
+    reminder_id TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 1 CHECK (attempts >= 1),
+    -- Unix time from which an undelivered reminder may be tried again.
+    retry_after INTEGER NOT NULL,
+    delivered_at DATETIME,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (wallet_checksum, outpoint, path_id, stage_days, notification_method_id),
+    FOREIGN KEY (wallet_checksum) REFERENCES wallets (checksum) ON DELETE CASCADE,
+    FOREIGN KEY (notification_method_id) REFERENCES contact_notification_methods (id) ON DELETE CASCADE
 );
+
+CREATE INDEX IF NOT EXISTS idx_timelock_reminder_deliveries_reminder
+    ON timelock_reminder_deliveries (reminder_id);
+CREATE INDEX IF NOT EXISTS idx_timelock_reminder_deliveries_method
+    ON timelock_reminder_deliveries (notification_method_id);
 
 CREATE TABLE IF NOT EXISTS timelock_reminder_notification_logs (
     id TEXT PRIMARY KEY,

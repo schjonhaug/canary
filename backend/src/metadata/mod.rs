@@ -25,8 +25,8 @@ pub use status::{
 };
 pub use timelock_reminders::{
     DEFAULT_TIMELOCK_REMINDER_LEAD_DAYS, MAX_TIMELOCK_REMINDER_LEAD_DAYS,
-    MAX_TIMELOCK_REMINDER_LEAD_TIMES, TimelockPathStatus, TimelockReminderKey,
-    TimelockReminderSettings,
+    MAX_TIMELOCK_REMINDER_LEAD_TIMES, TimelockPathStatus, TimelockReminderDelivery,
+    TimelockReminderKey, TimelockReminderSettings,
 };
 pub use types::*;
 pub use user::{NtfyCredentials, PreferenceChanges};

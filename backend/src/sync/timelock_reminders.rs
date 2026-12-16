@@ -6,9 +6,16 @@
 //! Stages are the wallet's lead times in days plus the opening itself. Every
 //! absolute timelock is watched; relative timelocks only from 30 days, so short
 //! routine delays do not cause reminders. A path that needs two timelocks
-//! opens, and is reminded about, when the later one passes. Each coin, path
-//! and stage is reminded at most once, and records go away when the coin is
-//! spent.
+//! opens, and is reminded about, when the later one passes.
+//!
+//! Reminders are tracked for each recipient, a contact's notification method.
+//! Publishing a reminder records it as pending for its recipients; the
+//! dispatcher marks it delivered when a provider reports the delivery. Until
+//! then a later sync publishes it again, with a growing delay between tries,
+//! so a failed send is retried and a contact added later still gets the stage
+//! its wallet is in. Delivery is at least once: a recipient normally gets
+//! each coin, path and stage once, and may get it twice if a delivery is
+//! reported after its retry time. Records go away when the coin is spent.
 //!
 //! Whether a path is open, and how far away its opening is, is measured on
 //! the chain's own clock: block heights, and median time past for time-based
@@ -18,9 +25,10 @@
 use super::{WalletSyncService, current_unix_timestamp_or};
 use crate::electrum::ElectrumClient;
 use crate::metadata::{
-    TimelockPathStatus, TimelockReminderKey, TimelockReminderNotification, TimelockReminderStage,
-    TransactionNotification,
+    TimelockPathStatus, TimelockReminderDelivery, TimelockReminderKey,
+    TimelockReminderNotification, TimelockReminderStage, TransactionNotification,
 };
+use crate::notifications::timelock_reminder_recipients;
 use crate::utils::amount::sats_to_i64;
 use crate::wallet::median_time::{median_time_heights, median_time_past};
 use crate::wallet::spending_paths::{
@@ -86,7 +94,8 @@ pub(crate) struct WatchedCoin<'a> {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ReachedStage {
     /// Every stage reached so far, the most advanced last. All of them are
-    /// recorded together, so a skipped earlier stage never fires later.
+    /// recorded together for a recipient, so a skipped earlier stage never
+    /// fires later.
     pub keys: Vec<TimelockReminderKey>,
     pub outpoint: String,
     pub amount_sats: i64,
@@ -207,6 +216,57 @@ pub(crate) fn reached_stages(
         }
     }
     Ok(reached)
+}
+
+/// The reached stages each recipient is owed at `now_unix`, as indexes into
+/// `reached`: stages whose reminder it never got and is not waiting to be
+/// retried for. Recipients owed the same stages are grouped, so they share
+/// one reminder. Open and waiting coins are kept apart, because a reminder
+/// says either that a path is open or when it opens.
+///
+/// This only groups the work: [`MetadataDb::claim_timelock_reminder`] checks
+/// again, under the write lock, that each recipient is still owed its stages.
+///
+/// [`MetadataDb::claim_timelock_reminder`]: crate::metadata::MetadataDb::claim_timelock_reminder
+fn owed_stages(
+    reached: &[ReachedStage],
+    recipients: &[String],
+    deliveries: &[TimelockReminderDelivery],
+    now_unix: u64,
+) -> BTreeMap<Vec<usize>, Vec<String>> {
+    let recorded: HashMap<(&str, &TimelockReminderKey), &TimelockReminderDelivery> = deliveries
+        .iter()
+        .map(|delivery| {
+            (
+                (delivery.notification_method_id.as_str(), &delivery.key),
+                delivery,
+            )
+        })
+        .collect();
+    let mut owed: BTreeMap<Vec<usize>, Vec<String>> = BTreeMap::new();
+    for method_id in recipients {
+        let due: Vec<usize> = reached
+            .iter()
+            .enumerate()
+            .filter(|(_, stage)| {
+                stage.headline().is_some_and(|key| {
+                    recorded
+                        .get(&(method_id.as_str(), key))
+                        .is_none_or(|delivery| delivery.is_due(now_unix))
+                })
+            })
+            .map(|(index, _)| index)
+            .collect();
+        let (open, waiting): (Vec<usize>, Vec<usize>) = due
+            .into_iter()
+            .partition(|index| reached[*index].opening.is_open());
+        for due in [open, waiting] {
+            if !due.is_empty() {
+                owed.entry(due).or_default().push(method_id.clone());
+            }
+        }
+    }
+    owed
 }
 
 /// One reminder for the wallet covering `due`, announced at the opening
@@ -371,8 +431,9 @@ fn baseline_height(height: u32) -> u32 {
 
 impl WalletSyncService {
     /// Records the coin status of the wallet's timelocked paths, publishes
-    /// its timelock reminder when coins reached a new stage, and forgets
-    /// reminders for spent coins. Returns the reminder.
+    /// the timelock reminders its recipients are owed, and forgets reminders
+    /// for spent coins. Returns the published reminders: one, unless
+    /// recipients are owed different stages or both open and waiting coins.
     ///
     /// Wallets whose timelocks all count blocks need no `electrum` client.
     ///
@@ -386,9 +447,9 @@ impl WalletSyncService {
         wallet: &PersistedWallet<Connection>,
         wallet_checksum: &str,
         electrum: Option<&ElectrumClient>,
-    ) -> Result<Option<TimelockReminderNotification>> {
+    ) -> Result<Vec<TimelockReminderNotification>> {
         let Some(timelocks) = WalletTimelocks::read(wallet) else {
-            return Ok(None);
+            return Ok(Vec::new());
         };
         let heights = timelocks.header_heights();
         let header_times: HashMap<u32, u64> = if heights.is_empty() {
@@ -407,14 +468,14 @@ impl WalletSyncService {
 
     /// [`Self::check_timelock_reminders`] for a wallet already read, with the
     /// header times of [`WalletTimelocks::header_heights`] by height and the
-    /// wall clock, which only dates height-based openings.
+    /// wall clock, which only dates height-based openings and paces retries.
     pub(crate) async fn remind_about_timelocks(
         &self,
         wallet_checksum: &str,
         timelocks: &WalletTimelocks,
         header_times: &HashMap<u32, u64>,
         now_unix: u64,
-    ) -> Result<Option<TimelockReminderNotification>> {
+    ) -> Result<Vec<TimelockReminderNotification>> {
         let tip = timelocks.tip(header_times);
         let coins = timelocks.coins(header_times);
         self.metadata_db
@@ -429,65 +490,75 @@ impl WalletSyncService {
             .get_timelock_reminder_settings(wallet_checksum)
             .await?;
         if !settings.enabled {
-            return Ok(None);
+            return Ok(Vec::new());
         }
-        let sent = self
+        let deliveries = self
             .metadata_db
-            .sent_timelock_reminders(wallet_checksum)
+            .timelock_reminder_deliveries(wallet_checksum)
             .await?;
         let live: HashSet<String> = timelocks
             .unspent
             .iter()
             .map(|output| output.outpoint.to_string())
             .collect();
-        if sent.iter().any(|key| !live.contains(&key.outpoint)) {
+        if deliveries
+            .iter()
+            .any(|delivery| !live.contains(&delivery.key.outpoint))
+        {
             self.metadata_db
-                .prune_timelock_reminders(wallet_checksum, live.into_iter().collect())
+                .prune_timelock_reminder_deliveries(wallet_checksum, live.into_iter().collect())
                 .await?;
         }
 
-        let reached: Vec<ReachedStage> = reached_stages(&coins, &settings.lead_days, tip)?
-            .into_iter()
-            .filter(|stage| stage.headline().is_some_and(|key| !sent.contains(key)))
-            .collect();
-        let to_claim: Vec<TimelockReminderKey> = reached
-            .iter()
-            .flat_map(|stage| {
-                stage
-                    .keys
-                    .iter()
-                    .filter(|key| !sent.contains(*key))
-                    .cloned()
-            })
-            .collect();
-        let claimed: HashSet<TimelockReminderKey> = self
-            .metadata_db
-            .claim_timelock_reminders(wallet_checksum, to_claim)
-            .await?
-            .into_iter()
-            .collect();
-        let due: Vec<&ReachedStage> = reached
-            .iter()
-            .filter(|stage| stage.headline().is_some_and(|key| claimed.contains(key)))
-            .collect();
-
-        let Some(reminder) = build_reminder(wallet_checksum, &due, tip.height, now_unix) else {
-            return Ok(None);
-        };
-        info!(
-            "[{}] Timelock reminder due: {:?} for {} coin(s)",
-            wallet_checksum, reminder.stage, reminder.coin_count
-        );
-        if let Err(e) = self
-            .notification_sender
-            .send(TransactionNotification::TimelockReminder(reminder.clone()))
-        {
-            warn!(
-                "[{}] Failed to send timelock reminder via broadcast: {}",
-                wallet_checksum, e
-            );
+        let reached = reached_stages(&coins, &settings.lead_days, tip)?;
+        if reached.is_empty() {
+            return Ok(Vec::new());
         }
-        Ok(Some(reminder))
+        // With no recipient nothing is recorded, so a contact added later
+        // still gets the stage the wallet is in.
+        let contacts = self
+            .metadata_db
+            .get_contacts_with_notification_methods(wallet_checksum)
+            .await?;
+        let recipients = timelock_reminder_recipients(&contacts);
+
+        let mut reminders = Vec::new();
+        for (due, method_ids) in owed_stages(&reached, &recipients, &deliveries, now_unix) {
+            let due: Vec<&ReachedStage> = due.into_iter().map(|index| &reached[index]).collect();
+            let Some(reminder) = build_reminder(wallet_checksum, &due, tip.height, now_unix) else {
+                continue;
+            };
+            let stages = due.iter().map(|stage| stage.keys.clone()).collect();
+            let claimed = self
+                .metadata_db
+                .claim_timelock_reminder(
+                    wallet_checksum,
+                    &reminder.id,
+                    method_ids,
+                    stages,
+                    now_unix,
+                )
+                .await?;
+            if claimed == 0 {
+                continue;
+            }
+            info!(
+                "[{}] Timelock reminder due: {:?} for {} coin(s), {} recipient(s)",
+                wallet_checksum, reminder.stage, reminder.coin_count, claimed
+            );
+            if let Err(e) = self
+                .notification_sender
+                .send(TransactionNotification::TimelockReminder(reminder.clone()))
+            {
+                warn!(
+                    "[{}] Failed to send timelock reminder via broadcast, it stays pending: {}",
+                    wallet_checksum, e
+                );
+                continue;
+            }
+            reminders.push(reminder);
+        }
+        Ok(reminders)
     }
 }
 
@@ -780,6 +851,91 @@ mod tests {
     }
 
     #[test]
+    fn recipients_owed_the_same_stages_share_a_reminder() {
+        let paths = [path("recovery", Timelock::RelativeBlocks { blocks: 8_640 })];
+        // Both coins are inside the 30-day stage.
+        let coins = [
+            coin("a:0", 50_000, 1_000, &paths),
+            coin("b:1", 20_000, 1_100, &paths),
+        ];
+        let reached = reached(&coins, tip(1_000 + 8_640 - 20 * 144));
+        assert_eq!(reached.len(), 2);
+        let delivery = |method: &str, outpoint: &str, delivered: bool| TimelockReminderDelivery {
+            key: TimelockReminderKey {
+                outpoint: outpoint.to_string(),
+                path_id: "recovery".to_string(),
+                stage_days: 30,
+            },
+            notification_method_id: method.to_string(),
+            retry_after: NOW + 600,
+            delivered,
+        };
+        let recipients = ["new", "got-first", "got-both", "retrying"].map(String::from);
+        let deliveries = [
+            delivery("got-first", "a:0", true),
+            delivery("got-both", "a:0", true),
+            delivery("got-both", "b:1", true),
+            // Tried for both coins, delivered for neither.
+            delivery("retrying", "a:0", false),
+            delivery("retrying", "b:1", false),
+        ];
+
+        // Just after the try: the recipient waiting for its retry is left alone.
+        let owed = owed_stages(&reached, &recipients, &deliveries, NOW);
+        assert_eq!(
+            owed,
+            BTreeMap::from([
+                (vec![0, 1], vec!["new".to_string()]),
+                (vec![1], vec!["got-first".to_string()]),
+            ])
+        );
+
+        // At its retry time it is owed both coins again, like the new one.
+        let owed = owed_stages(&reached, &recipients, &deliveries, NOW + 600);
+        assert_eq!(
+            owed[&vec![0, 1]],
+            vec!["new".to_string(), "retrying".to_string()]
+        );
+
+        // Nobody to tell: nothing is owed.
+        assert!(owed_stages(&reached, &[], &deliveries, NOW).is_empty());
+    }
+
+    #[test]
+    fn open_and_waiting_coins_get_separate_reminders() {
+        let paths = [path("recovery", Timelock::RelativeBlocks { blocks: 8_640 })];
+        let coins = [
+            coin("a:0", 50_000, 1_000, &paths),
+            coin("b:1", 20_000, 1_000 + 20 * 144, &paths),
+        ];
+        // The first coin's path is open, the second's opens in 20 days.
+        let reached = reached(&coins, tip(1_000 + 8_640 - 1));
+        assert!(reached[0].opening.is_open());
+        assert!(!reached[1].opening.is_open());
+
+        // A contact added now is owed both, in two reminders: one says the
+        // path is open for one coin, the other when it opens for the second.
+        let recipients = ["new".to_string()];
+        let owed = owed_stages(&reached, &recipients, &[], NOW);
+        assert_eq!(
+            owed,
+            BTreeMap::from([
+                (vec![0], vec!["new".to_string()]),
+                (vec![1], vec!["new".to_string()]),
+            ])
+        );
+        let open = build_reminder("wallet", &[&reached[0]], 9_639, NOW).unwrap();
+        assert_eq!(open.stage, TimelockReminderStage::Open);
+        assert_eq!((open.coin_count, open.amount_sats), (1, 50_000));
+        let waiting = build_reminder("wallet", &[&reached[1]], 9_639, NOW).unwrap();
+        assert_eq!(
+            waiting.stage,
+            TimelockReminderStage::Before { days_left: 20 }
+        );
+        assert_eq!((waiting.coin_count, waiting.amount_sats), (1, 20_000));
+    }
+
+    #[test]
     fn nothing_due_builds_no_reminder() {
         assert!(build_reminder("wallet", &[], 1, NOW).is_none());
     }
@@ -834,8 +990,18 @@ mod tests {
 
     mod with_wallet {
         use super::super::*;
+        use crate::app::dispatcher::NotificationDispatcher;
         use crate::config::{AppConfig, NetworkConfig, OperatingMode};
-        use crate::metadata::{MetadataDb, TimelockReminderSettings};
+        use crate::metadata::{
+            Contact, Language, MetadataDb, NotificationMethod, ProviderType,
+            TimelockReminderSettings,
+        };
+        use crate::notifications::{
+            NotificationManager, NotificationProvider, NotificationResult, ProviderInfo,
+            notification_methods_for_provider,
+        };
+        use crate::wallet::WalletManager;
+        use async_trait::async_trait;
         use bdk_wallet::Update;
         use bdk_wallet::bitcoin::bip32::{Xpriv, Xpub};
         use bdk_wallet::bitcoin::hashes::Hash;
@@ -846,7 +1012,8 @@ mod tests {
         };
         use bdk_wallet::chain::{BlockId, CheckPoint, ConfirmationBlockTime, TxUpdate};
         use bdk_wallet::{KeychainKind, Wallet};
-        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use std::sync::{Arc, Mutex};
         use tokio::sync::broadcast;
 
         const CONFIRMED_AT: u32 = 100;
@@ -938,8 +1105,65 @@ mod tests {
             times
         }
 
+        /// The webhook of the contact every [`fixture`] wallet starts with.
+        const OWNER_WEBHOOK: &str = "https://hooks.example.invalid/owner";
+
+        /// Stands in for the webhook provider: records the address of every
+        /// delivery, and fails every send while `failing` is set.
+        #[derive(Default)]
+        struct RecordingProvider {
+            failing: AtomicBool,
+            delivered: Mutex<Vec<String>>,
+        }
+
+        #[async_trait]
+        impl NotificationProvider for RecordingProvider {
+            async fn send_notification(
+                &self,
+                _notification: &TransactionNotification,
+                _wallet_name: &str,
+                contacts: &[Contact],
+                _user_language: &Language,
+                _wallet_balance_sats: Option<i64>,
+            ) -> Vec<(NotificationMethod, NotificationResult, String)> {
+                let success = !self.failing.load(Ordering::SeqCst);
+                notification_methods_for_provider(contacts, &ProviderType::Webhook)
+                    .map(|(_, method)| {
+                        if success {
+                            self.delivered
+                                .lock()
+                                .unwrap()
+                                .push(method.notification_target.clone());
+                        }
+                        let result = NotificationResult {
+                            success,
+                            provider_id: None,
+                            error_message: (!success).then(|| "unreachable".to_string()),
+                        };
+                        (method.clone(), result, "message".to_string())
+                    })
+                    .collect()
+            }
+
+            fn provider_info(&self) -> ProviderInfo {
+                ProviderInfo {
+                    name: "recording".to_string(),
+                    display_name: "Recording".to_string(),
+                    config_schema: serde_json::json!({}),
+                }
+            }
+
+            fn name(&self) -> &'static str {
+                "recording"
+            }
+        }
+
+        /// A vault wallet with the sync service that checks its reminders and
+        /// the dispatcher that delivers them, as in the running server.
         struct Fixture {
             service: WalletSyncService,
+            dispatcher: NotificationDispatcher,
+            provider: Arc<RecordingProvider>,
             metadata_db: MetadataDb,
             wallet: PersistedWallet<Connection>,
             checksum: String,
@@ -953,11 +1177,54 @@ mod tests {
                 &self,
                 header_times: &HashMap<u32, u64>,
                 now_unix: u64,
-            ) -> Result<Option<TimelockReminderNotification>> {
+            ) -> Result<Vec<TimelockReminderNotification>> {
                 let timelocks = WalletTimelocks::read(&self.wallet).expect("timelocked wallet");
                 self.service
                     .remind_about_timelocks(&self.checksum, &timelocks, header_times, now_unix)
                     .await
+            }
+
+            /// Adds a contact with one webhook and returns the webhook's address.
+            async fn add_contact(&self, name: &str) -> String {
+                let webhook = format!("https://hooks.example.invalid/{}", name.to_lowercase());
+                self.metadata_db
+                    .insert_contact_with_notification_methods(
+                        &self.checksum,
+                        name,
+                        vec![(ProviderType::Webhook, webhook.clone())],
+                    )
+                    .await
+                    .unwrap();
+                webhook
+            }
+
+            /// Hands every published reminder to the dispatcher and returns
+            /// their ids.
+            async fn dispatch_published(&mut self) -> Vec<String> {
+                let mut ids = Vec::new();
+                while let Ok(event) = self.events.try_recv() {
+                    self.dispatcher.dispatch(&event).await;
+                    if let TransactionNotification::TimelockReminder(reminder) = event {
+                        ids.push(reminder.id);
+                    }
+                }
+                ids
+            }
+
+            /// The addresses reminders were delivered to since the last call.
+            fn delivered(&self) -> Vec<String> {
+                std::mem::take(&mut *self.provider.delivered.lock().unwrap())
+            }
+
+            /// Rows of the delivery log with the given status.
+            fn logged(&self, status: &str) -> i64 {
+                let conn = self.metadata_db.pool.get().unwrap();
+                conn.query_row(
+                    "SELECT COUNT(*) FROM timelock_reminder_notification_logs WHERE status = ?1",
+                    [status],
+                    |row| row.get(0),
+                )
+                .unwrap()
             }
 
             async fn recovery_path_status(&self) -> TimelockPathStatus {
@@ -972,13 +1239,27 @@ mod tests {
             }
         }
 
+        /// The one reminder a check published.
+        fn only(mut reminders: Vec<TimelockReminderNotification>) -> TimelockReminderNotification {
+            assert_eq!(reminders.len(), 1, "expected one reminder: {reminders:?}");
+            reminders.remove(0)
+        }
+
         /// A vault whose recovery path opens `DELAY` blocks after a coin
-        /// confirms, holding one coin.
+        /// confirms, holding one coin, with one contact.
         async fn fixture() -> Fixture {
             fixture_with(&format!("older({DELAY})")).await
         }
 
+        /// A vault with the given timelock on its recovery path, holding one
+        /// coin, with one contact.
         async fn fixture_with(timelock: &str) -> Fixture {
+            let fixture = fixture_without_contacts(timelock).await;
+            assert_eq!(fixture.add_contact("Owner").await, OWNER_WEBHOOK);
+            fixture
+        }
+
+        async fn fixture_without_contacts(timelock: &str) -> Fixture {
             let directory = tempfile::tempdir().unwrap();
             let config = AppConfig::new_for_test(
                 NetworkConfig::Regtest,
@@ -989,16 +1270,28 @@ mod tests {
                 None,
                 None,
             );
-            let db_path = directory.path().join("metadata.sqlite");
-            let metadata_db = MetadataDb::new(db_path.to_str().unwrap(), &config)
-                .await
-                .unwrap();
+            let (sender, events) = broadcast::channel(8);
+            let wallet_manager = Arc::new(
+                WalletManager::new(
+                    sender.clone(),
+                    directory.path().join("wallets"),
+                    directory.path().join("metadata.sqlite").to_str().unwrap(),
+                    Network::Regtest,
+                    "tcp://127.0.0.1:1",
+                    &config,
+                )
+                .await,
+            );
+            let metadata_db = wallet_manager.metadata_db.clone();
             let checksum = metadata_db
                 .insert_wallet("Vault", &vault_descriptor(timelock, 0), "foss-user")
                 .await
                 .unwrap();
-            let (sender, events) = broadcast::channel(8);
-            let service = WalletSyncService::new(metadata_db.clone(), sender, config);
+            let service = WalletSyncService::new(metadata_db.clone(), sender, config.clone());
+            let provider = Arc::new(RecordingProvider::default());
+            let mut manager = NotificationManager::new();
+            manager.register_provider(provider.clone());
+            let dispatcher = NotificationDispatcher::new(Arc::new(manager), wallet_manager, config);
 
             let mut conn = Connection::open_in_memory().unwrap();
             let mut wallet =
@@ -1009,6 +1302,8 @@ mod tests {
             receive_coin(&mut wallet);
             Fixture {
                 service,
+                dispatcher,
+                provider,
                 metadata_db,
                 wallet,
                 checksum,
@@ -1030,16 +1325,17 @@ mod tests {
                 .check_timelock_reminders(&fixture.wallet, &fixture.checksum, None)
                 .await
                 .unwrap();
-            assert!(early.is_none());
+            assert!(early.is_empty());
 
             // 7 days before: one reminder, which also covers the 30-day stage.
             set_tip(&mut fixture.wallet, opens_at - 1 - 7 * 144);
-            let reminder = fixture
-                .service
-                .check_timelock_reminders(&fixture.wallet, &fixture.checksum, None)
-                .await
-                .unwrap()
-                .expect("a reminder 7 days before the opening");
+            let reminder = only(
+                fixture
+                    .service
+                    .check_timelock_reminders(&fixture.wallet, &fixture.checksum, None)
+                    .await
+                    .unwrap(),
+            );
             assert_eq!(
                 reminder.stage,
                 TimelockReminderStage::Before { days_left: 7 }
@@ -1051,12 +1347,8 @@ mod tests {
             let status = fixture.recovery_path_status().await;
             assert_eq!(status.coins_waiting, 1);
             assert_eq!(status.next_opening_height, Some(opens_at));
-            let TransactionNotification::TimelockReminder(published) =
-                fixture.events.try_recv().unwrap()
-            else {
-                panic!("expected a timelock reminder");
-            };
-            assert_eq!(published.id, reminder.id);
+            assert_eq!(fixture.dispatch_published().await, vec![reminder.id]);
+            assert_eq!(fixture.delivered(), vec![OWNER_WEBHOOK]);
 
             // The next sync sends nothing new.
             let again = fixture
@@ -1064,18 +1356,143 @@ mod tests {
                 .check_timelock_reminders(&fixture.wallet, &fixture.checksum, None)
                 .await
                 .unwrap();
-            assert!(again.is_none());
+            assert!(again.is_empty());
             assert!(fixture.events.try_recv().is_err());
 
             // The opening gets its own reminder.
             set_tip(&mut fixture.wallet, opens_at - 1);
-            let open = fixture
-                .service
-                .check_timelock_reminders(&fixture.wallet, &fixture.checksum, None)
-                .await
-                .unwrap()
-                .expect("a reminder at the opening");
+            let open = only(
+                fixture
+                    .service
+                    .check_timelock_reminders(&fixture.wallet, &fixture.checksum, None)
+                    .await
+                    .unwrap(),
+            );
             assert_eq!(open.stage, TimelockReminderStage::Open);
+            fixture.dispatch_published().await;
+            assert_eq!(fixture.delivered(), vec![OWNER_WEBHOOK]);
+        }
+
+        #[tokio::test]
+        async fn a_reminder_is_published_again_until_a_provider_delivers_it() {
+            let mut fixture = fixture().await;
+            set_tip(&mut fixture.wallet, CONFIRMED_AT + DELAY - 1);
+            let no_block_times = HashMap::new();
+            let now = 1_800_000_000;
+
+            // The first reminder never reaches the dispatcher, as when the
+            // server stops right after the sync.
+            let lost = only(fixture.remind(&no_block_times, now).await.unwrap());
+            assert_eq!(lost.stage, TimelockReminderStage::Open);
+            assert!(fixture.events.try_recv().is_ok());
+
+            // It is not published again within ten minutes.
+            let soon = fixture.remind(&no_block_times, now + 599).await.unwrap();
+            assert!(soon.is_empty());
+
+            // The second try reaches the provider, which is down.
+            fixture.provider.failing.store(true, Ordering::SeqCst);
+            let failed = only(fixture.remind(&no_block_times, now + 600).await.unwrap());
+            assert_eq!(failed.stage, TimelockReminderStage::Open);
+            assert_ne!(failed.id, lost.id);
+            assert_eq!(fixture.dispatch_published().await, vec![failed.id]);
+            assert!(fixture.delivered().is_empty());
+            assert_eq!((fixture.logged("failed"), fixture.logged("sent")), (1, 0));
+
+            // The wait doubles after each try.
+            let waiting = fixture
+                .remind(&no_block_times, now + 600 + 1_199)
+                .await
+                .unwrap();
+            assert!(waiting.is_empty());
+
+            // The provider is back: the third try is delivered.
+            fixture.provider.failing.store(false, Ordering::SeqCst);
+            let sent = only(
+                fixture
+                    .remind(&no_block_times, now + 600 + 1_200)
+                    .await
+                    .unwrap(),
+            );
+            assert_eq!(sent.stage, TimelockReminderStage::Open);
+            fixture.dispatch_published().await;
+            assert_eq!(fixture.delivered(), vec![OWNER_WEBHOOK]);
+            assert_eq!((fixture.logged("failed"), fixture.logged("sent")), (1, 1));
+
+            // Delivered once, it is not sent again.
+            let later = fixture
+                .remind(&no_block_times, now + 30 * DAY_SECS)
+                .await
+                .unwrap();
+            assert!(later.is_empty());
+            assert!(fixture.events.try_recv().is_err());
+        }
+
+        #[tokio::test]
+        async fn contacts_added_after_the_first_sync_get_the_stage_the_wallet_is_in() {
+            // A wallet imported with its recovery path already open, before
+            // any contact is set up.
+            let mut fixture = fixture_without_contacts(&format!("older({DELAY})")).await;
+            set_tip(&mut fixture.wallet, CONFIRMED_AT + DELAY - 1);
+            let no_block_times = HashMap::new();
+            let now = 1_800_000_000;
+
+            let first_sync = fixture.remind(&no_block_times, now).await.unwrap();
+            assert!(first_sync.is_empty());
+            assert!(fixture.events.try_recv().is_err());
+            assert_eq!(fixture.recovery_path_status().await.coins_open, 1);
+            let recorded = fixture
+                .metadata_db
+                .timelock_reminder_deliveries(&fixture.checksum)
+                .await
+                .unwrap();
+            assert!(
+                recorded.is_empty(),
+                "nothing is used up without a recipient"
+            );
+
+            // The first contact is told that the path is open.
+            let owner = fixture.add_contact("Owner").await;
+            let open = only(fixture.remind(&no_block_times, now + 60).await.unwrap());
+            assert_eq!(open.stage, TimelockReminderStage::Open);
+            fixture.dispatch_published().await;
+            assert_eq!(fixture.delivered(), vec![owner]);
+
+            // A contact added later is told too, and the first one only once.
+            let heir = fixture.add_contact("Heir").await;
+            let open = only(fixture.remind(&no_block_times, now + 120).await.unwrap());
+            assert_eq!(open.stage, TimelockReminderStage::Open);
+            fixture.dispatch_published().await;
+            assert_eq!(fixture.delivered(), vec![heir]);
+
+            let later = fixture
+                .remind(&no_block_times, now + 30 * DAY_SECS)
+                .await
+                .unwrap();
+            assert!(later.is_empty());
+        }
+
+        #[tokio::test]
+        async fn a_contact_who_turned_reminders_off_is_owed_nothing_until_they_are_back_on() {
+            let mut fixture = fixture().await;
+            set_tip(&mut fixture.wallet, CONFIRMED_AT + DELAY - 1);
+            let no_block_times = HashMap::new();
+            let now = 1_800_000_000;
+            let set_reminders = |on: bool| {
+                let conn = fixture.metadata_db.pool.get().unwrap();
+                conn.execute("UPDATE contacts SET notify_timelock_reminders = ?1", [on])
+                    .unwrap();
+            };
+
+            set_reminders(false);
+            let off = fixture.remind(&no_block_times, now).await.unwrap();
+            assert!(off.is_empty());
+
+            set_reminders(true);
+            let on = only(fixture.remind(&no_block_times, now + 60).await.unwrap());
+            assert_eq!(on.stage, TimelockReminderStage::Open);
+            fixture.dispatch_published().await;
+            assert_eq!(fixture.delivered(), vec![OWNER_WEBHOOK]);
         }
 
         #[tokio::test]
@@ -1099,7 +1516,7 @@ mod tests {
                 .check_timelock_reminders(&fixture.wallet, &fixture.checksum, None)
                 .await
                 .unwrap();
-            assert!(reminder.is_none());
+            assert!(reminder.is_empty());
             assert!(fixture.events.try_recv().is_err());
         }
 
@@ -1149,11 +1566,12 @@ mod tests {
 
             // One second short on the chain's clock. The tip's own header
             // time and the wall clock are both well past the opening.
-            let early = fixture
-                .remind(&times(opens_at - 1, opens_at + 3_000), opens_at + 86_400)
-                .await
-                .unwrap()
-                .expect("a reminder before the opening");
+            let early = only(
+                fixture
+                    .remind(&times(opens_at - 1, opens_at + 3_000), opens_at + 86_400)
+                    .await
+                    .unwrap(),
+            );
             assert_eq!(early.stage, TimelockReminderStage::Before { days_left: 1 });
             assert_eq!(early.opens_at_unix, opens_at);
             assert_eq!(early.opens_at_height, None);
@@ -1164,11 +1582,12 @@ mod tests {
             // The chain's clock reaches the opening while the wall clock is
             // ten days behind. Counting from the coin's own header time would
             // still leave an hour to go.
-            let open = fixture
-                .remind(&times(opens_at, opens_at + 3_000), opens_at - 864_000)
-                .await
-                .unwrap()
-                .expect("a reminder at the opening");
+            let open = only(
+                fixture
+                    .remind(&times(opens_at, opens_at + 3_000), opens_at - 864_000)
+                    .await
+                    .unwrap(),
+            );
             assert_eq!(open.stage, TimelockReminderStage::Open);
             let status = fixture.recovery_path_status().await;
             assert_eq!((status.coins_open, status.coins_waiting), (1, 0));
@@ -1184,21 +1603,18 @@ mod tests {
             // The tip's header time and the wall clock are past the lock
             // time, the median time past is exactly at it: not open yet.
             let at_lock_time = header_times(tip, lock_time, lock_time + 3_000);
-            let early = fixture
-                .remind(&at_lock_time, lock_time + 86_400)
-                .await
-                .unwrap()
-                .expect("a reminder before the opening");
+            let early = only(
+                fixture
+                    .remind(&at_lock_time, lock_time + 86_400)
+                    .await
+                    .unwrap(),
+            );
             assert_eq!(early.stage, TimelockReminderStage::Before { days_left: 1 });
             assert!(!early.relative);
             assert_eq!(fixture.recovery_path_status().await.coins_open, 0);
 
             let above = header_times(tip, lock_time + 1, lock_time + 3_000);
-            let open = fixture
-                .remind(&above, lock_time - 864_000)
-                .await
-                .unwrap()
-                .expect("a reminder at the opening");
+            let open = only(fixture.remind(&above, lock_time - 864_000).await.unwrap());
             assert_eq!(open.stage, TimelockReminderStage::Open);
             assert_eq!(fixture.recovery_path_status().await.coins_open, 1);
         }

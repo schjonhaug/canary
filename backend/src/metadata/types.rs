@@ -435,7 +435,8 @@ pub enum TimelockReminderStage {
 }
 
 /// One wallet's timelock reminder: a single message covering every coin whose
-/// timelocked spending path reached a new reminder stage in the same sync.
+/// timelocked spending path reached a reminder stage that its recipients have
+/// not been told about yet.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct TimelockReminderNotification {
     /// `UUIDv4` identifying this reminder in the delivery log.

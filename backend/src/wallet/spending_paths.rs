@@ -554,15 +554,19 @@ impl Opening {
     }
 
     /// A date to show for the opening. A block height is estimated from the
-    /// wall clock at one block every [`AVERAGE_BLOCK_SECS`] after
-    /// `tip_height`; a median time is shown as it is. This estimate never
-    /// decides whether a path is open.
+    /// wall clock at one block every [`AVERAGE_BLOCK_SECS`], counting forward
+    /// from the block after `tip_height`, or back from it for a height the
+    /// chain has already passed; a median time is shown as it is. This
+    /// estimate never decides whether a path is open.
     pub(crate) fn estimated_unix_time(self, tip_height: u32, now_unix: u64) -> u64 {
         match self {
             Opening::Height { height } => {
                 let next_height = tip_height.saturating_add(1);
                 let blocks_left = u64::from(height.saturating_sub(next_height));
-                now_unix.saturating_add(blocks_left * AVERAGE_BLOCK_SECS)
+                let blocks_ago = u64::from(next_height.saturating_sub(height));
+                now_unix
+                    .saturating_add(blocks_left * AVERAGE_BLOCK_SECS)
+                    .saturating_sub(blocks_ago * AVERAGE_BLOCK_SECS)
             }
             Opening::MedianTime { unix_time } => unix_time,
         }
@@ -1030,6 +1034,11 @@ mod tests {
         assert_eq!(
             opening.estimated_unix_time(800_143, 1_700_000_000),
             1_700_000_000
+        );
+        // A height the chain passed 144 blocks ago is dated about a day back.
+        assert_eq!(
+            opening.estimated_unix_time(800_143 + 144, 1_700_000_000),
+            1_700_000_000 - 86_400
         );
     }
 

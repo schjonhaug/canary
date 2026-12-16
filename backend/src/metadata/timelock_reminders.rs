@@ -1,11 +1,25 @@
-//! Timelock reminder state: per-wallet settings, the reminders already sent
-//! (one row per coin, spending path and stage) and their delivery log.
+//! Timelock reminder state: per-wallet settings, the reminder outbox (one
+//! row per coin, spending path, stage and recipient, pending until a provider
+//! reports the delivery) and the delivery log.
 
 use crate::metadata::pool::MetadataDb;
 use crate::metadata::types::NotificationLogParams;
 use anyhow::{Context, Result};
 use bdk_wallet::rusqlite::{OptionalExtension, TransactionBehavior, params};
 use std::collections::HashSet;
+
+/// Delay before a reminder that was not delivered is tried again.
+const REMINDER_RETRY_BASE_SECS: u64 = 600;
+
+/// Longest delay between two tries of the same reminder.
+const REMINDER_RETRY_MAX_SECS: u64 = 86_400;
+
+/// Seconds to wait after try number `attempts` before the next one: 10
+/// minutes, doubling with every try, up to a day.
+fn retry_delay_secs(attempts: u32) -> u64 {
+    let doublings = attempts.saturating_sub(1).min(16);
+    (REMINDER_RETRY_BASE_SECS << doublings).min(REMINDER_RETRY_MAX_SECS)
+}
 
 /// Lead times, in days, used when a wallet has no saved settings.
 pub const DEFAULT_TIMELOCK_REMINDER_LEAD_DAYS: [u16; 2] = [30, 7];
@@ -82,6 +96,25 @@ pub struct TimelockReminderKey {
     pub outpoint: String,
     pub path_id: String,
     pub stage_days: u16,
+}
+
+/// Where the reminder for one coin, path and stage stands for one recipient,
+/// a contact's notification method.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TimelockReminderDelivery {
+    pub key: TimelockReminderKey,
+    pub notification_method_id: String,
+    /// Unix time from which an undelivered reminder may be tried again.
+    pub retry_after: u64,
+    /// Whether a provider reported the delivery.
+    pub delivered: bool,
+}
+
+impl TimelockReminderDelivery {
+    /// Whether the reminder is still owed and may be tried at `now_unix`.
+    pub fn is_due(&self, now_unix: u64) -> bool {
+        !self.delivered && self.retry_after <= now_unix
+    }
 }
 
 impl MetadataDb {
@@ -193,64 +226,133 @@ impl MetadataDb {
         .await
     }
 
-    /// The reminders already recorded as sent for the wallet. Read-only, so a
-    /// sync with nothing new to record takes no write lock.
-    pub async fn sent_timelock_reminders(
+    /// Every recorded reminder delivery of the wallet, pending or done.
+    /// Read-only, so a sync with nothing new to record takes no write lock.
+    pub async fn timelock_reminder_deliveries(
         &self,
         wallet_checksum: &str,
-    ) -> Result<HashSet<TimelockReminderKey>> {
+    ) -> Result<Vec<TimelockReminderDelivery>> {
         let wallet_checksum = wallet_checksum.to_string();
         self.with_conn(move |conn| {
             let mut select = conn.prepare(
-                "SELECT outpoint, path_id, stage_days FROM timelock_reminders_sent
+                "SELECT outpoint, path_id, stage_days, notification_method_id, retry_after,
+                        delivered_at IS NOT NULL
+                 FROM timelock_reminder_deliveries
                  WHERE wallet_checksum = ?1",
             )?;
-            let keys = select
+            let deliveries = select
                 .query_map(params![wallet_checksum], |row| {
-                    Ok(TimelockReminderKey {
-                        outpoint: row.get(0)?,
-                        path_id: row.get(1)?,
-                        stage_days: row.get(2)?,
+                    Ok(TimelockReminderDelivery {
+                        key: TimelockReminderKey {
+                            outpoint: row.get(0)?,
+                            path_id: row.get(1)?,
+                            stage_days: row.get(2)?,
+                        },
+                        notification_method_id: row.get(3)?,
+                        retry_after: row.get(4)?,
+                        delivered: row.get(5)?,
                     })
                 })?
                 .collect::<Result<_, _>>()?;
-            Ok(keys)
+            Ok(deliveries)
         })
         .await
     }
 
-    /// Records `reminders` as sent and returns the ones that were not recorded
-    /// before, in one transaction. Only the returned reminders may be
-    /// delivered, so a reminder is sent at most once even if two syncs race or
-    /// the process restarts.
-    pub async fn claim_timelock_reminders(
+    /// Records that reminder `reminder_id` is about to be published for
+    /// `notification_method_ids`, and returns how many of them it was
+    /// recorded for. Only those are sent the reminder.
+    ///
+    /// `stages` holds, for each coin and path the reminder covers, the keys
+    /// of every stage reached so far with the announced one last. A
+    /// recipient is recorded only when each announced stage is new to it or
+    /// still undelivered with its retry time reached at `now_unix`, so two
+    /// syncs that race cannot both send. Rows stay pending, with the next
+    /// retry time, until [`Self::mark_timelock_reminder_delivered`].
+    pub async fn claim_timelock_reminder(
         &self,
         wallet_checksum: &str,
-        reminders: Vec<TimelockReminderKey>,
-    ) -> Result<Vec<TimelockReminderKey>> {
-        if reminders.is_empty() {
-            return Ok(Vec::new());
-        }
+        reminder_id: &str,
+        notification_method_ids: Vec<String>,
+        stages: Vec<Vec<TimelockReminderKey>>,
+        now_unix: u64,
+    ) -> Result<usize> {
         let wallet_checksum = wallet_checksum.to_string();
+        let reminder_id = reminder_id.to_string();
         self.with_conn(move |conn| {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-            let mut claimed = Vec::new();
+            let mut claimed = 0;
             {
-                let mut insert = tx.prepare(
-                    "INSERT OR IGNORE INTO timelock_reminders_sent
-                         (wallet_checksum, outpoint, path_id, stage_days)
-                     VALUES (?1, ?2, ?3, ?4)",
+                let mut select = tx.prepare(
+                    "SELECT attempts, retry_after, delivered_at IS NOT NULL
+                     FROM timelock_reminder_deliveries
+                     WHERE wallet_checksum = ?1 AND outpoint = ?2 AND path_id = ?3
+                       AND stage_days = ?4 AND notification_method_id = ?5",
                 )?;
-                for reminder in reminders {
-                    let inserted = insert.execute(params![
-                        wallet_checksum,
-                        reminder.outpoint,
-                        reminder.path_id,
-                        reminder.stage_days
-                    ])?;
-                    if inserted == 1 {
-                        claimed.push(reminder);
+                let mut upsert = tx.prepare(
+                    "INSERT INTO timelock_reminder_deliveries
+                         (wallet_checksum, outpoint, path_id, stage_days,
+                          notification_method_id, reminder_id, attempts, retry_after)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+                     ON CONFLICT (wallet_checksum, outpoint, path_id, stage_days,
+                                  notification_method_id)
+                     DO UPDATE SET
+                         reminder_id = excluded.reminder_id,
+                         attempts = excluded.attempts,
+                         retry_after = excluded.retry_after
+                     WHERE delivered_at IS NULL",
+                )?;
+                for method_id in &notification_method_ids {
+                    // Each stage with its try number, unless a stage the
+                    // reminder announces is delivered or waiting for its retry.
+                    let mut tries: Vec<(&[TimelockReminderKey], u32)> = Vec::new();
+                    let mut owed = true;
+                    for keys in &stages {
+                        let Some(announced) = keys.last() else {
+                            continue;
+                        };
+                        let stored: Option<(u32, u64, bool)> = select
+                            .query_row(
+                                params![
+                                    wallet_checksum,
+                                    announced.outpoint,
+                                    announced.path_id,
+                                    announced.stage_days,
+                                    method_id
+                                ],
+                                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                            )
+                            .optional()?;
+                        match stored {
+                            None => tries.push((keys, 1)),
+                            Some((attempts, retry_after, false)) if retry_after <= now_unix => {
+                                tries.push((keys, attempts.saturating_add(1)));
+                            }
+                            Some(_) => {
+                                owed = false;
+                                break;
+                            }
+                        }
                     }
+                    if !owed || tries.is_empty() {
+                        continue;
+                    }
+                    for (keys, attempt) in tries {
+                        let retry_after = now_unix.saturating_add(retry_delay_secs(attempt));
+                        for key in keys {
+                            upsert.execute(params![
+                                wallet_checksum,
+                                key.outpoint,
+                                key.path_id,
+                                key.stage_days,
+                                method_id,
+                                reminder_id,
+                                attempt,
+                                retry_after
+                            ])?;
+                        }
+                    }
+                    claimed += 1;
                 }
             }
             tx.commit()?;
@@ -259,9 +361,52 @@ impl MetadataDb {
         .await
     }
 
-    /// Forgets sent reminders for coins that are no longer in `live_outpoints`,
-    /// so the table only tracks unspent coins. Returns how many rows went.
-    pub async fn prune_timelock_reminders(
+    /// The notification methods reminder `reminder_id` is still owed to.
+    pub async fn pending_timelock_reminder_methods(
+        &self,
+        reminder_id: &str,
+    ) -> Result<HashSet<String>> {
+        let reminder_id = reminder_id.to_string();
+        self.with_conn(move |conn| {
+            let mut select = conn.prepare(
+                "SELECT DISTINCT notification_method_id FROM timelock_reminder_deliveries
+                 WHERE reminder_id = ?1 AND delivered_at IS NULL",
+            )?;
+            let methods = select
+                .query_map(params![reminder_id], |row| row.get(0))?
+                .collect::<Result<_, _>>()?;
+            Ok(methods)
+        })
+        .await
+    }
+
+    /// Records that a provider delivered reminder `reminder_id` to a
+    /// notification method, so it is not sent to that method again. Returns
+    /// how many stages this completed: none when the reminder was published
+    /// again in the meantime, in which case the newer one is delivered too.
+    pub async fn mark_timelock_reminder_delivered(
+        &self,
+        reminder_id: &str,
+        notification_method_id: &str,
+    ) -> Result<usize> {
+        let reminder_id = reminder_id.to_string();
+        let notification_method_id = notification_method_id.to_string();
+        self.with_conn(move |conn| {
+            let completed = conn.execute(
+                "UPDATE timelock_reminder_deliveries SET delivered_at = CURRENT_TIMESTAMP
+                 WHERE reminder_id = ?1 AND notification_method_id = ?2
+                   AND delivered_at IS NULL",
+                params![reminder_id, notification_method_id],
+            )?;
+            Ok(completed)
+        })
+        .await
+    }
+
+    /// Forgets reminder deliveries for coins that are no longer in
+    /// `live_outpoints`, so the table only tracks unspent coins. Returns how
+    /// many rows went.
+    pub async fn prune_timelock_reminder_deliveries(
         &self,
         wallet_checksum: &str,
         live_outpoints: Vec<String>,
@@ -271,7 +416,8 @@ impl MetadataDb {
             let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let stored: Vec<String> = {
                 let mut select = tx.prepare(
-                    "SELECT DISTINCT outpoint FROM timelock_reminders_sent WHERE wallet_checksum = ?1",
+                    "SELECT DISTINCT outpoint FROM timelock_reminder_deliveries
+                     WHERE wallet_checksum = ?1",
                 )?;
                 select
                     .query_map(params![wallet_checksum], |row| row.get(0))?
@@ -281,7 +427,8 @@ impl MetadataDb {
             let mut removed = 0;
             for outpoint in stored.iter().filter(|outpoint| !live.contains(*outpoint)) {
                 removed += tx.execute(
-                    "DELETE FROM timelock_reminders_sent WHERE wallet_checksum = ?1 AND outpoint = ?2",
+                    "DELETE FROM timelock_reminder_deliveries
+                     WHERE wallet_checksum = ?1 AND outpoint = ?2",
                     params![wallet_checksum, outpoint],
                 )?;
             }
@@ -369,6 +516,7 @@ impl MetadataDb {
 mod tests {
     use super::*;
     use crate::config::{AppConfig, NetworkConfig, OperatingMode};
+    use crate::metadata::ProviderType;
 
     async fn test_db(directory: &tempfile::TempDir) -> MetadataDb {
         let config = AppConfig::new_for_test(
@@ -444,42 +592,217 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn each_reminder_is_claimed_once_and_pruned_with_its_coin() {
-        let directory = tempfile::tempdir().unwrap();
-        let db = test_db(&directory).await;
+    /// A wallet with one contact that has two notification methods.
+    async fn wallet_with_two_methods(db: &MetadataDb) -> (String, Vec<String>) {
         let wallet = db
             .insert_wallet("Vault", "descriptor-vault", "foss-user")
             .await
             .unwrap();
-
-        let first = db
-            .claim_timelock_reminders(&wallet, vec![reminder("a:0", 30), reminder("b:1", 30)])
+        let contact_id = db
+            .insert_contact_with_notification_methods(
+                &wallet,
+                "Owner",
+                vec![
+                    (
+                        ProviderType::Webhook,
+                        "https://hooks.example.invalid/first".to_string(),
+                    ),
+                    (
+                        ProviderType::Webhook,
+                        "https://hooks.example.invalid/second".to_string(),
+                    ),
+                ],
+            )
             .await
             .unwrap();
-        assert_eq!(first.len(), 2);
+        let contact = db
+            .get_single_contact_with_methods(&contact_id, &wallet)
+            .await
+            .unwrap()
+            .unwrap();
+        let methods = contact
+            .notification_methods
+            .into_iter()
+            .filter_map(|method| method.id)
+            .collect();
+        (wallet, methods)
+    }
 
-        let again = db
-            .claim_timelock_reminders(&wallet, vec![reminder("a:0", 30), reminder("a:0", 7)])
+    #[test]
+    fn retries_wait_longer_each_time_up_to_a_day() {
+        assert_eq!(retry_delay_secs(1), 600);
+        assert_eq!(retry_delay_secs(2), 1_200);
+        assert_eq!(retry_delay_secs(3), 2_400);
+        assert_eq!(retry_delay_secs(8), 76_800);
+        assert_eq!(retry_delay_secs(9), 86_400);
+        assert_eq!(retry_delay_secs(u32::MAX), 86_400);
+    }
+
+    #[tokio::test]
+    async fn a_claimed_reminder_stays_pending_until_it_is_delivered() {
+        let directory = tempfile::tempdir().unwrap();
+        let db = test_db(&directory).await;
+        let (wallet, methods) = wallet_with_two_methods(&db).await;
+        let now = 1_800_000_000;
+        // Seven days before: the 30-day stage is recorded with it.
+        let stages = vec![vec![reminder("a:0", 30), reminder("a:0", 7)]];
+
+        let claimed = db
+            .claim_timelock_reminder(&wallet, "first", methods.clone(), stages.clone(), now)
             .await
             .unwrap();
-        assert_eq!(again, vec![reminder("a:0", 7)]);
-        let sent = db.sent_timelock_reminders(&wallet).await.unwrap();
+        assert_eq!(claimed, 2);
         assert_eq!(
-            sent,
-            HashSet::from([reminder("a:0", 30), reminder("a:0", 7), reminder("b:1", 30)])
+            db.pending_timelock_reminder_methods("first").await.unwrap(),
+            methods.iter().cloned().collect::<HashSet<_>>()
         );
 
+        // Claimed a moment ago: a second sync must not send it again.
+        let raced = db
+            .claim_timelock_reminder(&wallet, "raced", methods.clone(), stages.clone(), now + 599)
+            .await
+            .unwrap();
+        assert_eq!(raced, 0);
+
+        // One recipient got it. Ten minutes on, only the other is tried again.
+        let completed = db
+            .mark_timelock_reminder_delivered("first", &methods[0])
+            .await
+            .unwrap();
+        assert_eq!(completed, 2);
+        let retried = db
+            .claim_timelock_reminder(
+                &wallet,
+                "second",
+                methods.clone(),
+                stages.clone(),
+                now + 600,
+            )
+            .await
+            .unwrap();
+        assert_eq!(retried, 1);
+        assert_eq!(
+            db.pending_timelock_reminder_methods("second")
+                .await
+                .unwrap(),
+            HashSet::from([methods[1].clone()])
+        );
+        assert!(
+            db.pending_timelock_reminder_methods("first")
+                .await
+                .unwrap()
+                .is_empty()
+        );
+
+        // The second try waits twice as long as the first.
+        let deliveries = db.timelock_reminder_deliveries(&wallet).await.unwrap();
+        assert_eq!(deliveries.len(), 4);
+        for delivery in &deliveries {
+            if delivery.notification_method_id == methods[0] {
+                assert!(delivery.delivered);
+                assert!(!delivery.is_due(u64::MAX));
+            } else {
+                assert_eq!(delivery.retry_after, now + 600 + 1_200);
+                assert!(!delivery.is_due(now + 1_799));
+                assert!(delivery.is_due(now + 1_800));
+            }
+        }
+
+        // A delivery reported for a reminder that was claimed again since
+        // completes nothing.
+        let stale = db
+            .mark_timelock_reminder_delivered("first", &methods[1])
+            .await
+            .unwrap();
+        assert_eq!(stale, 0);
+    }
+
+    #[tokio::test]
+    async fn a_reminder_is_claimed_for_all_of_its_stages_or_not_at_all() {
+        let directory = tempfile::tempdir().unwrap();
+        let db = test_db(&directory).await;
+        let (wallet, methods) = wallet_with_two_methods(&db).await;
+        let recipient = vec![methods[0].clone()];
+        let now = 1_800_000_000;
+
+        db.claim_timelock_reminder(
+            &wallet,
+            "first",
+            recipient.clone(),
+            vec![vec![reminder("a:0", 30)]],
+            now,
+        )
+        .await
+        .unwrap();
+        db.mark_timelock_reminder_delivered("first", &methods[0])
+            .await
+            .unwrap();
+
+        // The reminder would announce a stage this recipient already got.
+        let both = vec![vec![reminder("a:0", 30)], vec![reminder("b:1", 30)]];
+        let claimed = db
+            .claim_timelock_reminder(&wallet, "both", recipient.clone(), both, now)
+            .await
+            .unwrap();
+        assert_eq!(claimed, 0);
+        assert_eq!(
+            db.timelock_reminder_deliveries(&wallet)
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
+
+        // The next stage of the same coin is new. The delivered earlier
+        // stage it carries along is left as it is.
+        let next = vec![vec![reminder("a:0", 30), reminder("a:0", 7)]];
+        let claimed = db
+            .claim_timelock_reminder(&wallet, "next", recipient, next, now)
+            .await
+            .unwrap();
+        assert_eq!(claimed, 1);
+        let completed = db
+            .mark_timelock_reminder_delivered("next", &methods[0])
+            .await
+            .unwrap();
+        assert_eq!(completed, 1);
+    }
+
+    #[tokio::test]
+    async fn deliveries_go_away_with_their_coin_and_their_notification_method() {
+        let directory = tempfile::tempdir().unwrap();
+        let db = test_db(&directory).await;
+        let (wallet, methods) = wallet_with_two_methods(&db).await;
+        let stages = vec![vec![reminder("a:0", 30)], vec![reminder("b:1", 30)]];
+        db.claim_timelock_reminder(&wallet, "first", methods.clone(), stages, 1_800_000_000)
+            .await
+            .unwrap();
+        assert_eq!(
+            db.timelock_reminder_deliveries(&wallet)
+                .await
+                .unwrap()
+                .len(),
+            4
+        );
+
+        // Coin b:1 was spent.
         let removed = db
-            .prune_timelock_reminders(&wallet, vec!["a:0".to_string()])
+            .prune_timelock_reminder_deliveries(&wallet, vec!["a:0".to_string()])
             .await
             .unwrap();
-        assert_eq!(removed, 1);
-        let reclaimed = db
-            .claim_timelock_reminders(&wallet, vec![reminder("b:1", 30)])
-            .await
-            .unwrap();
-        assert_eq!(reclaimed.len(), 1);
+        assert_eq!(removed, 2);
+
+        // Removing a notification method removes what it was owed.
+        let conn = db.pool.get().unwrap();
+        conn.execute(
+            "DELETE FROM contact_notification_methods WHERE id = ?1",
+            params![methods[0]],
+        )
+        .unwrap();
+        drop(conn);
+        let left = db.timelock_reminder_deliveries(&wallet).await.unwrap();
+        assert_eq!(left.len(), 1);
+        assert_eq!(left[0].notification_method_id, methods[1]);
     }
 
     #[tokio::test]

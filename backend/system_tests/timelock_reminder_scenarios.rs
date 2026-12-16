@@ -10,9 +10,16 @@
 //! * With a timelock at a fixed time, the path must open when the chain's
 //!   median time past gets above that time, whatever the latest block's own
 //!   time or the server's clock say.
+//! * With a path that is already open when the wallet is added, before any
+//!   contact exists, the opening must still be announced to a contact added
+//!   afterwards, once.
+//!
+//! The harness runs no notification dispatcher, so the scenarios record each
+//! published reminder as delivered themselves, as the dispatcher does when a
+//! provider accepts it.
 
 use canary::metadata::{
-    TimelockReminderNotification, TimelockReminderStage, TransactionNotification,
+    ProviderType, TimelockReminderNotification, TimelockReminderStage, TransactionNotification,
 };
 use canary::wallet::WalletCreationService;
 use miniscript::bitcoin::Network;
@@ -64,7 +71,30 @@ fn vault_address(descriptor: &str) -> String {
         .to_string()
 }
 
+/// Adds the vault wallet with one contact to remind.
 async fn add_vault(env: &IsolatedTestEnvironment, descriptor: &str) -> String {
+    let vault = add_vault_without_contacts(env, descriptor).await;
+    add_contact(env, &vault).await;
+    vault
+}
+
+/// Gives the vault a contact with a webhook, which gets timelock reminders by
+/// default.
+async fn add_contact(env: &IsolatedTestEnvironment, checksum: &str) {
+    env.metadata_db
+        .insert_contact_with_notification_methods(
+            checksum,
+            "Owner",
+            vec![(
+                ProviderType::Webhook,
+                "https://hooks.example.invalid/canary".to_string(),
+            )],
+        )
+        .await
+        .expect("add a contact");
+}
+
+async fn add_vault_without_contacts(env: &IsolatedTestEnvironment, descriptor: &str) -> String {
     let creation = WalletCreationService::new(
         env.wallet_manager.wallet_dir.clone(),
         env.metadata_db.clone(),
@@ -156,7 +186,8 @@ async fn mine_to(env: &IsolatedTestEnvironment, height: u32) {
     env.mine_blocks(height - tip).await.expect("mine blocks");
 }
 
-/// Syncs and returns the timelock reminders sent for `checksum`.
+/// Syncs and returns the timelock reminders published for `checksum`, each
+/// recorded as delivered to the contacts it was owed to.
 async fn sync_reminders(
     env: &mut IsolatedTestEnvironment,
     events: &mut broadcast::Receiver<TransactionNotification>,
@@ -169,6 +200,20 @@ async fn sync_reminders(
             && reminder.wallet_checksum == checksum
         {
             reminders.push(reminder);
+        }
+    }
+    for reminder in &reminders {
+        let owed = env
+            .metadata_db
+            .pending_timelock_reminder_methods(&reminder.id)
+            .await
+            .expect("recipients of the reminder");
+        assert!(!owed.is_empty(), "a published reminder has a recipient");
+        for method_id in owed {
+            env.metadata_db
+                .mark_timelock_reminder_delivered(&reminder.id, &method_id)
+                .await
+                .expect("record the delivery");
         }
     }
     reminders
@@ -332,6 +377,47 @@ async fn test_a_time_lock_opens_on_median_time_past() {
     let reminders = sync_reminders(&mut env, &mut events, &vault).await;
     assert_single_reminder(&reminders, TimelockReminderStage::Open, false);
     assert_eq!(recovery_path_status(&env, &vault).await.coins_open, 1);
+}
+
+/// A wallet added when its recovery path is already open, before any contact
+/// is set up: the first sync must not use up the opening alert, and the
+/// contact added afterwards gets it once.
+#[tokio::test]
+#[ignore = "requires the Docker regtest environment; run via run-system-tests.sh"]
+async fn test_a_contact_added_after_the_path_opened_gets_the_opening_alert() {
+    let mut env = IsolatedTestEnvironment::new()
+        .await
+        .expect("Failed to create test environment");
+    let mut events = env.wallet_manager.notification_sender.subscribe();
+
+    // A timelock at a block height the chain has already reached.
+    let descriptor = vault_descriptor(&format!("after({})", block_height(&env)));
+    let vault = add_vault_without_contacts(&env, &descriptor).await;
+    fund_vault(&env, &descriptor).await;
+
+    // The path is open and nobody is there to be told.
+    assert!(
+        sync_reminders(&mut env, &mut events, &vault)
+            .await
+            .is_empty()
+    );
+    assert_eq!(recovery_path_status(&env, &vault).await.coins_open, 1);
+    let recorded = env
+        .metadata_db
+        .timelock_reminder_deliveries(&vault)
+        .await
+        .expect("reminder deliveries");
+    assert!(recorded.is_empty(), "nothing is used up without a contact");
+
+    // The contact added afterwards is told at the next sync, and only once.
+    add_contact(&env, &vault).await;
+    let reminders = sync_reminders(&mut env, &mut events, &vault).await;
+    assert_single_reminder(&reminders, TimelockReminderStage::Open, false);
+    assert!(
+        sync_reminders(&mut env, &mut events, &vault)
+            .await
+            .is_empty()
+    );
 }
 
 /// The vault descriptor is checked without Docker.
