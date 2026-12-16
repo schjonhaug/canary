@@ -179,11 +179,30 @@ fn block_height(env: &IsolatedTestEnvironment) -> u32 {
     .expect("block height")
 }
 
-/// Mines until the chain tip is `height`.
+/// Mines until the chain tip is `height` and waits for the Electrum server to
+/// index it: after thousands of blocks that can take longer than the
+/// harness's fixed wait, and a sync would see an older tip.
 async fn mine_to(env: &IsolatedTestEnvironment, height: u32) {
     let tip = block_height(env);
     assert!(height > tip, "tip {tip} is already at or past {height}");
     env.mine_blocks(height - tip).await.expect("mine blocks");
+
+    let electrum = env
+        .wallet_manager
+        .get_electrum_client()
+        .await
+        .expect("Electrum client");
+    for _ in 0..600 {
+        if electrum
+            .get_current_block_height()
+            .await
+            .is_ok_and(|indexed| indexed >= height)
+        {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+    }
+    panic!("the Electrum server never indexed block {height}");
 }
 
 /// Syncs and returns the timelock reminders published for `checksum`, each
