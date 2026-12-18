@@ -10,12 +10,14 @@
 //!
 //! Reminders are tracked for each recipient, a contact's notification method.
 //! Publishing a reminder records it as pending for its recipients; the
-//! dispatcher marks it delivered when a provider reports the delivery. Until
-//! then a later sync publishes it again, with a growing delay between tries,
-//! so a failed send is retried and a contact added later still gets the stage
-//! its wallet is in. Delivery is at least once: a recipient normally gets
-//! each coin, path and stage once, and may get it twice if a delivery is
-//! reported after its retry time. Records go away when the coin is spent.
+//! dispatcher marks it delivered when a provider reports the delivery. An
+//! email is only queued by its provider, so that one is marked delivered
+//! later, when Resend accepts the email. Until then a later sync publishes
+//! the reminder again, with a growing delay between tries, so a failed send
+//! is retried and a contact added later still gets the stage its wallet is
+//! in. Delivery is at least once: a recipient normally gets each coin, path
+//! and stage once, and may get it twice if a delivery is reported after its
+//! retry time. Records go away when the coin is spent.
 //!
 //! Whether a path is open, and how far away its opening is, is measured on
 //! the chain's own clock: block heights, and median time past for time-based
@@ -992,6 +994,8 @@ mod tests {
         use super::super::*;
         use crate::app::dispatcher::NotificationDispatcher;
         use crate::config::{AppConfig, NetworkConfig, OperatingMode};
+        use crate::email_provider::EmailProvider;
+        use crate::email_queue::ManualEmailWorker;
         use crate::metadata::{
             Contact, Language, MetadataDb, NotificationMethod, ProviderType,
             TimelockReminderSettings,
@@ -1164,6 +1168,8 @@ mod tests {
             service: WalletSyncService,
             dispatcher: NotificationDispatcher,
             provider: Arc<RecordingProvider>,
+            /// Plays the worker of the real email provider's queue.
+            emails: ManualEmailWorker,
             metadata_db: MetadataDb,
             wallet: PersistedWallet<Connection>,
             checksum: String,
@@ -1196,6 +1202,19 @@ mod tests {
                     .await
                     .unwrap();
                 webhook
+            }
+
+            /// Adds a contact with one email address.
+            async fn add_email_contact(&self, name: &str) {
+                let address = format!("{}@example.invalid", name.to_lowercase());
+                self.metadata_db
+                    .insert_contact_with_notification_methods(
+                        &self.checksum,
+                        name,
+                        vec![(ProviderType::Email, address)],
+                    )
+                    .await
+                    .unwrap();
             }
 
             /// Hands every published reminder to the dispatcher and returns
@@ -1289,8 +1308,14 @@ mod tests {
                 .unwrap();
             let service = WalletSyncService::new(metadata_db.clone(), sender, config.clone());
             let provider = Arc::new(RecordingProvider::default());
+            let (queue, emails) = ManualEmailWorker::new();
             let mut manager = NotificationManager::new();
             manager.register_provider(provider.clone());
+            manager.register_provider(Arc::new(EmailProvider::new(
+                true,
+                queue,
+                metadata_db.clone(),
+            )));
             let dispatcher = NotificationDispatcher::new(Arc::new(manager), wallet_manager, config);
 
             let mut conn = Connection::open_in_memory().unwrap();
@@ -1304,6 +1329,7 @@ mod tests {
                 service,
                 dispatcher,
                 provider,
+                emails,
                 metadata_db,
                 wallet,
                 checksum,
@@ -1426,6 +1452,53 @@ mod tests {
                 .unwrap();
             assert!(later.is_empty());
             assert!(fixture.events.try_recv().is_err());
+        }
+
+        #[tokio::test]
+        async fn an_email_reminder_is_published_again_until_resend_accepts_it() {
+            let mut fixture = fixture_without_contacts(&format!("older({DELAY})")).await;
+            fixture.add_email_contact("Owner").await;
+            set_tip(&mut fixture.wallet, CONFIRMED_AT + DELAY - 1);
+            let no_block_times = HashMap::new();
+            let now = 1_800_000_000;
+
+            // First try: the email is queued, then Resend rejects it until
+            // the worker gives up.
+            let rejected = only(fixture.remind(&no_block_times, now).await.unwrap());
+            assert_eq!(
+                fixture.dispatch_published().await,
+                vec![rejected.id.clone()]
+            );
+            assert_eq!(fixture.emails.reject_queued(), 1);
+
+            // Queued is not delivered: the reminder is published again.
+            let lost = only(fixture.remind(&no_block_times, now + 600).await.unwrap());
+            assert_ne!(lost.id, rejected.id);
+
+            // Second try: the email is queued, and the server stops before
+            // the worker sends it.
+            fixture.dispatch_published().await;
+            assert_eq!(fixture.emails.lose_queued(), 1);
+
+            // Third try: Resend accepts the email.
+            let sent = only(
+                fixture
+                    .remind(&no_block_times, now + 600 + 1_200)
+                    .await
+                    .unwrap(),
+            );
+            assert_eq!(sent.stage, TimelockReminderStage::Open);
+            fixture.dispatch_published().await;
+            assert_eq!(fixture.emails.accept_queued().await, 1);
+
+            // Delivered once, it is not sent again.
+            let later = fixture
+                .remind(&no_block_times, now + 30 * DAY_SECS)
+                .await
+                .unwrap();
+            assert!(later.is_empty());
+            assert!(fixture.events.try_recv().is_err());
+            assert_eq!(fixture.emails.accept_queued().await, 0);
         }
 
         #[tokio::test]

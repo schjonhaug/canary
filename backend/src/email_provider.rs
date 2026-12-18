@@ -1,10 +1,11 @@
 //! Email notification provider: renders transaction and balance alert
 //! notifications as HTML and text and hands them to the background email queue.
 
-use crate::email_service::{BatchEmailRequest, EmailService};
+use crate::email_queue::{EmailQueue, OnAccepted};
+use crate::email_service::BatchEmailRequest;
 use crate::message_formatter::MessageFormatter;
 use crate::metadata::{
-    Contact, Language, NotificationMethod, ProviderType, TransactionNotification,
+    Contact, Language, MetadataDb, NotificationMethod, ProviderType, TransactionNotification,
 };
 use crate::notifications::{
     NotificationProvider, NotificationResult, ProviderInfo, notification_methods_for_provider,
@@ -16,15 +17,52 @@ use rust_i18n::t;
 pub struct EmailProvider {
     /// Whether Resend is configured; delivery itself goes through the queue.
     configured: bool,
+    queue: EmailQueue,
+    /// Where a timelock reminder is recorded as delivered once Resend has
+    /// accepted its email.
+    metadata_db: MetadataDb,
 }
 
 impl EmailProvider {
-    pub fn new(configured: bool) -> Self {
+    pub fn new(configured: bool, queue: EmailQueue, metadata_db: MetadataDb) -> Self {
         if !configured {
             tracing::warn!("Email provider created but Resend not configured");
         }
 
-        Self { configured }
+        Self {
+            configured,
+            queue,
+            metadata_db,
+        }
+    }
+
+    /// The work to run once Resend has accepted the email of a timelock
+    /// reminder: record the reminder as delivered to that notification method.
+    ///
+    /// Until then the reminder stays pending. If the email is lost because
+    /// the process stops or the worker gives up on it, a later sync publishes
+    /// the reminder again. Other notifications keep no delivery state.
+    fn record_reminder_when_accepted(
+        &self,
+        notification: &TransactionNotification,
+        method: &NotificationMethod,
+    ) -> Option<OnAccepted> {
+        let TransactionNotification::TimelockReminder(reminder) = notification else {
+            return None;
+        };
+        let method_id = method.id.clone()?;
+        let reminder_id = reminder.id.clone();
+        let metadata_db = self.metadata_db.clone();
+
+        Some(Box::pin(async move {
+            if let Err(e) = metadata_db
+                .mark_timelock_reminder_delivered(&reminder_id, &method_id)
+                .await
+            {
+                // The reminder stays pending and is sent again later.
+                tracing::error!("Failed to record a delivered timelock reminder: {e}");
+            }
+        }))
     }
 }
 
@@ -116,17 +154,11 @@ impl NotificationProvider for EmailProvider {
             return results;
         }
 
-        // Extract batch requests for queuing
-        let batch_requests: Vec<BatchEmailRequest> =
-            batch_data.iter().map(|(_, _, req)| req.clone()).collect();
-
         // Queue emails for background sending (with rate limiting and retries)
-        let batch_results = EmailService::send_batch_emails(batch_requests);
-
-        // Process results and return
-        for ((method, message, _), result) in batch_data.into_iter().zip(batch_results) {
-            match result {
-                Ok(_) => {
+        for (method, message, request) in batch_data {
+            let on_accepted = self.record_reminder_when_accepted(notification, &method);
+            match self.queue.queue(request, on_accepted) {
+                Ok(()) => {
                     // Email queued successfully
                     results.push((
                         method,
@@ -174,6 +206,11 @@ impl NotificationProvider for EmailProvider {
 
     fn name(&self) -> &'static str {
         "email"
+    }
+
+    /// A successful result means the email is in the background queue.
+    fn queues_messages(&self) -> bool {
+        true
     }
 }
 

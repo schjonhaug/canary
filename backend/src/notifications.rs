@@ -40,6 +40,15 @@ pub trait NotificationProvider: Send + Sync {
 
     fn provider_info(&self) -> ProviderInfo;
     fn name(&self) -> &'static str;
+
+    /// Whether a successful result only means the message was queued for a
+    /// background worker, not that the delivering service accepted it.
+    ///
+    /// A timelock reminder is not recorded as delivered on such a result:
+    /// the provider records it itself once the message has been accepted.
+    fn queues_messages(&self) -> bool {
+        false
+    }
 }
 
 pub fn notification_methods_for_provider<'a>(
@@ -156,6 +165,14 @@ impl NotificationManager {
             .values()
             .map(|provider| provider.provider_info())
             .collect()
+    }
+
+    /// Whether the provider only queues its messages; see
+    /// [`NotificationProvider::queues_messages`].
+    pub fn queues_messages(&self, provider_name: &str) -> bool {
+        self.providers
+            .get(provider_name)
+            .is_some_and(|provider| provider.queues_messages())
     }
 
     pub async fn send_notifications(

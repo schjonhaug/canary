@@ -1,9 +1,14 @@
-//! Process-wide background email queue. Callers enqueue emails from anywhere;
-//! one worker sends them to Resend in rate-limited batches and retries failures.
+//! Background email queue. Callers add emails through an [`EmailQueue`]; one
+//! worker sends them to Resend in rate-limited batches and retries failures.
+//!
+//! The queue lives in memory. An email that is still in it when the process
+//! stops, or that uses up its retries, is lost, so a caller that must know an
+//! email went out passes [`OnAccepted`] work and treats the email as unsent
+//! until that work has run.
 
 use crate::email_service::BatchEmailRequest;
 use anyhow::{Result, anyhow};
-use std::sync::OnceLock;
+use futures::future::BoxFuture;
 use std::time::Duration;
 use tokio::sync::mpsc;
 
@@ -16,14 +21,43 @@ const BATCH_SEND_INTERVAL: Duration = Duration::from_millis(500);
 /// Maximum retry attempts for failed batches
 const MAX_RETRIES: u32 = 3;
 
-/// Global email queue sender - initialized once during startup
-static EMAIL_QUEUE_SENDER: OnceLock<mpsc::UnboundedSender<QueuedEmail>> = OnceLock::new();
+/// Resend's batch sending endpoint
+const RESEND_BATCH_URL: &str = "https://api.resend.com/emails/batch";
+
+/// Work that runs once Resend has accepted an email, such as recording its
+/// delivery. It never runs for an email that is lost on the way. It runs on
+/// its own task, so it does not hold up the queue.
+pub type OnAccepted = BoxFuture<'static, ()>;
 
 /// A queued email with retry metadata
-#[derive(Clone)]
 struct QueuedEmail {
     request: BatchEmailRequest,
     retry_count: u32,
+    on_accepted: Option<OnAccepted>,
+}
+
+/// Adds emails to the background queue.
+#[derive(Clone)]
+pub struct EmailQueue {
+    sender: mpsc::UnboundedSender<QueuedEmail>,
+}
+
+impl EmailQueue {
+    /// Queues an email for background sending.
+    ///
+    /// Success only means the email is in the queue. `on_accepted` runs when
+    /// Resend accepts it.
+    pub fn queue(&self, email: BatchEmailRequest, on_accepted: Option<OnAccepted>) -> Result<()> {
+        let queued = QueuedEmail {
+            request: email,
+            retry_count: 0,
+            on_accepted,
+        };
+
+        self.sender
+            .send(queued)
+            .map_err(|e| anyhow!("Failed to queue email: {e}"))
+    }
 }
 
 /// Configuration for the email queue
@@ -32,6 +66,8 @@ pub struct EmailQueueConfig {
     pub resend_api_key: String,
     pub resend_from_email: String,
     pub resend_from_name: String,
+    /// Where batches are posted: Resend, or a stand-in for it in tests.
+    batch_url: String,
 }
 
 impl EmailQueueConfig {
@@ -56,45 +92,22 @@ impl EmailQueueConfig {
             resend_api_key,
             resend_from_email,
             resend_from_name,
+            batch_url: RESEND_BATCH_URL.to_string(),
         })
     }
 }
 
-/// Queue an email for background sending
-pub fn queue_email(email: BatchEmailRequest) -> Result<()> {
-    let queued = QueuedEmail {
-        request: email,
-        retry_count: 0,
-    };
-
-    let sender = EMAIL_QUEUE_SENDER
-        .get()
-        .ok_or_else(|| anyhow!("Email queue not initialized"))?;
-
-    sender
-        .send(queued)
-        .map_err(|e| anyhow!("Failed to queue email: {e}"))
-}
-
-/// Queue multiple emails for background sending
-pub fn queue_emails(emails: Vec<BatchEmailRequest>) -> Result<()> {
-    for email in emails {
-        queue_email(email)?;
-    }
-    Ok(())
-}
-
-/// Start the email queue worker
-/// This should be called once during application initialization
-pub fn start_email_queue_worker(config: EmailQueueConfig) -> Result<()> {
+/// Starts the email queue worker and returns the queue it reads from.
+///
+/// Call it once, during application initialization: every call starts
+/// another worker with its own queue and rate limit.
+pub fn start_email_queue_worker(config: EmailQueueConfig) -> EmailQueue {
     // Create the channel
     let (sender, mut receiver) = mpsc::unbounded_channel();
+    let queue = EmailQueue { sender };
 
-    // Store the sender in the global static
-    EMAIL_QUEUE_SENDER
-        .set(sender)
-        .map_err(|_| anyhow!("Email queue worker already started"))?;
-
+    // The worker adds the emails it retries to its own queue
+    let retry_queue = queue.clone();
     tokio::spawn(async move {
         println!("📧 Email queue worker started (rate limit: 2 requests/second)");
 
@@ -115,6 +128,7 @@ pub fn start_email_queue_worker(config: EmailQueueConfig) -> Result<()> {
                     if pending_emails.len() >= MAX_BATCH_SIZE {
                         send_batch_with_rate_limit(
                             &config,
+                            &retry_queue,
                             &mut pending_emails,
                             &mut last_send_time,
                         ).await;
@@ -125,6 +139,7 @@ pub fn start_email_queue_worker(config: EmailQueueConfig) -> Result<()> {
                     if !pending_emails.is_empty() {
                         send_batch_with_rate_limit(
                             &config,
+                            &retry_queue,
                             &mut pending_emails,
                             &mut last_send_time,
                         ).await;
@@ -134,12 +149,13 @@ pub fn start_email_queue_worker(config: EmailQueueConfig) -> Result<()> {
         }
     });
 
-    Ok(())
+    queue
 }
 
 /// Send a batch of emails with rate limiting
 async fn send_batch_with_rate_limit(
     config: &EmailQueueConfig,
+    retry_queue: &EmailQueue,
     pending_emails: &mut Vec<QueuedEmail>,
     last_send_time: &mut tokio::time::Instant,
 ) {
@@ -161,7 +177,51 @@ async fn send_batch_with_rate_limit(
     let requests: Vec<BatchEmailRequest> = batch.iter().map(|q| q.request.clone()).collect();
 
     // Send the batch
-    match send_batch_to_resend(config, &requests).await {
+    let outcome = send_batch_to_resend(config, &requests).await;
+    let SettledBatch { accepted, retries } = settle_batch(batch, outcome);
+
+    // Callers' work must not hold up the queue
+    if !accepted.is_empty() {
+        tokio::spawn(async move {
+            for on_accepted in accepted {
+                on_accepted.await;
+            }
+        });
+    }
+
+    for retry_email in retries {
+        // Add exponential backoff delay before re-queuing
+        let delay = Duration::from_millis(100 * (1 << retry_email.retry_count));
+        let sender = retry_queue.sender.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(delay).await;
+            if let Err(e) = sender.send(retry_email) {
+                eprintln!("❌ Failed to re-queue email: {e}");
+            }
+        });
+    }
+
+    *last_send_time = tokio::time::Instant::now();
+}
+
+/// What became of a batch after a send attempt.
+struct SettledBatch {
+    /// The work to run for the emails Resend accepted.
+    accepted: Vec<OnAccepted>,
+    /// The emails to send again.
+    retries: Vec<QueuedEmail>,
+}
+
+/// Settles a batch after a send attempt: collects the [`OnAccepted`] work of
+/// each email Resend accepted, and the emails to send again.
+///
+/// An email that has used up its retries is dropped with its work unrun, so
+/// whoever queued it still sees it as unsent.
+fn settle_batch(batch: Vec<QueuedEmail>, outcome: Result<Vec<Result<String>>>) -> SettledBatch {
+    let mut accepted = Vec::new();
+    let mut retries = Vec::new();
+
+    match outcome {
         Ok(results) => {
             let success_count = results.iter().filter(|r| r.is_ok()).count();
             let failure_count = results.len() - success_count;
@@ -171,34 +231,19 @@ async fn send_batch_with_rate_limit(
             }
 
             // Handle individual failures - retry if possible
-            for (idx, result) in results.into_iter().enumerate() {
-                if let Err(e) = result
-                    && let Some(queued) = batch.get(idx)
-                {
-                    if queued.retry_count < MAX_RETRIES {
-                        // Re-queue with incremented retry count
-                        let mut retry_email = queued.clone();
-                        retry_email.retry_count += 1;
-
-                        eprintln!(
-                            "⚠️  Retrying failed email (attempt {}/{}): {}",
-                            retry_email.retry_count, MAX_RETRIES, e
-                        );
-
-                        // Add exponential backoff delay before re-queuing
-                        let delay = Duration::from_millis(100 * (1 << retry_email.retry_count));
-                        let retry_email_clone = retry_email.clone();
-                        tokio::spawn(async move {
-                            tokio::time::sleep(delay).await;
-                            if let Some(sender) = EMAIL_QUEUE_SENDER.get()
-                                && let Err(e) = sender.send(retry_email_clone)
-                            {
-                                eprintln!("❌ Failed to re-queue email: {e}");
-                            }
-                        });
-                    } else {
-                        eprintln!("❌ Email failed after {MAX_RETRIES} retries: {e}");
-                    }
+            for (queued, result) in batch.into_iter().zip(results) {
+                match result {
+                    Ok(_) => accepted.extend(queued.on_accepted),
+                    Err(e) => match next_attempt(queued) {
+                        Some(retry_email) => {
+                            eprintln!(
+                                "⚠️  Retrying failed email (attempt {}/{}): {}",
+                                retry_email.retry_count, MAX_RETRIES, e
+                            );
+                            retries.push(retry_email);
+                        }
+                        None => eprintln!("❌ Email failed after {MAX_RETRIES} retries: {e}"),
+                    },
                 }
             }
         }
@@ -206,28 +251,20 @@ async fn send_batch_with_rate_limit(
             eprintln!("❌ Failed to send email batch: {e}");
 
             // Re-queue all emails for retry if under retry limit
-            for queued in batch {
-                if queued.retry_count < MAX_RETRIES {
-                    let mut retry_email = queued.clone();
-                    retry_email.retry_count += 1;
-
-                    // Add exponential backoff delay
-                    let delay = Duration::from_millis(100 * (1 << retry_email.retry_count));
-                    let retry_email_clone = retry_email.clone();
-                    tokio::spawn(async move {
-                        tokio::time::sleep(delay).await;
-                        if let Some(sender) = EMAIL_QUEUE_SENDER.get()
-                            && let Err(e) = sender.send(retry_email_clone)
-                        {
-                            eprintln!("❌ Failed to re-queue email: {e}");
-                        }
-                    });
-                }
-            }
+            retries.extend(batch.into_iter().filter_map(next_attempt));
         }
     }
 
-    *last_send_time = tokio::time::Instant::now();
+    SettledBatch { accepted, retries }
+}
+
+/// The email with its retry counted, or `None` once it has used up its retries.
+fn next_attempt(mut email: QueuedEmail) -> Option<QueuedEmail> {
+    if email.retry_count >= MAX_RETRIES {
+        return None;
+    }
+    email.retry_count += 1;
+    Some(email)
 }
 
 /// Send a batch of emails to Resend API
@@ -258,7 +295,7 @@ async fn send_batch_to_resend(
     // Use raw HTTP API for batch sending
     let client = reqwest::Client::new();
     let response = client
-        .post("https://api.resend.com/emails/batch")
+        .post(&config.batch_url)
         .header("Authorization", format!("Bearer {}", config.resend_api_key))
         .header("Content-Type", "application/json")
         .json(&batch_payload)
@@ -314,9 +351,221 @@ struct BatchEmailData {
     id: String,
 }
 
+/// Stands in for the worker in tests: the test decides whether Resend accepts
+/// the emails that were queued.
+#[cfg(test)]
+pub(crate) struct ManualEmailWorker {
+    receiver: mpsc::UnboundedReceiver<QueuedEmail>,
+}
+
+#[cfg(test)]
+impl ManualEmailWorker {
+    /// A queue that nothing sends from until the test plays the worker.
+    pub(crate) fn new() -> (EmailQueue, Self) {
+        let (sender, receiver) = mpsc::unbounded_channel();
+        (EmailQueue { sender }, Self { receiver })
+    }
+
+    fn take_queued(&mut self) -> Vec<QueuedEmail> {
+        std::iter::from_fn(|| self.receiver.try_recv().ok()).collect()
+    }
+
+    /// Sends the queued emails to a Resend that accepts them all, and runs
+    /// their acceptance work. Returns how many there were.
+    pub(crate) async fn accept_queued(&mut self) -> usize {
+        let batch = self.take_queued();
+        let count = batch.len();
+        let ids = (0..count).map(|idx| Ok(format!("email-{idx}"))).collect();
+        let settled = settle_batch(batch, Ok(ids));
+        assert!(settled.retries.is_empty());
+        for on_accepted in settled.accepted {
+            on_accepted.await;
+        }
+        count
+    }
+
+    /// Sends the queued emails to a Resend that rejects every attempt, until
+    /// the worker gives up on them. Returns how many there were.
+    pub(crate) fn reject_queued(&mut self) -> usize {
+        let mut batch = self.take_queued();
+        let count = batch.len();
+        while !batch.is_empty() {
+            let settled = settle_batch(batch, Err(anyhow!("Email batch rejected (HTTP 500)")));
+            assert!(settled.accepted.is_empty());
+            batch = settled.retries;
+        }
+        count
+    }
+
+    /// Loses the queued emails, as when the process stops before the worker
+    /// has sent them. Returns how many there were.
+    pub(crate) fn lose_queued(&mut self) -> usize {
+        self.take_queued().len()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use axum::extract::State;
+    use axum::http::StatusCode;
+    use axum::response::{IntoResponse, Response};
+    use axum::routing::post;
+    use axum::{Json, Router};
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+    fn email() -> BatchEmailRequest {
+        BatchEmailRequest {
+            to_email: "owner@example.invalid".to_string(),
+            to_name: String::new(),
+            subject: "Subject".to_string(),
+            html_body: "<p>Body</p>".to_string(),
+            text_body: "Body".to_string(),
+        }
+    }
+
+    /// Acceptance work that counts how often it ran.
+    fn counting(accepted: &Arc<AtomicUsize>) -> OnAccepted {
+        let accepted = accepted.clone();
+        Box::pin(async move {
+            accepted.fetch_add(1, Ordering::SeqCst);
+        })
+    }
+
+    fn counted_email(accepted: &Arc<AtomicUsize>) -> QueuedEmail {
+        QueuedEmail {
+            request: email(),
+            retry_count: 0,
+            on_accepted: Some(counting(accepted)),
+        }
+    }
+
+    async fn run(accepted: Vec<OnAccepted>) {
+        for on_accepted in accepted {
+            on_accepted.await;
+        }
+    }
+
+    #[tokio::test]
+    async fn acceptance_work_is_kept_only_for_the_emails_resend_accepted() {
+        let first = Arc::new(AtomicUsize::new(0));
+        let second = Arc::new(AtomicUsize::new(0));
+        let batch = vec![counted_email(&first), counted_email(&second)];
+        let results = vec![Ok("id".to_string()), Err(anyhow!("rejected"))];
+
+        let settled = settle_batch(batch, Ok(results));
+        run(settled.accepted).await;
+
+        assert_eq!(first.load(Ordering::SeqCst), 1);
+        assert_eq!(second.load(Ordering::SeqCst), 0);
+        assert_eq!(settled.retries.len(), 1);
+        assert_eq!(settled.retries[0].retry_count, 1);
+
+        // Accepted on the retry, the second email reports it then.
+        let settled = settle_batch(settled.retries, Ok(vec![Ok("id".to_string())]));
+        assert!(settled.retries.is_empty());
+        run(settled.accepted).await;
+        assert_eq!(second.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn an_email_that_uses_up_its_retries_never_reports_acceptance() {
+        for whole_batch_fails in [true, false] {
+            let accepted = Arc::new(AtomicUsize::new(0));
+            let mut batch = vec![counted_email(&accepted)];
+            let mut attempts = 0;
+            while !batch.is_empty() {
+                attempts += 1;
+                let outcome = if whole_batch_fails {
+                    Err(anyhow!("Email batch transport failed"))
+                } else {
+                    Ok(vec![Err(anyhow!("rejected"))])
+                };
+                let settled = settle_batch(batch, outcome);
+                assert!(settled.accepted.is_empty());
+                batch = settled.retries;
+            }
+
+            assert_eq!(attempts, MAX_RETRIES + 1);
+        }
+    }
+
+    /// Stands in for Resend's batch endpoint: counts the batches it gets, and
+    /// rejects them while `failing` is set.
+    #[derive(Clone, Default)]
+    struct FakeResend {
+        failing: Arc<AtomicBool>,
+        batches: Arc<AtomicUsize>,
+    }
+
+    async fn receive_batch(
+        State(resend): State<FakeResend>,
+        Json(emails): Json<Vec<serde_json::Value>>,
+    ) -> Response {
+        let failing = resend.failing.load(Ordering::SeqCst);
+        resend.batches.fetch_add(1, Ordering::SeqCst);
+        if failing {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+        let ids: Vec<_> = (0..emails.len())
+            .map(|idx| serde_json::json!({ "id": format!("email-{idx}") }))
+            .collect();
+        Json(serde_json::json!({ "data": ids })).into_response()
+    }
+
+    /// Starts the real worker in front of the stand-in.
+    async fn start_worker(resend: &FakeResend) -> EmailQueue {
+        let app = Router::new()
+            .route("/emails/batch", post(receive_batch))
+            .with_state(resend.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        start_email_queue_worker(EmailQueueConfig {
+            resend_api_key: "test-key".to_string(),
+            resend_from_email: "canary@example.invalid".to_string(),
+            resend_from_name: "Canary Wallet".to_string(),
+            batch_url: format!("http://{address}/emails/batch"),
+        })
+    }
+
+    async fn wait_until_at_least(count: &AtomicUsize, expected: usize) {
+        let reached = async {
+            while count.load(Ordering::SeqCst) < expected {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(30), reached)
+            .await
+            .expect("the email queue worker made no progress");
+    }
+
+    #[tokio::test]
+    async fn the_worker_reports_acceptance_only_once_resend_accepts_the_email() {
+        let resend = FakeResend::default();
+        resend.failing.store(true, Ordering::SeqCst);
+        let queue = start_worker(&resend).await;
+        let attempts = MAX_RETRIES as usize + 1;
+
+        // Queued without error, then rejected on every attempt: the worker
+        // gives up on the email.
+        let lost = Arc::new(AtomicUsize::new(0));
+        queue.queue(email(), Some(counting(&lost))).unwrap();
+        wait_until_at_least(&resend.batches, attempts).await;
+
+        // Resend is back. The next email is accepted and reports it; the
+        // first one is gone and never does.
+        resend.failing.store(false, Ordering::SeqCst);
+        let sent = Arc::new(AtomicUsize::new(0));
+        queue.queue(email(), Some(counting(&sent))).unwrap();
+        wait_until_at_least(&sent, 1).await;
+
+        assert_eq!(lost.load(Ordering::SeqCst), 0);
+        assert_eq!(sent.load(Ordering::SeqCst), 1);
+        assert_eq!(resend.batches.load(Ordering::SeqCst), attempts + 1);
+    }
 
     #[tokio::test]
     async fn batch_errors_do_not_expose_provider_response_content() {
