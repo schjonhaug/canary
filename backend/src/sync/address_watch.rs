@@ -421,6 +421,7 @@ impl WalletSyncService {
             transaction_status: TransactionStatus::from_confirmed(state.is_confirmed),
             replaced_by_txid: None,
             replaced_at: None,
+            timelock_spend: None,
         };
 
         self.metadata_db.insert_transaction(&transaction).await?;

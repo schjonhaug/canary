@@ -1075,7 +1075,8 @@
       "notificationsFailed": "Algunas notificaciones fallaron",
       "cpfpChild": "Child-Pays-For-Parent (CPFP) - Hijo de {txid}",
       "replacedByTx": "Reemplazado por transacción: {txid}",
-      "viewOnExplorer": "Ver {txid} en {explorer}"
+      "viewOnExplorer": "Ver {txid} en {explorer}",
+      "timelockSpend": "Usa una ruta de gasto con bloqueo de tiempo"
     },
     "timeline": {
       "pending": "PENDIENTE",
@@ -1100,7 +1101,15 @@
     "labelPlaceholder": "Agregar una etiqueta",
     "exportLabels": "Exportar etiquetas",
     "importLabels": "Importar etiquetas",
-    "labelActionFailed": "No se pudieron actualizar las etiquetas de transacción. Inténtalo de nuevo."
+    "labelActionFailed": "No se pudieron actualizar las etiquetas de transacción. Inténtalo de nuevo.",
+    "timelockSpend": {
+      "badge": "Ruta con bloqueo de tiempo",
+      "heading": "Ruta de gasto",
+      "keys": "Claves necesarias",
+      "unlisted": "Ruta no identificada",
+      "description": "Esta transacción gasta por una ruta que solo se abre después de un bloqueo de tiempo, como una ruta de recuperación o de herencia.",
+      "unreadable": "Canary no pudo leer qué ruta usó esta transacción. Por seguridad, se informa como un gasto por una ruta con bloqueo de tiempo."
+    }
   },
   "billing": {
     "title": "Suscripción",
@@ -1647,6 +1656,10 @@
       "timelock": {
         "label": "Recordatorios de bloqueo de tiempo",
         "description": "Antes de que una ruta con bloqueo de tiempo se abra para las monedas de esta billetera, y cuando se abre."
+      },
+      "timelockSpend": {
+        "label": "Gastos por ruta con bloqueo de tiempo",
+        "description": "Una transacción gasta monedas de esta billetera por una ruta con bloqueo de tiempo, como una ruta de recuperación o de herencia. Se envía aunque las alertas de transacciones estén desactivadas."
       }
     },
     "balance": {
@@ -1759,7 +1772,10 @@
       "timelock": {
         "on": "Activados",
         "off": "Desactivados"
-      }
+      },
+      "timelockSpends": "Gastos por ruta con bloqueo de tiempo",
+      "timelockSpendsOn": "Activados",
+      "timelockSpendsOff": "Desactivados"
     },
     "discard": {
       "confirm": "¿Descartar los cambios de notificación no guardados?"

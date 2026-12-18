@@ -170,3 +170,29 @@ export function TimelockReminderControl({
     />
   )
 }
+
+/**
+ * Per-contact switch for alerts about spends through a timelocked path,
+ * shown for wallets that have one.
+ */
+export function TimelockSpendControl({
+  draft,
+  onChange,
+  disabled = false,
+}: {
+  draft: ContactDraft
+  onChange: (draft: ContactDraft) => void
+  disabled?: boolean
+}) {
+  const t = useTranslations("walletNotifications")
+
+  return (
+    <AlertCheckbox
+      checked={draft.notify_timelock_spends}
+      label={t("events.timelockSpend.label")}
+      description={t("events.timelockSpend.description")}
+      disabled={disabled}
+      onChange={(checked) => onChange({ ...draft, notify_timelock_spends: checked })}
+    />
+  )
+}

@@ -1075,7 +1075,8 @@
       "notificationsFailed": "Nogle notifikationer fejlede",
       "cpfpChild": "Child-Pays-For-Parent (CPFP) - Barn af {txid}",
       "replacedByTx": "Erstattet af transaktion: {txid}",
-      "viewOnExplorer": "Se {txid} på {explorer}"
+      "viewOnExplorer": "Se {txid} på {explorer}",
+      "timelockSpend": "Bruger en tidslåst betalingsvej"
     },
     "timeline": {
       "pending": "AFVENTER",
@@ -1100,7 +1101,15 @@
     "labelPlaceholder": "Tilføj en etiket",
     "exportLabels": "Eksporter etiketter",
     "importLabels": "Importer etiketter",
-    "labelActionFailed": "Kunne ikke opdatere transaktionsetiketter. Prøv igen."
+    "labelActionFailed": "Kunne ikke opdatere transaktionsetiketter. Prøv igen.",
+    "timelockSpend": {
+      "badge": "Tidslåst betalingsvej",
+      "heading": "Betalingsvej",
+      "keys": "Nødvendige nøgler",
+      "unlisted": "Betalingsvejen kunne ikke bestemmes",
+      "description": "Denne transaktion bruger en betalingsvej, der først åbner efter en tidslås, for eksempel en gendannelses- eller arvevej.",
+      "unreadable": "Canary kunne ikke aflæse, hvilken betalingsvej denne transaktion brugte. For en sikkerheds skyld vises den som en betaling via en tidslåst betalingsvej."
+    }
   },
   "billing": {
     "title": "Abonnement",
@@ -1647,6 +1656,10 @@
       "timelock": {
         "label": "Påmindelser om tidslåse",
         "description": "Før en tidslåst betalingsvej åbner for mønterne i denne wallet, og når den åbner."
+      },
+      "timelockSpend": {
+        "label": "Brug af tidslåst betalingsvej",
+        "description": "En transaktion bruger mønterne i denne wallet via en tidslåst betalingsvej, for eksempel en gendannelses- eller arvevej. Sendes også, når transaktionsadvarsler er slået fra."
       }
     },
     "balance": {
@@ -1759,7 +1772,10 @@
       "timelock": {
         "on": "Til",
         "off": "Fra"
-      }
+      },
+      "timelockSpends": "Brug af tidslåst betalingsvej",
+      "timelockSpendsOn": "Til",
+      "timelockSpendsOff": "Fra"
     },
     "discard": {
       "confirm": "Vil du kassere dine ikke-gemte underretningsændringer?"

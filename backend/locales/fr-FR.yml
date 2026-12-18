@@ -74,6 +74,7 @@ content_fields:
     absolute_before: "Cette date est fixe. Déplacer les pièces au sein de ce portefeuille ne la repousse pas."
     relative_open: "Un chemin de dépense à verrou temporel peut désormais dépenser certaines pièces de ce portefeuille. Déplacez-les pour relancer le compte à rebours."
     absolute_open: "Un chemin de dépense à verrou temporel peut désormais dépenser les pièces de ce portefeuille."
+  timelock_spend_note: "Cette transaction dépense via un chemin qui ne s'ouvre qu'après un verrou temporel, comme un chemin de récupération ou d'héritage."
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -109,6 +110,9 @@ titles:
   balance_alert: "Alerte de Solde"
   timelock_reminder: "Rappel de Verrou Temporel"
   timelock_open: "Verrou Temporel Ouvert"
+  timelock_spend:
+    pending: "Dépense via un Chemin à Verrou Temporel"
+    confirmed: "Dépense Confirmée via un Chemin à Verrou Temporel"
 
 # Email template content (email_provider.rs)
 email:

@@ -21,6 +21,7 @@ impl WalletSyncService {
             transaction_status: transaction.transaction_status,
             replaced_by_txid: transaction.replaced_by_txid.clone(),
             replaced_at: transaction.replaced_at,
+            timelock_spend: transaction.timelock_spend.clone(),
             notification_status: vec![], // Empty for new transactions
         };
 
@@ -137,6 +138,7 @@ mod tests {
             notify_rbf: true,
             include_wallet_balance_in_tx_notifications: false,
             notify_timelock_reminders: true,
+            notify_timelock_spends: true,
         };
         let pending_insert = TransactionInsert {
             txid: "55".repeat(32),

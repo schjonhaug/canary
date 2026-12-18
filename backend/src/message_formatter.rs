@@ -18,6 +18,11 @@ use writeable::Writeable;
 
 pub struct MessageFormatter;
 
+/// Event name of a spend through a timelocked path when it is first seen.
+pub const TIMELOCK_SPENDING_EVENT: &str = "timelock_spending";
+/// Event name of a spend through a timelocked path once it has confirmed.
+pub const TIMELOCK_SPENT_EVENT: &str = "timelock_spent";
+
 /// Provider-neutral notification data after applying one delivery method's
 /// content policy. Providers must format only this representation.
 #[derive(Debug, Clone, PartialEq)]
@@ -142,6 +147,12 @@ impl FilteredNotificationContent {
 
 fn event_name(notification: &TransactionNotification) -> &'static str {
     match notification {
+        TransactionNotification::Pending(_) if notification.timelock_spend().is_some() => {
+            TIMELOCK_SPENDING_EVENT
+        }
+        TransactionNotification::Confirmed(_) if notification.timelock_spend().is_some() => {
+            TIMELOCK_SPENT_EVENT
+        }
         TransactionNotification::Pending(tx)
             if tx.transaction_status == TransactionStatus::Replaced =>
         {
@@ -266,6 +277,13 @@ impl MessageFormatter {
         if let Some(reminder) = &content.timelock_reminder {
             lines.extend(Self::timelock_reminder_lines(reminder, language));
         }
+        // Follows the event type field, like the event line it explains.
+        if matches!(
+            content.event,
+            Some(TIMELOCK_SPENDING_EVENT | TIMELOCK_SPENT_EVENT)
+        ) {
+            lines.push(t!("content_fields.timelock_spend_note", locale = locale).to_string());
+        }
 
         lines.join("\n")
     }
@@ -389,6 +407,12 @@ impl MessageFormatter {
             "cpfp" => t!("titles.send.cpfp", locale = locale).to_string(),
             "timelock_reminder" => t!("titles.timelock_reminder", locale = locale).to_string(),
             "timelock_open" => t!("titles.timelock_open", locale = locale).to_string(),
+            TIMELOCK_SPENDING_EVENT => {
+                t!("titles.timelock_spend.pending", locale = locale).to_string()
+            }
+            TIMELOCK_SPENT_EVENT => {
+                t!("titles.timelock_spend.confirmed", locale = locale).to_string()
+            }
             _ => t!("titles.balance_alert", locale = locale).to_string(),
         }
     }

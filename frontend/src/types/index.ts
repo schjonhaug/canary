@@ -46,6 +46,7 @@ export interface Transaction {
   replaced_by_txid: string | null // Transaction ID that replaced this one (if any)
   replaced_at: number | null // Unix timestamp when this transaction was replaced
   label?: string | null
+  timelock_spend?: TimelockSpend | null // set when it spent through a timelocked path
   notification_status?: NotificationStatus[]
 }
 
@@ -103,6 +104,7 @@ export interface Contact {
   notify_rbf: boolean
   include_wallet_balance_in_tx_notifications: boolean
   notify_timelock_reminders: boolean
+  notify_timelock_spends: boolean
 }
 
 
@@ -190,6 +192,19 @@ export interface SpendingPath {
   coins_unconfirmed: number
   next_opening_height: number | null
   next_opening_unix: number | null // estimated when next_opening_height is set
+}
+
+/** A timelocked spending path that a transaction spent the wallet's coins through. */
+export interface TimelockSpendPath {
+  path_id: string | null // null when the keys that signed do not single out a listed path
+  signers: string | null // who signs on that path; null together with path_id
+  // The timelocks the spend satisfied, a relative one first. Empty when the
+  // server could not read the spend and reports it as timelocked to be safe.
+  timelocks: Timelock[]
+}
+
+export interface TimelockSpend {
+  paths: TimelockSpendPath[]
 }
 
 export interface TimelockReminderSettings {

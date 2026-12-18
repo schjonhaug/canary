@@ -74,6 +74,7 @@ content_fields:
     absolute_before: "この日付は固定です。このウォレット内でコインを移動しても延期されません。"
     relative_open: "タイムロック付きの支払い経路で、このウォレットの一部のコインが使用可能になりました。カウントダウンをリセットするには、コインを移動してください。"
     absolute_open: "タイムロック付きの支払い経路で、このウォレットのコインが使用可能になりました。"
+  timelock_spend_note: "この取引は、リカバリー用や相続用の経路など、タイムロックの解除後にのみ使える支払い経路を使用しています。"
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -109,6 +110,9 @@ titles:
   balance_alert: "残高アラート"
   timelock_reminder: "タイムロックのリマインダー"
   timelock_open: "タイムロック解除"
+  timelock_spend:
+    pending: "タイムロック付き支払い経路で送信中"
+    confirmed: "タイムロック付き支払い経路で送信完了"
 
 # Email template content (email_provider.rs)
 email:

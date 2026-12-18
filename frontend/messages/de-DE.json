@@ -1075,7 +1075,8 @@
       "notificationsFailed": "Einige Benachrichtigungen fehlgeschlagen",
       "cpfpChild": "Child-Pays-For-Parent (CPFP) - Kind von {txid}",
       "replacedByTx": "Ersetzt durch Transaktion: {txid}",
-      "viewOnExplorer": "{txid} auf {explorer} anzeigen"
+      "viewOnExplorer": "{txid} auf {explorer} anzeigen",
+      "timelockSpend": "Nutzt einen Ausgabepfad mit Timelock"
     },
     "timeline": {
       "pending": "AUSSTEHEND",
@@ -1100,7 +1101,15 @@
     "labelPlaceholder": "Bezeichnung hinzufügen",
     "exportLabels": "Bezeichnungen exportieren",
     "importLabels": "Bezeichnungen importieren",
-    "labelActionFailed": "Transaktionsbezeichnungen konnten nicht aktualisiert werden. Bitte versuche es erneut."
+    "labelActionFailed": "Transaktionsbezeichnungen konnten nicht aktualisiert werden. Bitte versuche es erneut.",
+    "timelockSpend": {
+      "badge": "Pfad mit Timelock",
+      "heading": "Ausgabepfad",
+      "keys": "Benötigte Schlüssel",
+      "unlisted": "Pfad nicht ermittelt",
+      "description": "Diese Transaktion nutzt einen Ausgabepfad, der sich erst nach einem Timelock öffnet, etwa einen Wiederherstellungs- oder Erbschaftspfad.",
+      "unreadable": "Canary konnte nicht auslesen, welchen Ausgabepfad diese Transaktion genutzt hat. Vorsichtshalber wird sie als Ausgabe über einen Pfad mit Timelock gemeldet."
+    }
   },
   "billing": {
     "title": "Abonnement",
@@ -1647,6 +1656,10 @@
       "timelock": {
         "label": "Timelock-Erinnerungen",
         "description": "Bevor sich ein Ausgabepfad mit Timelock für die Coins dieser Wallet öffnet, und wenn er sich öffnet."
+      },
+      "timelockSpend": {
+        "label": "Ausgaben über Pfad mit Timelock",
+        "description": "Eine Transaktion gibt Coins dieser Wallet über einen Pfad mit Timelock aus, etwa einen Wiederherstellungs- oder Erbschaftspfad. Wird auch gesendet, wenn Transaktionswarnungen aus sind."
       }
     },
     "balance": {
@@ -1759,7 +1772,10 @@
       "timelock": {
         "on": "An",
         "off": "Aus"
-      }
+      },
+      "timelockSpends": "Ausgaben über Pfad mit Timelock",
+      "timelockSpendsOn": "An",
+      "timelockSpendsOff": "Aus"
     },
     "discard": {
       "confirm": "Ihre nicht gespeicherten Benachrichtigungsänderungen verwerfen?"

@@ -37,6 +37,7 @@ export function ContactSummaryCard({
   isSelfHostedMode,
   isReadOnly,
   hasTimelocks = false,
+  hasTimelockSpendAlerts = false,
   onEdit,
   onDeleted,
 }: {
@@ -45,6 +46,7 @@ export function ContactSummaryCard({
   isSelfHostedMode: boolean
   isReadOnly: boolean
   hasTimelocks?: boolean
+  hasTimelockSpendAlerts?: boolean
   onEdit: () => void
   onDeleted: () => void
 }) {
@@ -179,6 +181,11 @@ export function ContactSummaryCard({
           {hasTimelocks && (
             <SummaryItem label={t("summary.timelockReminders")}>
               {t(draft.notify_timelock_reminders ? "summary.timelock.on" : "summary.timelock.off")}
+            </SummaryItem>
+          )}
+          {hasTimelockSpendAlerts && (
+            <SummaryItem label={t("summary.timelockSpends")}>
+              {t(draft.notify_timelock_spends ? "summary.timelockSpendsOn" : "summary.timelockSpendsOff")}
             </SummaryItem>
           )}
         </dl>

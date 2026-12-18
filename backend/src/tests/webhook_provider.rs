@@ -1,9 +1,11 @@
 use crate::metadata::{
     BalanceAlertNotification, BalanceAlertType, Contact, ContentPrivacyLevel, EventType, Language,
     NotificationContentFields, NotificationMethod, ProviderType, TimelockReminderNotification,
-    TimelockReminderStage, Transaction, TransactionNotification, TransactionStatus,
+    TimelockReminderStage, TimelockSpend, TimelockSpendPath, Transaction, TransactionNotification,
+    TransactionStatus,
 };
 use crate::notifications::NotificationProvider;
+use crate::wallet::Timelock;
 use crate::webhook_provider::{
     WEBHOOK_MAX_CONCURRENT_DELIVERIES, WEBHOOK_SCHEMA_VERSION, WebhookPayload, WebhookProvider,
     redact_webhook_url, validate_webhook_url,
@@ -30,6 +32,7 @@ fn transaction(direction: EventType, confirmed: bool) -> Transaction {
         transaction_status: TransactionStatus::from_confirmed(confirmed),
         replaced_by_txid: None,
         replaced_at: None,
+        timelock_spend: None,
         notification_status: Vec::new(),
     }
 }
@@ -60,6 +63,7 @@ fn contact(url: &str, suffix: usize) -> Contact {
         notify_rbf: true,
         include_wallet_balance_in_tx_notifications: false,
         notify_timelock_reminders: true,
+        notify_timelock_spends: true,
     }
 }
 
@@ -328,6 +332,68 @@ fn builds_timelock_reminder_payloads_for_each_privacy_level() {
     assert_eq!(private["message"], "Wallet reminder: please check Canary");
 }
 
+/// A send that spent through a recovery path: one key, after 26,280 blocks.
+fn timelocked_spend(confirmed: bool) -> Transaction {
+    let mut transaction = transaction(EventType::Send, confirmed);
+    transaction.timelock_spend = Some(TimelockSpend {
+        paths: vec![TimelockSpendPath {
+            path_id: Some("0123abcd4567ef89".to_string()),
+            signers: Some("c0ffee11".to_string()),
+            timelocks: vec![Timelock::RelativeBlocks { blocks: 26_280 }],
+        }],
+    });
+    transaction
+}
+
+#[test]
+fn builds_timelocked_spend_payloads_for_each_privacy_level() {
+    let spending = TransactionNotification::Pending(timelocked_spend(false));
+    let spent = TransactionNotification::Confirmed(timelocked_spend(true));
+
+    let payload = payload_for(&spending);
+    assert_eq!(payload.title, "Spending via Timelocked Path - Cold Storage");
+    assert!(
+        payload.message.ends_with("recovery or inheritance path."),
+        "{}",
+        payload.message
+    );
+    // The event name is what tells the alert apart: the payload has the
+    // fields of any other transaction and never names the path or its keys.
+    assert_eq!(
+        serde_json::to_value(&payload).unwrap(),
+        json!({
+            "schema_version": WEBHOOK_SCHEMA_VERSION,
+            "event": "timelock_spending",
+            "title": payload.title,
+            "message": payload.message,
+            "sent_at": payload.sent_at,
+            "wallet": {
+                "name": "Cold Storage",
+            },
+            "transaction": {
+                "amount_sats": 125_000,
+                "current_balance_sats": 250_000,
+            },
+        })
+    );
+    assert_eq!(payload_for(&spent).event, "timelock_spent");
+
+    let useful = payload_for_level(&spent, ContentPrivacyLevel::Standard);
+    assert_eq!(useful.event, "timelock_spent");
+    assert!(useful.transaction.is_none());
+
+    for (notification, event, message) in [
+        (&spending, "activity_detected", "Wallet activity detected"),
+        (&spent, "activity_confirmed", "Wallet activity confirmed"),
+    ] {
+        let private = payload_for_level(notification, ContentPrivacyLevel::Minimal);
+        assert_eq!(private.event, event);
+        assert_eq!(private.message, message);
+        assert_eq!(private.title, message);
+        assert!(private.wallet.is_none());
+    }
+}
+
 #[test]
 fn saved_test_payload_includes_config_and_summary() {
     let contact = contact("https://hooks.example.com/canary", 1);
@@ -365,11 +431,24 @@ fn privacy_levels_omit_excluded_webhook_fields_for_every_event() {
         TransactionNotification::Confirmed(transaction(EventType::Receive, true)),
         TransactionNotification::Pending(rbf),
         TransactionNotification::Pending(cpfp),
+        TransactionNotification::Pending(timelocked_spend(false)),
+        TransactionNotification::Confirmed(timelocked_spend(true)),
         TransactionNotification::BalanceAlert(balance_alert()),
         timelock_reminder(TimelockReminderStage::Before { days_left: 30 }),
     ];
 
     for notification in notifications {
+        for payload in [
+            payload_for_level(&notification, ContentPrivacyLevel::Minimal),
+            payload_for_level(&notification, ContentPrivacyLevel::Standard),
+            payload_for_level(&notification, ContentPrivacyLevel::Detailed),
+        ] {
+            let text = serde_json::to_value(payload).unwrap().to_string();
+            for excluded in ["0123abcd4567ef89", "c0ffee11", "26280"] {
+                assert!(!text.contains(excluded), "Leaked {excluded}: {text}");
+            }
+        }
+
         let minimal = serde_json::to_value(payload_for_level(
             &notification,
             ContentPrivacyLevel::Minimal,

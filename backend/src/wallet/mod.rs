@@ -16,6 +16,7 @@ pub(crate) mod median_time;
 mod persistence;
 mod scheduler;
 pub(crate) mod spending_paths;
+pub(crate) mod spent_paths;
 mod tier_sync;
 
 #[cfg(test)]
@@ -23,6 +24,7 @@ mod tests;
 
 pub use creation::WalletCreationService;
 pub use manager::WalletManager;
+pub use spending_paths::Timelock;
 
 use crate::metadata::{WalletMetadata, WalletStatus};
 use bdk_wallet::PersistedWallet;

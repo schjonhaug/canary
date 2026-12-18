@@ -74,6 +74,7 @@ content_fields:
     absolute_before: "This date is fixed. Moving the coins within this wallet won't delay it."
     relative_open: "A timelocked path can now spend some coins in this wallet. Move them to restart the countdown."
     absolute_open: "A timelocked path can now spend the coins in this wallet."
+  timelock_spend_note: "This transaction spends through a path that only opens after a timelock, such as a recovery or inheritance path."
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -109,6 +110,9 @@ titles:
   balance_alert: "Balance Alert"
   timelock_reminder: "Timelock Reminder"
   timelock_open: "Timelock Open"
+  timelock_spend:
+    pending: "Spending via Timelocked Path"
+    confirmed: "Spent via Timelocked Path"
 
 # Email template content (email_provider.rs)
 email:

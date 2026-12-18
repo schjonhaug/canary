@@ -58,6 +58,39 @@ export function parseLeadDays(text: string): number[] | null {
   return values.sort((a, b) => b - a)
 }
 
+/**
+ * Words a timelock the way the spending paths list does, for example
+ * "After about 6 months (26,280 blocks)".
+ */
+export function useTimelockLabel(): (timelock: Timelock) => string {
+  const t = useTranslations("wallets.spendingPaths")
+  const { formatNumber, locale } = useFormatters()
+  const duration = (seconds: number) => {
+    const { unit, count } = approximateDuration(seconds)
+    return t(`duration.${unit}`, { count })
+  }
+
+  return (timelock) => {
+    switch (timelock.kind) {
+      case "relative_blocks":
+        return t("afterBlocks", {
+          blocks: formatNumber(timelock.blocks),
+          duration: duration(timelock.blocks * SECONDS_PER_BLOCK),
+        })
+      case "relative_time":
+        return t("afterTime", { duration: duration(timelock.units * SECONDS_PER_RELATIVE_TIME_UNIT) })
+      case "absolute_height":
+        return t("fromBlock", { height: formatNumber(timelock.height) })
+      case "absolute_time":
+        return t("fromDate", { date: formatMediumDate(timelock.unix_time, locale) })
+    }
+  }
+}
+
+function formatMediumDate(unix: number, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(unix * 1000))
+}
+
 function isRelative(timelock: Timelock): boolean {
   return timelock.kind === "relative_blocks" || timelock.kind === "relative_time"
 }
@@ -210,29 +243,9 @@ function SpendingPathList({
 function SpendingPathRow({ path, coinsCounted }: { path: SpendingPath; coinsCounted: boolean }) {
   const t = useTranslations("wallets.spendingPaths")
   const uiLocale = useLocale()
-  const { formatNumber, locale } = useFormatters()
-  const formatDate = (unix: number) =>
-    new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(unix * 1000))
-  const duration = (seconds: number) => {
-    const { unit, count } = approximateDuration(seconds)
-    return t(`duration.${unit}`, { count })
-  }
-
-  const timelockLabel = (timelock: Timelock) => {
-    switch (timelock.kind) {
-      case "relative_blocks":
-        return t("afterBlocks", {
-          blocks: formatNumber(timelock.blocks),
-          duration: duration(timelock.blocks * SECONDS_PER_BLOCK),
-        })
-      case "relative_time":
-        return t("afterTime", { duration: duration(timelock.units * SECONDS_PER_RELATIVE_TIME_UNIT) })
-      case "absolute_height":
-        return t("fromBlock", { height: formatNumber(timelock.height) })
-      case "absolute_time":
-        return t("fromDate", { date: formatDate(timelock.unix_time) })
-    }
-  }
+  const { locale } = useFormatters()
+  const timelockLabel = useTimelockLabel()
+  const formatDate = (unix: number) => formatMediumDate(unix, locale)
 
   const timelocked = path.timelocks.length > 0
   const relative = path.timelocks.some(isRelative)
