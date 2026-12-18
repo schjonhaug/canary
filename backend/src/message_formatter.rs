@@ -2,9 +2,13 @@
 //! privacy level, and formats localized titles, messages and BTC and fiat amounts.
 
 use crate::metadata::{
-    BalanceAlertType, EventType, Language, NotificationContentFields, TransactionNotification,
-    TransactionStatus,
+    BalanceAlertType, EventType, Language, NotificationContentFields, TimelockReminderStage,
+    TransactionNotification, TransactionStatus,
 };
+use crate::notifications::timelock_event_name;
+use icu::calendar::{Date, Gregorian};
+use icu::datetime::FixedCalendarDateTimeFormatter;
+use icu::datetime::fieldsets::YMD;
 use icu::decimal::DecimalFormatter;
 use icu::decimal::input::Decimal;
 use icu::decimal::options::DecimalFormatterOptions;
@@ -26,6 +30,24 @@ pub struct FilteredNotificationContent {
     pub balance_alert_condition: Option<BalanceAlertType>,
     pub balance_alert_threshold: Option<FilteredBalanceAlertThreshold>,
     pub balance_alert_balance_sats: Option<i64>,
+    /// Present for every timelock reminder, so even a message without the
+    /// event type reads as a reminder rather than as wallet activity.
+    pub timelock_reminder: Option<FilteredTimelockReminder>,
+}
+
+/// The parts of a timelock reminder that a delivery method may disclose.
+///
+/// The stage and advice follow the event type field. Coins, amount and the
+/// opening date and block follow the amount field: the opening block and
+/// amounts together can single out the coins on chain.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FilteredTimelockReminder {
+    pub stage: Option<TimelockReminderStage>,
+    pub relative: Option<bool>,
+    pub coin_count: Option<usize>,
+    pub amount_sats: Option<i64>,
+    pub opens_at_unix: Option<u64>,
+    pub opens_at_height: Option<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -62,6 +84,7 @@ impl FilteredNotificationContent {
                 balance_alert_condition: None,
                 balance_alert_threshold: None,
                 balance_alert_balance_sats: None,
+                timelock_reminder: None,
             },
             TransactionNotification::BalanceAlert(alert) => Self {
                 confirmed,
@@ -80,12 +103,36 @@ impl FilteredNotificationContent {
                 balance_alert_balance_sats: fields
                     .balance_alert_balance
                     .then_some(alert.current_balance_sats),
+                timelock_reminder: None,
+            },
+            TransactionNotification::TimelockReminder(reminder) => Self {
+                confirmed,
+                event,
+                wallet_name: selected_wallet_name,
+                transaction_amount_sats: None,
+                transaction_balance_sats: None,
+                balance_alert_condition: None,
+                balance_alert_threshold: None,
+                balance_alert_balance_sats: None,
+                timelock_reminder: Some(FilteredTimelockReminder {
+                    stage: fields.event_type.then_some(reminder.stage),
+                    relative: fields.event_type.then_some(reminder.relative),
+                    coin_count: fields.transaction_amount.then_some(reminder.coin_count),
+                    amount_sats: fields.transaction_amount.then_some(reminder.amount_sats),
+                    opens_at_unix: fields.transaction_amount.then_some(reminder.opens_at_unix),
+                    opens_at_height: fields
+                        .transaction_amount
+                        .then_some(reminder.opens_at_height)
+                        .flatten(),
+                }),
             },
         }
     }
 
     pub fn webhook_event(&self) -> &'static str {
-        self.event.unwrap_or(if self.confirmed {
+        self.event.unwrap_or(if self.timelock_reminder.is_some() {
+            "wallet_reminder"
+        } else if self.confirmed {
             "activity_confirmed"
         } else {
             "activity_detected"
@@ -110,6 +157,7 @@ fn event_name(notification: &TransactionNotification) -> &'static str {
             EventType::Send => "sent",
         },
         TransactionNotification::BalanceAlert(_) => "balance_alert",
+        TransactionNotification::TimelockReminder(reminder) => timelock_event_name(reminder),
     }
 }
 
@@ -133,11 +181,7 @@ impl MessageFormatter {
         language: Language,
     ) -> String {
         let locale = language.as_str();
-        let mut lines = vec![if content.confirmed {
-            t!("privacy.activity_confirmed", locale = locale).to_string()
-        } else {
-            t!("privacy.activity_detected", locale = locale).to_string()
-        }];
+        let mut lines = vec![Self::generic_line(content, language)];
 
         if let Some(wallet_name) = &content.wallet_name {
             lines.push(
@@ -150,14 +194,15 @@ impl MessageFormatter {
             );
         }
         if let Some(event) = content.event {
-            lines.push(
-                t!(
-                    "content_fields.event",
-                    locale = locale,
-                    value = Self::localized_event_name(event, language)
-                )
-                .to_string(),
-            );
+            let value = match content
+                .timelock_reminder
+                .as_ref()
+                .and_then(|reminder| reminder.stage)
+            {
+                Some(stage) => Self::timelock_stage_text(stage, language),
+                None => Self::localized_event_name(event, language),
+            };
+            lines.push(t!("content_fields.event", locale = locale, value = value).to_string());
         }
         if let Some(amount_sats) = content.transaction_amount_sats {
             lines.push(
@@ -218,23 +263,113 @@ impl MessageFormatter {
                 .to_string(),
             );
         }
+        if let Some(reminder) = &content.timelock_reminder {
+            lines.extend(Self::timelock_reminder_lines(reminder, language));
+        }
 
         lines.join("\n")
+    }
+
+    /// The first line of every message, which never discloses optional fields.
+    fn generic_line(content: &FilteredNotificationContent, language: Language) -> String {
+        let locale = language.as_str();
+        if content.timelock_reminder.is_some() {
+            t!("privacy.wallet_reminder", locale = locale).to_string()
+        } else if content.confirmed {
+            t!("privacy.activity_confirmed", locale = locale).to_string()
+        } else {
+            t!("privacy.activity_detected", locale = locale).to_string()
+        }
+    }
+
+    /// The reminder's advice, coins and opening lines that the delivery
+    /// method may disclose.
+    fn timelock_reminder_lines(
+        reminder: &FilteredTimelockReminder,
+        language: Language,
+    ) -> Vec<String> {
+        let locale = language.as_str();
+        let mut lines = Vec::new();
+        if let (Some(stage), Some(relative)) = (reminder.stage, reminder.relative) {
+            let advice = match (stage, relative) {
+                (TimelockReminderStage::Before { .. }, true) => t!(
+                    "content_fields.timelock_advice.relative_before",
+                    locale = locale
+                ),
+                (TimelockReminderStage::Before { .. }, false) => t!(
+                    "content_fields.timelock_advice.absolute_before",
+                    locale = locale
+                ),
+                (TimelockReminderStage::Open, true) => {
+                    t!(
+                        "content_fields.timelock_advice.relative_open",
+                        locale = locale
+                    )
+                }
+                (TimelockReminderStage::Open, false) => {
+                    t!(
+                        "content_fields.timelock_advice.absolute_open",
+                        locale = locale
+                    )
+                }
+            };
+            lines.push(advice.to_string());
+        }
+        if let (Some(count), Some(amount_sats)) = (reminder.coin_count, reminder.amount_sats) {
+            lines.push(
+                t!(
+                    "content_fields.coins_affected",
+                    locale = locale,
+                    count = count,
+                    amount = format!("{} BTC", Self::format_btc_amount(amount_sats, language))
+                )
+                .to_string(),
+            );
+        }
+        if let Some(date) = reminder
+            .opens_at_unix
+            .and_then(|unix| Self::format_date(unix, language))
+        {
+            let line = if let Some(height) = reminder.opens_at_height {
+                t!(
+                    "content_fields.opens_around",
+                    locale = locale,
+                    date = date,
+                    height = height
+                )
+            } else {
+                t!("content_fields.opens_on", locale = locale, date = date)
+            };
+            lines.push(line.to_string());
+        }
+        lines
+    }
+
+    /// "Timelock opens in N days" or "Timelock open".
+    fn timelock_stage_text(stage: TimelockReminderStage, language: Language) -> String {
+        let locale = language.as_str();
+        match stage {
+            TimelockReminderStage::Before { days_left: 1 } => {
+                t!("content_fields.timelock_opens_in_one", locale = locale).to_string()
+            }
+            TimelockReminderStage::Before { days_left } => t!(
+                "content_fields.timelock_opens_in",
+                locale = locale,
+                days = days_left
+            )
+            .to_string(),
+            TimelockReminderStage::Open => {
+                t!("content_fields.timelock_open", locale = locale).to_string()
+            }
+        }
     }
 
     pub fn create_localized_filtered_title(
         content: &FilteredNotificationContent,
         language: Language,
     ) -> String {
-        let locale = language.as_str();
         let base = content.event.map_or_else(
-            || {
-                if content.confirmed {
-                    t!("privacy.activity_confirmed", locale = locale).to_string()
-                } else {
-                    t!("privacy.activity_detected", locale = locale).to_string()
-                }
-            },
+            || Self::generic_line(content, language),
             |event| Self::localized_event_name(event, language),
         );
         match &content.wallet_name {
@@ -252,6 +387,8 @@ impl MessageFormatter {
             "received" => t!("titles.receive.confirmed", locale = locale).to_string(),
             "rbf" => t!("titles.rbf", locale = locale).to_string(),
             "cpfp" => t!("titles.send.cpfp", locale = locale).to_string(),
+            "timelock_reminder" => t!("titles.timelock_reminder", locale = locale).to_string(),
+            "timelock_open" => t!("titles.timelock_open", locale = locale).to_string(),
             _ => t!("titles.balance_alert", locale = locale).to_string(),
         }
     }
@@ -269,6 +406,31 @@ impl MessageFormatter {
             Language::Danish => locale!("da"),
             Language::Swedish => locale!("sv"),
         }
+    }
+
+    /// Formats the UTC calendar date of a UNIX time for the language, for
+    /// example "1 Sept 2027". `None` when the time is out of range.
+    pub fn format_date(unix_time: u64, language: Language) -> Option<String> {
+        let date_time = chrono::DateTime::from_timestamp(i64::try_from(unix_time).ok()?, 0)?;
+        let naive = date_time.date_naive();
+        let date = Date::try_new_gregorian(
+            chrono::Datelike::year(&naive),
+            u8::try_from(chrono::Datelike::month(&naive)).ok()?,
+            u8::try_from(chrono::Datelike::day(&naive)).ok()?,
+        )
+        .ok()?;
+        let formatter = FixedCalendarDateTimeFormatter::<Gregorian, _>::try_new(
+            Self::language_to_locale(language).into(),
+            YMD::medium(),
+        )
+        .ok()?;
+        Some(
+            formatter
+                .format(&date)
+                .write_to_string()
+                .into_owned()
+                .replace(['\u{a0}', '\u{202f}'], " "),
+        )
     }
 
     /// Format Bitcoin amount based on language preference using ICU4X

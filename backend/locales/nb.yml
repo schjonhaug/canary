@@ -50,6 +50,7 @@ common:
 privacy:
   activity_detected: "Lommebokaktivitet oppdaget"
   activity_confirmed: "Lommebokaktivitet bekreftet"
+  wallet_reminder: "Lommebokpåminnelse: sjekk Canary"
 
 content_fields:
   wallet: "Lommebok: %{value}"
@@ -62,6 +63,17 @@ content_fields:
     above: "Over"
     below: "Under"
     equals: "Lik"
+  timelock_opens_in_one: "Tidslåsen åpnes om 1 dag"
+  timelock_opens_in: "Tidslåsen åpnes om %{days} dager"
+  timelock_open: "Tidslåsen er åpen"
+  coins_affected: "Berørte mynter: %{count} (%{amount})"
+  opens_around: "Åpnes rundt: %{date} (blokk %{height})"
+  opens_on: "Åpnes: %{date}"
+  timelock_advice:
+    relative_before: "Flytt myntene til en ny adresse i denne lommeboken før det for å starte nedtellingen på nytt."
+    absolute_before: "Denne datoen er fast. Å flytte myntene i denne lommeboken utsetter den ikke."
+    relative_open: "En tidslåst betalingsvei kan nå bruke noen av myntene i denne lommeboken. Flytt dem for å starte nedtellingen på nytt."
+    absolute_open: "En tidslåst betalingsvei kan nå bruke myntene i denne lommeboken."
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -95,6 +107,8 @@ titles:
     confirmed: "Bitcoin sendt"
     cpfp: "CPFP-gebyrøkning"
   balance_alert: "Saldovarsel"
+  timelock_reminder: "Tidslås-påminnelse"
+  timelock_open: "Tidslås åpen"
 
 # Email template content (email_provider.rs)
 email:

@@ -15,7 +15,7 @@ import { useNtfyServerTarget } from "@/hooks/useNtfyServerUrl"
 import { api, ApiError } from "@/lib/api"
 import { getTranslatedApiError } from "@/lib/utils"
 import type { BalanceAlert, Contact } from "@/types"
-import { AlertTimingControls } from "./alert-controls"
+import { AlertTimingControls, TimelockReminderControl } from "./alert-controls"
 import { BalanceDraftControls, formatBalanceDraft } from "./balance-draft-controls"
 import { ContentPresetControls } from "./content-presets"
 import {
@@ -50,6 +50,7 @@ export function ContactEditor({
   registeredProviderNames,
   preferredFiatCurrency,
   alertBalance,
+  hasTimelocks = false,
   onCancel,
   onSaved,
 }: {
@@ -60,6 +61,7 @@ export function ContactEditor({
   registeredProviderNames: string[]
   preferredFiatCurrency: string
   alertBalance: WalletAlertBalance
+  hasTimelocks?: boolean
   onCancel: () => void
   onSaved: (failedOperations?: string[]) => void
 }) {
@@ -349,6 +351,9 @@ export function ContactEditor({
             alertBalance={alertBalance}
             disabled={saving}
           />
+          {hasTimelocks && (
+            <TimelockReminderControl draft={draft} onChange={setDraft} disabled={saving} />
+          )}
         </EditorSection>
 
         <EditorSection title={t("wizard.steps.privacy.title")} description={t("editor.privacyHint")}>

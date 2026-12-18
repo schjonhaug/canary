@@ -11,6 +11,8 @@ import {
   WalletNotificationsResponse,
   NotificationStatus,
   NotificationContentFields,
+  SpendingPathsResponse,
+  TimelockReminderSettings,
 } from '../types'
 
 export interface ProviderInfo {
@@ -245,6 +247,7 @@ class ApiClient {
       notify_cpfp?: boolean
       notify_rbf?: boolean
       include_wallet_balance_in_tx_notifications?: boolean
+      notify_timelock_reminders?: boolean
     }
   ): Promise<{ id: string }> {
     const response = await this.request<CreateContactResponse>(`/api/wallets/${walletChecksum}/contacts`, {
@@ -303,6 +306,7 @@ class ApiClient {
       notify_cpfp?: boolean
       notify_rbf?: boolean
       include_wallet_balance_in_tx_notifications?: boolean
+      notify_timelock_reminders?: boolean
     }
   ): Promise<Contact> {
     return this.request<Contact>(`/api/wallets/${walletChecksum}/contacts/${contactId}`, {
@@ -542,6 +546,21 @@ class ApiClient {
   }
 
   // Balance Alert API methods
+  // Spending paths and timelock reminders
+  async getSpendingPaths(walletChecksum: string): Promise<SpendingPathsResponse> {
+    return this.request<SpendingPathsResponse>(`/api/wallets/${walletChecksum}/spending-paths`)
+  }
+
+  async updateTimelockReminders(
+    walletChecksum: string,
+    settings: TimelockReminderSettings
+  ): Promise<TimelockReminderSettings> {
+    return this.request<TimelockReminderSettings>(`/api/wallets/${walletChecksum}/timelock-reminders`, {
+      method: 'PUT',
+      body: JSON.stringify(settings),
+    })
+  }
+
   async getBalanceAlerts(walletChecksum: string): Promise<BalanceAlert[]> {
     const response = await this.request<{ alerts: BalanceAlert[] }>(`/api/wallets/${walletChecksum}/balance-alerts`)
     return response.alerts

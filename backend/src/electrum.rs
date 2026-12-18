@@ -31,6 +31,8 @@ pub const BATCH_SIZE: usize = 20;
 const PRIMARY_SYNC_TIMEOUT_SECS: u64 = 180;
 const FULL_SCAN_TIMEOUT_SECS: u64 = 600;
 const BLOCK_OP_TIMEOUT_SECS: u64 = 10;
+/// Block headers asked for in one batch request: ten median time past windows.
+const HEADER_BATCH_SIZE: usize = 110;
 const SUBSCRIPTION_CLEANUP_TIMEOUT_SECS: u64 = 60;
 /// How long one socket read or write may block before electrum-client gives up on it.
 ///
@@ -472,6 +474,37 @@ impl ElectrumClient {
             height,
             timestamp: u64::from(header.time),
         })
+    }
+
+    /// Header timestamps of the blocks at `heights`, in the same order.
+    ///
+    /// Fails when the server does not return every header, for example for a
+    /// height above its tip.
+    pub async fn get_block_times(&self, heights: Vec<u32>) -> Result<Vec<u64>, ElectrumError> {
+        let _operation = self.acquire_operation().await;
+        let mut times = Vec::with_capacity(heights.len());
+        for batch in heights.chunks(HEADER_BATCH_SIZE) {
+            let batch = batch.to_vec();
+            let expected = batch.len();
+            let headers = run_blocking(
+                &self.client,
+                "Block header batch lookup",
+                Duration::from_secs(BLOCK_OP_TIMEOUT_SECS),
+                move |client| client.inner.batch_block_header(batch),
+            )
+            .await?;
+            if headers.len() != expected {
+                return Err(ElectrumError::Client {
+                    operation: "Block header batch lookup",
+                    source: electrum_client::Error::Message(format!(
+                        "expected {expected} block headers, got {}",
+                        headers.len()
+                    )),
+                });
+            }
+            times.extend(headers.iter().map(|header| u64::from(header.time)));
+        }
+        Ok(times)
     }
 
     /// Get transaction history for a specific script pubkey (for address watches)

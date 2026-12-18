@@ -50,6 +50,7 @@ common:
 privacy:
   activity_detected: "Plånboksaktivitet upptäckt"
   activity_confirmed: "Plånboksaktivitet bekräftad"
+  wallet_reminder: "Plånbokspåminnelse: kolla Canary"
 
 content_fields:
   wallet: "Plånbok: %{value}"
@@ -62,6 +63,17 @@ content_fields:
     above: "Över"
     below: "Under"
     equals: "Lika med"
+  timelock_opens_in_one: "Tidslåset öppnas om 1 dag"
+  timelock_opens_in: "Tidslåset öppnas om %{days} dagar"
+  timelock_open: "Tidslåset är öppet"
+  coins_affected: "Berörda mynt: %{count} (%{amount})"
+  opens_around: "Öppnas omkring: %{date} (block %{height})"
+  opens_on: "Öppnas: %{date}"
+  timelock_advice:
+    relative_before: "Flytta mynten till en ny adress i den här plånboken innan dess för att starta om nedräkningen."
+    absolute_before: "Det här datumet är fast. Att flytta mynten inom den här plånboken skjuter inte upp det."
+    relative_open: "En tidslåst betalningsväg kan nu spendera en del av mynten i den här plånboken. Flytta dem för att starta om nedräkningen."
+    absolute_open: "En tidslåst betalningsväg kan nu spendera mynten i den här plånboken."
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -95,6 +107,8 @@ titles:
     confirmed: "Bitcoin skickat"
     cpfp: "CPFP-avgiftshöjning"
   balance_alert: "Saldovarning"
+  timelock_reminder: "Tidslåspåminnelse"
+  timelock_open: "Tidslås öppet"
 
 # Email template content (email_provider.rs)
 email:

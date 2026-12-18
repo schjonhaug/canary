@@ -27,7 +27,7 @@ pub async fn build_notification_manager(
     if config.is_self_hosted_mode() {
         register_self_hosted_providers(&mut manager, config, metadata_db).await;
     } else {
-        register_cloud_providers(&mut manager, config);
+        register_cloud_providers(&mut manager, config, metadata_db);
     }
     manager
 }
@@ -69,7 +69,11 @@ async fn register_self_hosted_providers(
     }
 }
 
-fn register_cloud_providers(manager: &mut NotificationManager, config: &AppConfig) {
+fn register_cloud_providers(
+    manager: &mut NotificationManager,
+    config: &AppConfig,
+    metadata_db: &MetadataDb,
+) {
     if config.is_ntfy_enabled() {
         info!("Registering ntfy notification provider");
         manager.register_provider(Arc::new(NtfyProvider::with_trusted_auth(
@@ -91,13 +95,14 @@ fn register_cloud_providers(manager: &mut NotificationManager, config: &AppConfi
     }
 
     if config.is_email_enabled() {
-        // The queue worker must be running before the provider can enqueue mail.
-        match EmailQueueConfig::from_config(config).and_then(email_queue::start_email_queue_worker)
-        {
-            Ok(()) => {
+        // The provider enqueues mail on the queue that the worker reads.
+        match EmailQueueConfig::from_config(config).map(email_queue::start_email_queue_worker) {
+            Ok(queue) => {
                 info!("Registering email notification provider (rate-limited queue)");
                 manager.register_provider(Arc::new(EmailProvider::new(
                     EmailConfig::from_config(config).is_ok(),
+                    queue,
+                    metadata_db.clone(),
                 )));
             }
             Err(e) => warn!("Email notifications are disabled: {e}"),
