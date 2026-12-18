@@ -27,6 +27,7 @@ export type ContactDraft = {
   notify_rbf: boolean
   include_wallet_balance_in_tx_notifications: boolean
   notify_timelock_reminders: boolean
+  notify_timelock_spends: boolean
 }
 
 export type BalanceDraft = Omit<CreateBalanceAlertRequest, "contact_id"> & {

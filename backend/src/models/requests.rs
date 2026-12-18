@@ -89,6 +89,10 @@ pub struct CreateContactWithMethodsRequest {
     /// Reminders before a timelocked spending path opens. On unless turned off.
     #[serde(default = "default_true")]
     pub notify_timelock_reminders: bool,
+    /// Alerts when a spend goes through a timelocked spending path. On unless
+    /// turned off.
+    #[serde(default = "default_true")]
+    pub notify_timelock_spends: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -123,6 +127,8 @@ pub struct UpdateContactRequest {
     pub include_wallet_balance_in_tx_notifications: Option<bool>,
     #[serde(default)]
     pub notify_timelock_reminders: Option<bool>,
+    #[serde(default)]
+    pub notify_timelock_spends: Option<bool>,
 }
 
 #[derive(Deserialize, Serialize)]

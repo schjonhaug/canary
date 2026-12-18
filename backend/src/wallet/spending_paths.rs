@@ -21,7 +21,7 @@ use miniscript::bitcoin::{absolute, relative};
 use miniscript::descriptor::{DescriptorPublicKey, SinglePubKey};
 use miniscript::policy::{Liftable, semantic::Policy};
 use miniscript::{AbsLockTime, Descriptor, ForEachKey, RelLockTime, Threshold};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 use std::sync::Arc;
 
@@ -60,9 +60,9 @@ pub(crate) enum SpendingPathError {
 }
 
 /// The timelock that gates a spending path.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub(crate) enum Timelock {
+pub enum Timelock {
     /// `older(n)` counted in blocks since the coin confirmed.
     RelativeBlocks { blocks: u16 },
     /// `older(n)` counted in 512-second units since the coin confirmed.
@@ -95,25 +95,11 @@ impl Timelock {
     }
 
     fn from_relative(lock: RelLockTime) -> Self {
-        match relative::LockTime::from(lock) {
-            relative::LockTime::Blocks(height) => Timelock::RelativeBlocks {
-                blocks: height.value(),
-            },
-            relative::LockTime::Time(time) => Timelock::RelativeTime {
-                units: time.value(),
-            },
-        }
+        relative::LockTime::from(lock).into()
     }
 
     fn from_absolute(lock: AbsLockTime) -> Self {
-        match absolute::LockTime::from(lock) {
-            absolute::LockTime::Blocks(height) => Timelock::AbsoluteHeight {
-                height: height.to_consensus_u32(),
-            },
-            absolute::LockTime::Seconds(time) => Timelock::AbsoluteTime {
-                unix_time: time.to_consensus_u32(),
-            },
-        }
+        absolute::LockTime::from(lock).into()
     }
 
     fn canonical(self) -> String {
@@ -122,6 +108,32 @@ impl Timelock {
             Timelock::RelativeTime { units } => format!("older_time:{units}"),
             Timelock::AbsoluteHeight { height } => format!("after_height:{height}"),
             Timelock::AbsoluteTime { unix_time } => format!("after_time:{unix_time}"),
+        }
+    }
+}
+
+impl From<relative::LockTime> for Timelock {
+    fn from(lock: relative::LockTime) -> Self {
+        match lock {
+            relative::LockTime::Blocks(height) => Timelock::RelativeBlocks {
+                blocks: height.value(),
+            },
+            relative::LockTime::Time(time) => Timelock::RelativeTime {
+                units: time.value(),
+            },
+        }
+    }
+}
+
+impl From<absolute::LockTime> for Timelock {
+    fn from(lock: absolute::LockTime) -> Self {
+        match lock {
+            absolute::LockTime::Blocks(height) => Timelock::AbsoluteHeight {
+                height: height.to_consensus_u32(),
+            },
+            absolute::LockTime::Seconds(time) => Timelock::AbsoluteTime {
+                unix_time: time.to_consensus_u32(),
+            },
         }
     }
 }
@@ -171,16 +183,37 @@ impl SpendingPath {
 pub(crate) fn spending_paths(descriptor: &str) -> Result<Vec<SpendingPath>, SpendingPathError> {
     let descriptor = Descriptor::<DescriptorPublicKey>::from_str(descriptor.trim())
         .map_err(|error| SpendingPathError::InvalidDescriptor(error.to_string()))?;
-    let policy = lift_spendable(&descriptor)?.normalized();
+    Ok(path_requirements(&descriptor)?
+        .into_iter()
+        .map(|requirements| requirements.path)
+        .collect())
+}
 
-    let mut paths: Vec<SpendingPath> = Vec::new();
+/// A spending path together with the key requirements that satisfy it, for
+/// telling which path a spend went through (see [`super::spent_paths`]).
+pub(super) struct PathRequirements {
+    pub(super) path: SpendingPath,
+    /// Requirements free of timelocks that must all be met, over the
+    /// descriptor's own keys.
+    pub(super) parts: Vec<Arc<Policy<DescriptorPublicKey>>>,
+}
+
+/// The spending paths of a parsed descriptor with their key requirements, in
+/// the order of [`spending_paths`].
+pub(super) fn path_requirements(
+    descriptor: &Descriptor<DescriptorPublicKey>,
+) -> Result<Vec<PathRequirements>, SpendingPathError> {
+    let policy = lift_spendable(descriptor)?.normalized();
+
+    let mut paths: Vec<PathRequirements> = Vec::new();
     for condition in expand(&policy)? {
+        let parts = condition.parts.clone();
         let path = condition.into_path();
-        if !paths.iter().any(|existing| existing.id == path.id) {
-            paths.push(path);
+        if !paths.iter().any(|existing| existing.path.id == path.id) {
+            paths.push(PathRequirements { path, parts });
         }
     }
-    paths.sort_by_key(sort_key);
+    paths.sort_by_key(|requirements| sort_key(&requirements.path));
     Ok(paths)
 }
 

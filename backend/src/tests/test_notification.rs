@@ -82,6 +82,7 @@ async fn setup_ntfy_contact(db: &MetadataDb) -> Fixture {
                 notify_rbf: true,
                 include_wallet_balance_in_tx_notifications: false,
                 notify_timelock_reminders: true,
+                notify_timelock_spends: true,
             },
         )
         .await

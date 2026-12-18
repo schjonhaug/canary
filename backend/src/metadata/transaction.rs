@@ -4,7 +4,7 @@
 
 use super::pool::MetadataDb;
 use super::types::{
-    Bip329Label, EventType, NotificationLogParams, NotificationStatus, Transaction,
+    Bip329Label, EventType, NotificationLogParams, NotificationStatus, TimelockSpend, Transaction,
     TransactionCursor, TransactionInsert, TransactionPage, TransactionPageRequest,
     TransactionWithWallet,
 };
@@ -19,11 +19,16 @@ impl MetadataDb {
     // ============================
     pub async fn insert_transaction(&self, transaction: &TransactionInsert) -> Result<String> {
         let transaction = transaction.clone();
+        let timelock_spend = transaction
+            .timelock_spend
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()?;
 
         self.with_conn(move |conn| {
             conn.execute(
-                "INSERT OR IGNORE INTO transactions (txid, wallet_checksum, transaction_type, amount_sats, fee_sats, block_height, first_seen_at, confirmed_at, parent_txid, transaction_status, replaced_by_txid, replaced_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                "INSERT OR IGNORE INTO transactions (txid, wallet_checksum, transaction_type, amount_sats, fee_sats, block_height, first_seen_at, confirmed_at, parent_txid, transaction_status, replaced_by_txid, replaced_at, timelock_spend)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 params![
                     &transaction.txid,
                     &transaction.wallet_checksum,
@@ -37,6 +42,7 @@ impl MetadataDb {
                     transaction.transaction_status,
                     transaction.replaced_by_txid.as_ref(),
                     transaction.replaced_at,
+                    timelock_spend,
                 ],
             )?;
             Ok(transaction.txid.clone())
@@ -53,7 +59,7 @@ impl MetadataDb {
 
         self.with_conn(move |conn| {
             let mut stmt = conn.prepare(
-                "SELECT txid, wallet_checksum, transaction_type, amount_sats, fee_sats, block_height, first_seen_at, confirmed_at, parent_txid, transaction_status, replaced_by_txid, replaced_at
+                "SELECT txid, wallet_checksum, transaction_type, amount_sats, fee_sats, block_height, first_seen_at, confirmed_at, parent_txid, transaction_status, replaced_by_txid, replaced_at, timelock_spend
                  FROM transactions
                  WHERE wallet_checksum = ?1 AND txid = ?2"
             )?;
@@ -73,6 +79,7 @@ impl MetadataDb {
                     transaction_status: row.get(9)?,
                     replaced_by_txid: row.get(10)?,
                     replaced_at: row.get(11)?,
+                    timelock_spend: timelock_spend_from_sql(row.get(12)?),
                     notification_status: vec![], // Will be populated by calling code if needed
                 })
             })?;
@@ -228,7 +235,7 @@ impl MetadataDb {
             let sort_timestamp_expr = "COALESCE(t.confirmed_at, t.first_seen_at)";
             let change_timestamp_expr = "MAX(COALESCE(t.confirmed_at, t.first_seen_at), COALESCE(t.replaced_at, 0))";
             let mut query =
-                "SELECT t.txid, t.wallet_checksum, w.name, t.transaction_type, t.amount_sats, t.fee_sats, t.block_height, t.first_seen_at, t.confirmed_at, t.parent_txid, t.transaction_status, t.replaced_by_txid, t.replaced_at, t.label
+                "SELECT t.txid, t.wallet_checksum, w.name, t.transaction_type, t.amount_sats, t.fee_sats, t.block_height, t.first_seen_at, t.confirmed_at, t.parent_txid, t.transaction_status, t.replaced_by_txid, t.replaced_at, t.label, t.timelock_spend
                  FROM transactions t
                  JOIN wallets w ON t.wallet_checksum = w.checksum
                  WHERE t.wallet_checksum = ?"
@@ -275,6 +282,7 @@ impl MetadataDb {
                     replaced_by_txid: row.get(11)?,
                     replaced_at: row.get(12)?,
                     label: row.get(13)?,
+                    timelock_spend: timelock_spend_from_sql(row.get(14)?),
                     notification_status: vec![],
                 })
             })?;
@@ -484,4 +492,14 @@ impl MetadataDb {
         })
         .await
     }
+}
+
+/// Reads the `timelock_spend` column: JSON, or `NULL` for a transaction that
+/// spent through no timelocked path. Text that cannot be read counts as none,
+/// so one bad row never hides a wallet's transactions.
+fn timelock_spend_from_sql(stored: Option<String>) -> Option<TimelockSpend> {
+    let stored = stored?;
+    serde_json::from_str(&stored)
+        .inspect_err(|e| warn!("Ignored an unreadable timelock spend record: {e}"))
+        .ok()
 }

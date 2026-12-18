@@ -1,7 +1,9 @@
 use crate::metadata::{
     BalanceAlertNotification, BalanceAlertType, Contact, EventType, Language, MetadataDb,
-    NotificationMethod, ProviderType, Transaction, TransactionNotification, TransactionStatus,
+    NotificationMethod, ProviderType, TimelockSpend, TimelockSpendPath, Transaction,
+    TransactionNotification, TransactionStatus,
 };
+use crate::wallet::Timelock;
 
 // Test language constant for all tests
 const TEST_LANGUAGE: Language = Language::English;
@@ -58,6 +60,7 @@ fn create_test_transaction(
         transaction_status: TransactionStatus::Pending,
         replaced_by_txid: None,
         replaced_at: None,
+        timelock_spend: None,
         parent_txid: None,
         notification_status: vec![],
     }
@@ -79,6 +82,7 @@ fn create_test_contact(name: &str) -> Contact {
         notify_rbf: true,
         include_wallet_balance_in_tx_notifications: false,
         notify_timelock_reminders: true,
+        notify_timelock_spends: true,
     }
 }
 
@@ -173,6 +177,72 @@ fn test_contact_allows_notification_treats_replaced_cpfp_as_rbf() {
     assert!(!contact_allows_notification(&contact, &notification));
 }
 
+/// A send whose input satisfied a 4,320-block timelock.
+fn timelocked_spend(confirmed: bool) -> Transaction {
+    let mut transaction = create_test_transaction(EventType::Send, 100_000, confirmed);
+    transaction.timelock_spend = Some(TimelockSpend {
+        paths: vec![TimelockSpendPath {
+            path_id: None,
+            signers: None,
+            timelocks: vec![Timelock::RelativeBlocks { blocks: 4_320 }],
+        }],
+    });
+    transaction
+}
+
+#[test]
+fn timelocked_spend_alerts_follow_their_own_checkbox() {
+    for alert in [
+        TransactionNotification::Pending(timelocked_spend(false)),
+        TransactionNotification::Confirmed(timelocked_spend(true)),
+    ] {
+        let ordinary = alert.without_timelock_spend().expect("an alert");
+        assert!(ordinary.timelock_spend().is_none());
+        assert!(ordinary.without_timelock_spend().is_none());
+
+        // The alert reaches a contact who turned every transaction notice off.
+        let mut contact = create_test_contact("Test User");
+        contact.notify_sending = false;
+        contact.notify_sent = false;
+        assert!(contact_allows_notification(&contact, &alert));
+        assert!(!contact_allows_notification(&contact, &ordinary));
+
+        // Without the alert, the same transaction is an ordinary send.
+        contact = create_test_contact("Test User");
+        contact.notify_timelock_spends = false;
+        assert!(!contact_allows_notification(&contact, &alert));
+        assert!(contact_allows_notification(&contact, &ordinary));
+
+        contact = create_test_contact("Test User");
+        contact.is_active = false;
+        assert!(!contact_allows_notification(&contact, &alert));
+
+        assert_eq!(
+            notification_log_type(&alert),
+            notification_log_type(&ordinary)
+        );
+    }
+}
+
+#[test]
+fn a_replaced_timelocked_spend_follows_the_replacement_checkbox() {
+    let mut replaced = timelocked_spend(false);
+    replaced.transaction_status = TransactionStatus::Replaced;
+    replaced.replaced_by_txid = Some("replacement-txid".to_string());
+    let notification = TransactionNotification::Pending(replaced);
+
+    assert!(notification.timelock_spend().is_none());
+    assert!(notification.without_timelock_spend().is_none());
+
+    let mut contact = create_test_contact("Test User");
+    contact.notify_timelock_spends = false;
+    assert!(contact_allows_notification(&contact, &notification));
+
+    contact.notify_timelock_spends = true;
+    contact.notify_rbf = false;
+    assert!(!contact_allows_notification(&contact, &notification));
+}
+
 #[test]
 fn test_contact_allows_notification_rejects_contact_specific_balance_alert_without_contact_id() {
     let mut contact = create_test_contact("Test User");
@@ -260,6 +330,7 @@ fn test_create_contact_request_defaults_wallet_balance_notifications_off() {
     assert!(request.notify_received);
     assert!(request.notify_cpfp);
     assert!(request.notify_rbf);
+    assert!(request.notify_timelock_spends);
     assert!(!request.include_wallet_balance_in_tx_notifications);
 }
 
@@ -277,6 +348,7 @@ fn test_update_contact_request_preserves_omitted_notification_settings() {
     assert_eq!(request.notify_received, None);
     assert_eq!(request.notify_cpfp, None);
     assert_eq!(request.notify_rbf, None);
+    assert_eq!(request.notify_timelock_spends, None);
     assert_eq!(request.include_wallet_balance_in_tx_notifications, None);
 }
 
@@ -426,6 +498,79 @@ async fn test_trusted_ntfy_normalizes_server_url_and_preserves_auth() {
     assert_eq!(
         captured_authorization.lock().unwrap().as_deref(),
         Some("Basic dW1icmVsOnNlY3JldA==")
+    );
+}
+
+/// The `Priority`, `Tags` and `Title` headers ntfy is sent for an event.
+async fn ntfy_headers(
+    notification: &TransactionNotification,
+    content_fields: crate::metadata::NotificationContentFields,
+) -> [String; 3] {
+    let captured = Arc::new(Mutex::new(None));
+    let app =
+        Router::new()
+            .route(
+                "/test-topic",
+                post(
+                    |State(captured): State<Arc<Mutex<Option<[String; 3]>>>>,
+                     headers: HeaderMap| async move {
+                        *captured.lock().unwrap() =
+                            Some(["priority", "tags", "title"].map(|name| {
+                                headers
+                                    .get(name)
+                                    .and_then(|value| value.to_str().ok())
+                                    .unwrap_or_default()
+                                    .to_string()
+                            }));
+                    },
+                ),
+            )
+            .with_state(captured.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+    let provider = NtfyProvider::with_trusted_auth(&format!("http://{address}"), NtfyAuth::None);
+    let mut method = create_notification_method(ProviderType::Ntfy, "test-topic");
+    method.content_fields = content_fields;
+    let mut contact = create_test_contact("Test User");
+    contact.notification_methods = vec![method];
+
+    let results = provider
+        .send_notification(notification, "Savings", &[contact], &TEST_LANGUAGE, None)
+        .await;
+    assert!(results[0].1.success);
+    captured.lock().unwrap().take().expect("a request to ntfy")
+}
+
+#[tokio::test]
+async fn ntfy_ranks_a_timelocked_spend_above_an_ordinary_send() {
+    use crate::metadata::NotificationContentFields;
+
+    let spending = TransactionNotification::Pending(timelocked_spend(false));
+    let spent = TransactionNotification::Confirmed(timelocked_spend(true));
+    let ordinary = spending.without_timelock_spend().unwrap();
+
+    assert_eq!(
+        ntfy_headers(&spending, NotificationContentFields::standard()).await,
+        [
+            "urgent",
+            "warning",
+            "Spending via Timelocked Path - Savings"
+        ]
+    );
+    assert_eq!(
+        ntfy_headers(&spent, NotificationContentFields::standard()).await,
+        ["urgent", "warning", "Spent via Timelocked Path - Savings"]
+    );
+    assert_eq!(
+        ntfy_headers(&ordinary, NotificationContentFields::standard()).await,
+        ["high", "arrow_right", "Sending Bitcoin - Savings"]
+    );
+    // A method that hides the event type gives nothing away.
+    assert_eq!(
+        ntfy_headers(&spending, NotificationContentFields::minimal()).await,
+        ["default", "bell", "Wallet activity detected"]
     );
 }
 

@@ -8,6 +8,7 @@ import { useFormatters } from "@/hooks/useFormatters"
 import { useTxExplorer } from "@/hooks/useTxExplorer"
 import { buildTransactionExplorerUrl } from "@/lib/tx-explorers"
 import { Input } from "@/components/ui/input"
+import { TimelockSpendDetails } from "./timelock-spend"
 
 interface ProviderIconProps {
   providerType: string
@@ -125,10 +126,14 @@ export function TransactionDetails({
   const pendingNotifications = groupedNotifications.pending || []
   const confirmedNotifications = groupedNotifications.confirmed || []
 
+  // The spending path row wraps into several lines on a narrow screen, so
+  // the panel of a timelocked spend has no height cap to cut it at.
+  const expandedHeight = transaction.timelock_spend ? "max-h-none" : "max-h-96"
+
   return (
     <div
       className={`overflow-hidden px-4 transition-all duration-300 ease-out ${
-        isExpanded ? "max-h-96 translate-y-0 py-3" : "max-h-0 -translate-y-2 py-0"
+        isExpanded ? `${expandedHeight} translate-y-0 py-3` : "max-h-0 -translate-y-2 py-0"
       }`}
     >
       <div className="space-y-4">
@@ -176,6 +181,9 @@ export function TransactionDetails({
                 {formatTransactionAmount(transaction.fee_sats)}
               </span>
             </div>
+          )}
+          {transaction.timelock_spend && (
+            <TimelockSpendDetails timelockSpend={transaction.timelock_spend} />
           )}
           {transaction.transaction_status === "replaced" && transaction.replaced_by_txid && (
             <div className="flex items-center gap-3 text-sm">

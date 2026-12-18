@@ -2,9 +2,12 @@
 //! confirmations and BDK-detected replacements in the metadata database.
 
 use super::genesis::MAINNET_GENESIS_BLOCK_TIMESTAMP;
+use super::timelock_spends::TimelockSpendDetector;
 use super::{WalletSyncService, current_unix_timestamp_or};
 use crate::electrum::ElectrumClient;
-use crate::metadata::{EventType, TransactionInsert, TransactionStatus, TransactionWithWallet};
+use crate::metadata::{
+    EventType, TimelockSpend, TransactionInsert, TransactionStatus, TransactionWithWallet,
+};
 use crate::utils::amount::sats_to_i64;
 use anyhow::Result;
 use bdk_wallet::bitcoin::{OutPoint, Transaction as BitcoinTransaction, Txid};
@@ -129,6 +132,10 @@ impl WalletSyncService {
             cpfp_start.elapsed()
         );
 
+        // Find the new transactions that spent through a timelocked path
+        let timelock_spends =
+            Self::new_timelock_spends(wallet, wallet_checksum, &all_transactions, &existing_tx_map);
+
         // Process each canonical transaction
         let processing_loop_start = Instant::now();
         let (new_tx_count, confirmation_updates) = self
@@ -137,6 +144,7 @@ impl WalletSyncService {
                 &all_transactions,
                 &existing_tx_map,
                 &cpfp_relationships,
+                &timelock_spends,
             )
             .await?;
         let processing_loop_duration = processing_loop_start.elapsed();
@@ -228,6 +236,35 @@ impl WalletSyncService {
             canonical_build_start.elapsed()
         );
         canonical_transactions_data
+    }
+
+    /// The canonical transactions the database has not seen that spent the
+    /// wallet's coins through a timelocked spending path, by txid. Empty for
+    /// a wallet without such a path.
+    fn new_timelock_spends(
+        wallet: &PersistedWallet<Connection>,
+        wallet_checksum: &str,
+        canonical_transactions: &[TransactionSummary],
+        existing_tx_map: &ExistingTxMap<'_>,
+    ) -> HashMap<String, TimelockSpend> {
+        let mut new_txids = canonical_transactions
+            .iter()
+            .map(|(txid, ..)| txid)
+            .filter(|txid| !existing_tx_map.contains_key(txid.as_str()))
+            .peekable();
+        if new_txids.peek().is_none() {
+            return HashMap::new();
+        }
+        let Some(detector) = TimelockSpendDetector::read(wallet) else {
+            return HashMap::new();
+        };
+        new_txids
+            .filter_map(|txid| {
+                let transaction = wallet.tx_graph().get_tx(Txid::from_str(txid).ok()?)?;
+                let spend = detector.timelock_spend(wallet, wallet_checksum, &transaction)?;
+                Some((txid.clone(), spend))
+            })
+            .collect()
     }
 
     /// Transactions in BDK's full graph that are not canonical, meaning they
@@ -333,6 +370,7 @@ impl WalletSyncService {
         all_transactions: &[TransactionSummary],
         existing_tx_map: &ExistingTxMap<'_>,
         cpfp_relationships: &HashMap<String, String>,
+        timelock_spends: &HashMap<String, TimelockSpend>,
     ) -> Result<(usize, usize)> {
         let mut new_tx_count = 0usize;
         let mut confirmation_updates = 0usize;
@@ -370,6 +408,7 @@ impl WalletSyncService {
                         transaction_status: TransactionStatus::from_confirmed(*is_confirmed),
                         replaced_by_txid: None,
                         replaced_at: None,
+                        timelock_spend: timelock_spends.get(txid).cloned(),
                     };
 
                     let _transaction_id = self.metadata_db.insert_transaction(&transaction).await?;

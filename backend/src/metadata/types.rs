@@ -6,6 +6,7 @@ use super::status::{
     NotificationDeliveryStatus, SubscriptionStatus, TransactionStatus, WalletStatus, WalletType,
 };
 use crate::subscription::SubscriptionTier;
+use crate::wallet::Timelock;
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -226,6 +227,9 @@ pub struct Contact {
     pub include_wallet_balance_in_tx_notifications: bool,
     /// Whether this contact gets reminders before a timelocked spending path opens.
     pub notify_timelock_reminders: bool,
+    /// Whether this contact is alerted when a spend goes through a timelocked
+    /// spending path, whatever its other transaction settings say.
+    pub notify_timelock_spends: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -510,6 +514,42 @@ impl TryFrom<&str> for BalanceAlertType {
     }
 }
 
+/// The timelocked spending paths a transaction spent its wallet's coins
+/// through: a recovery or inheritance path, or a multisig that has decayed.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+pub struct TimelockSpend {
+    /// The distinct timelocked paths the inputs were spent through.
+    pub paths: Vec<TimelockSpendPath>,
+}
+
+/// One timelocked spending path that a transaction input was spent through.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+pub struct TimelockSpendPath {
+    /// Id of the wallet's spending path, as its spending paths list it.
+    /// `None` when the keys that signed do not single out a listed path.
+    pub path_id: Option<String>,
+    /// Who signs on that path, as the wallet's spending paths show it.
+    /// `None` together with `path_id`.
+    pub signers: Option<String>,
+    /// The timelocks the input satisfied: at most one relative timelock,
+    /// then at most one absolute timelock. Empty when the spend could not
+    /// be read and counts as a timelocked spend to be safe.
+    pub timelocks: Vec<Timelock>,
+}
+
+impl TimelockSpendPath {
+    /// Stands for an input of a wallet with timelocked paths whose spend
+    /// could not be read. It counts as a timelocked spend, so that a spend
+    /// built to be unreadable is not announced as an ordinary one.
+    pub(crate) fn unread() -> Self {
+        Self {
+            path_id: None,
+            signers: None,
+            timelocks: Vec::new(),
+        }
+    }
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Transaction {
     pub txid: String, // Bitcoin transaction ID (hash) - primary key
@@ -525,6 +565,8 @@ pub struct Transaction {
     pub transaction_status: TransactionStatus,
     pub replaced_by_txid: Option<String>, // Transaction ID that replaced this one (if any)
     pub replaced_at: Option<u64>,         // Unix timestamp when this transaction was replaced
+    /// Set when the transaction spent through a timelocked spending path.
+    pub timelock_spend: Option<TimelockSpend>,
     pub notification_status: Vec<NotificationStatus>,
 }
 
@@ -540,6 +582,38 @@ pub enum TransactionNotification {
     BalanceAlert(BalanceAlertNotification),
     /// A timelocked spending path is about to open, or has opened
     TimelockReminder(TimelockReminderNotification),
+}
+
+impl TransactionNotification {
+    /// The timelocked spending paths this event's transaction spent through.
+    ///
+    /// When set, the event is an alert of its own for the contacts who ask
+    /// for those, at first sight and again at confirmation. A transaction
+    /// reported as replaced stays a replacement notice.
+    pub fn timelock_spend(&self) -> Option<&TimelockSpend> {
+        match self {
+            Self::Pending(transaction)
+                if transaction.transaction_status == TransactionStatus::Replaced =>
+            {
+                None
+            }
+            Self::Pending(transaction) | Self::Confirmed(transaction) => {
+                transaction.timelock_spend.as_ref()
+            }
+            Self::BalanceAlert(_) | Self::TimelockReminder(_) => None,
+        }
+    }
+
+    /// The same event as an ordinary transaction, for the contacts who do
+    /// not ask for timelocked spend alerts. `None` when it is no such alert.
+    pub fn without_timelock_spend(&self) -> Option<Self> {
+        self.timelock_spend()?;
+        let mut ordinary = self.clone();
+        if let Self::Pending(transaction) | Self::Confirmed(transaction) = &mut ordinary {
+            transaction.timelock_spend = None;
+        }
+        Some(ordinary)
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -559,6 +633,8 @@ pub struct TransactionWithWallet {
     pub replaced_by_txid: Option<String>, // Transaction ID that replaced this one (if any)
     pub replaced_at: Option<u64>,         // Unix timestamp when this transaction was replaced
     pub label: Option<String>,
+    /// Set when the transaction spent through a timelocked spending path.
+    pub timelock_spend: Option<TimelockSpend>,
     pub notification_status: Vec<NotificationStatus>,
 }
 
@@ -635,6 +711,8 @@ pub struct TransactionSummary {
     pub replaced_by_txid: Option<String>, // Transaction ID that replaced this one (if any)
     pub replaced_at: Option<u64>,         // Unix timestamp when this transaction was replaced
     pub label: Option<String>,
+    /// Set when the transaction spent through a timelocked spending path.
+    pub timelock_spend: Option<TimelockSpend>,
 }
 
 impl From<TransactionWithWallet> for TransactionSummary {
@@ -654,6 +732,7 @@ impl From<TransactionWithWallet> for TransactionSummary {
             replaced_by_txid: value.replaced_by_txid,
             replaced_at: value.replaced_at,
             label: value.label,
+            timelock_spend: value.timelock_spend,
         }
     }
 }
@@ -719,6 +798,8 @@ pub struct TransactionInsert {
     pub transaction_status: TransactionStatus,
     pub replaced_by_txid: Option<String>, // Transaction ID that replaced this one (if any)
     pub replaced_at: Option<u64>,         // Unix timestamp when this transaction was replaced
+    /// Set when the transaction spent through a timelocked spending path.
+    pub timelock_spend: Option<TimelockSpend>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -745,6 +826,7 @@ impl Default for TransactionInsert {
             transaction_status: TransactionStatus::Pending,
             replaced_by_txid: None,
             replaced_at: None,
+            timelock_spend: None,
         }
     }
 }

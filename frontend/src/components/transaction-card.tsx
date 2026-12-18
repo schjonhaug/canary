@@ -17,6 +17,7 @@ import { NotificationStatus, Transaction } from "../types"
 import { useTranslations } from "next-intl"
 import { useFormatters } from "@/hooks/useFormatters"
 import { TransactionDetails } from "./transaction-details"
+import { TimelockSpendBadge } from "./timelock-spend"
 
 interface TransactionCardProps {
   transaction: Transaction
@@ -48,7 +49,7 @@ export function TransactionCard({
         <div className="px-3 py-1 -my-1">
           <div className="cursor-pointer" onClick={() => onToggle(transaction)}>
             <div className="mb-0.5 flex items-start justify-between">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge
                   variant={transaction.transaction_status === "replaced" ? "secondary" : "outline"}
                   className="text-xs"
@@ -74,6 +75,7 @@ export function TransactionCard({
                     </>
                   )}
                 </Badge>
+                {transaction.timelock_spend && <TimelockSpendBadge />}
                 {transaction.parent_txid && (
                   <span title={t("tooltips.cpfp")}>
                     <Baby className="h-4 w-4" />

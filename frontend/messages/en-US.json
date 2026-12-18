@@ -1075,7 +1075,8 @@
       "notificationsFailed": "Some notifications failed",
       "cpfpChild": "Child-Pays-For-Parent (CPFP) - Child of {txid}",
       "replacedByTx": "Replaced by transaction: {txid}",
-      "viewOnExplorer": "View {txid} on {explorer}"
+      "viewOnExplorer": "View {txid} on {explorer}",
+      "timelockSpend": "Uses a timelocked spending path"
     },
     "timeline": {
       "pending": "PENDING",
@@ -1100,7 +1101,15 @@
     "labelPlaceholder": "Add a label",
     "exportLabels": "Export labels",
     "importLabels": "Import labels",
-    "labelActionFailed": "Could not update transaction labels. Please try again."
+    "labelActionFailed": "Could not update transaction labels. Please try again.",
+    "timelockSpend": {
+      "badge": "Timelocked path",
+      "heading": "Spending path",
+      "keys": "Keys needed",
+      "unlisted": "Path not identified",
+      "description": "This transaction spends through a path that only opens after a timelock, such as a recovery or inheritance path.",
+      "unreadable": "Canary could not read which path this transaction used. To be safe, it is reported as a spend through a timelocked path."
+    }
   },
   "billing": {
     "title": "Subscription",
@@ -1572,7 +1581,10 @@
       "timelock": {
         "on": "On",
         "off": "Off"
-      }
+      },
+      "timelockSpends": "Timelocked path spends",
+      "timelockSpendsOn": "On",
+      "timelockSpendsOff": "Off"
     },
     "discard": {
       "confirm": "Discard your unsaved notification changes?"
@@ -1740,6 +1752,10 @@
       "timelock": {
         "label": "Timelock reminders",
         "description": "Before a timelocked path opens on this wallet's coins, and when it opens."
+      },
+      "timelockSpend": {
+        "label": "Timelocked path spends",
+        "description": "A transaction spends this wallet's coins through a timelocked path, such as a recovery or inheritance path. Sent even when transaction alerts are off."
       }
     },
     "balance": {

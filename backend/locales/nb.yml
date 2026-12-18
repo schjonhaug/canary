@@ -74,6 +74,7 @@ content_fields:
     absolute_before: "Denne datoen er fast. Å flytte myntene i denne lommeboken utsetter den ikke."
     relative_open: "En tidslåst betalingsvei kan nå bruke noen av myntene i denne lommeboken. Flytt dem for å starte nedtellingen på nytt."
     absolute_open: "En tidslåst betalingsvei kan nå bruke myntene i denne lommeboken."
+  timelock_spend_note: "Denne transaksjonen bruker en betalingsvei som først åpner etter en tidslås, for eksempel en gjenopprettings- eller arvevei."
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -109,6 +110,9 @@ titles:
   balance_alert: "Saldovarsel"
   timelock_reminder: "Tidslås-påminnelse"
   timelock_open: "Tidslås åpen"
+  timelock_spend:
+    pending: "Bruker tidslåst betalingsvei"
+    confirmed: "Tidslåst betalingsvei brukt"
 
 # Email template content (email_provider.rs)
 email:

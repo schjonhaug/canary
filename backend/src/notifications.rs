@@ -64,12 +64,21 @@ pub fn notification_methods_for_provider<'a>(
     })
 }
 
+/// Whether a contact is told about an event.
+///
+/// A spend through a timelocked path is an alert of its own: the contact's
+/// transaction settings do not silence it, only its own setting does. The
+/// contacts who turned it off get the event as an ordinary transaction (see
+/// [`TransactionNotification::without_timelock_spend`]).
 pub fn contact_allows_notification(
     contact: &Contact,
     notification: &TransactionNotification,
 ) -> bool {
     if !contact.is_active {
         return false;
+    }
+    if notification.timelock_spend().is_some() {
+        return contact.notify_timelock_spends;
     }
 
     match notification {

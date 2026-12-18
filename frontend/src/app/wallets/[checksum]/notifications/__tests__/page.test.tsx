@@ -178,6 +178,7 @@ function makeContact(overrides: Partial<Contact> = {}): Contact {
     notify_rbf: false,
     include_wallet_balance_in_tx_notifications: false,
     notify_timelock_reminders: true,
+    notify_timelock_spends: true,
     ...overrides,
   }
 }
@@ -773,7 +774,8 @@ describe("WalletNotificationsPage", () => {
       mockApi.getSpendingPaths.mockResolvedValue(timelockedPaths)
       await renderLoaded()
       expect(screen.getByText("Timelock reminders")).toBeInTheDocument()
-      expect(screen.getByText("On")).toBeInTheDocument()
+      // Reminders and alerts on timelocked path spends.
+      expect(screen.getAllByText("On")).toHaveLength(2)
 
       await user.click(screen.getByRole("button", { name: "Edit contact" }))
       const toggle = screen.getByRole("checkbox", { name: "Timelock reminders" })
@@ -809,6 +811,114 @@ describe("WalletNotificationsPage", () => {
       await renderLoaded()
       expect(screen.getByRole("heading", { name: "Alice" })).toBeInTheDocument()
       expect(screen.queryByText("Timelock reminders")).not.toBeInTheDocument()
+    })
+  })
+
+  describe("timelocked path spend alerts", () => {
+    const timelockedPaths = {
+      status: "ok" as const,
+      paths: [],
+      reminders: { enabled: true, lead_days: [30, 7] },
+      coins_counted: true,
+    }
+
+    it("stay hidden for wallets without a timelocked path", async () => {
+      const user = userEvent.setup()
+      await renderLoaded()
+      expect(screen.queryByText("Timelocked path spends")).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole("button", { name: "Edit contact" }))
+      expect(screen.queryByRole("checkbox", { name: "Timelocked path spends" })).not.toBeInTheDocument()
+    })
+
+    it("stay hidden when the spending paths cannot be loaded", async () => {
+      mockApi.getSpendingPaths.mockRejectedValue(new Error("offline"))
+      await renderLoaded()
+      expect(screen.getByRole("heading", { name: "Alice" })).toBeInTheDocument()
+      expect(screen.queryByText("Timelocked path spends")).not.toBeInTheDocument()
+    })
+
+    it("keep a contact's choice while the checkbox is hidden", async () => {
+      const user = userEvent.setup()
+      setResponse([makeContact({ notify_timelock_spends: false })])
+      await renderLoaded()
+
+      await user.click(screen.getByRole("button", { name: "Edit contact" }))
+      expect(screen.queryByRole("checkbox", { name: "Timelocked path spends" })).not.toBeInTheDocument()
+      await user.clear(screen.getByLabelText("Destination name"))
+      await user.type(screen.getByLabelText("Destination name"), "Renamed")
+      await user.click(screen.getByRole("button", { name: "Save changes" }))
+
+      await waitFor(() => expect(mockApi.updateContact).toHaveBeenCalledTimes(1))
+      expect(mockApi.updateContact.mock.calls[0][4]).toEqual(
+        expect.objectContaining({ notify_timelock_spends: false })
+      )
+    })
+
+    it("show each contact's choice and save a change from the editor", async () => {
+      const user = userEvent.setup()
+      mockApi.getSpendingPaths.mockResolvedValue(timelockedPaths)
+      setResponse([makeContact({ notify_timelock_spends: false })])
+      await renderLoaded()
+      expect(screen.getByText("Timelocked path spends")).toBeInTheDocument()
+      expect(screen.getByText("Off")).toBeInTheDocument()
+
+      await user.click(screen.getByRole("button", { name: "Edit contact" }))
+      const toggle = screen.getByRole("checkbox", { name: "Timelocked path spends" })
+      expect(toggle).not.toBeChecked()
+      await user.click(toggle)
+      await user.click(screen.getByRole("button", { name: "Save changes" }))
+
+      await waitFor(() => expect(mockApi.updateContact).toHaveBeenCalledTimes(1))
+      expect(mockApi.updateContact.mock.calls[0][4]).toEqual(
+        expect.objectContaining({ notify_timelock_spends: true, notify_timelock_reminders: true })
+      )
+    })
+
+    it("are offered when the policy is too complex to list, unlike reminders", async () => {
+      const user = userEvent.setup()
+      mockApi.getSpendingPaths.mockResolvedValue({ ...timelockedPaths, status: "too_complex" })
+      await renderLoaded()
+      expect(screen.getByText("Timelocked path spends")).toBeInTheDocument()
+      expect(screen.queryByText("Timelock reminders")).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole("button", { name: "Edit contact" }))
+      expect(screen.getByRole("checkbox", { name: "Timelocked path spends" })).toBeChecked()
+      expect(screen.queryByRole("checkbox", { name: "Timelock reminders" })).not.toBeInTheDocument()
+    })
+
+    it("are on for new contacts", async () => {
+      const user = userEvent.setup()
+      mockApi.getSpendingPaths.mockResolvedValue(timelockedPaths)
+      await renderLoaded()
+      await user.click(screen.getByRole("button", { name: "Add contact" }))
+      await user.type(screen.getByLabelText("Destination name"), "Desk")
+      await user.click(screen.getByRole("button", { name: "Continue" }))
+      expect(screen.getByRole("checkbox", { name: "Timelocked path spends" })).toBeChecked()
+      await user.click(screen.getByRole("button", { name: "Continue" }))
+      await user.click(screen.getByRole("button", { name: "Create destination" }))
+
+      await waitFor(() => expect(mockApi.createContact).toHaveBeenCalledTimes(1))
+      expect(mockApi.createContact.mock.calls[0][3]).toEqual(
+        expect.objectContaining({ notify_timelock_spends: true })
+      )
+    })
+
+    it("can be turned off for a new contact", async () => {
+      const user = userEvent.setup()
+      mockApi.getSpendingPaths.mockResolvedValue(timelockedPaths)
+      await renderLoaded()
+      await user.click(screen.getByRole("button", { name: "Add contact" }))
+      await user.type(screen.getByLabelText("Destination name"), "Desk")
+      await user.click(screen.getByRole("button", { name: "Continue" }))
+      await user.click(screen.getByRole("checkbox", { name: "Timelocked path spends" }))
+      await user.click(screen.getByRole("button", { name: "Continue" }))
+      await user.click(screen.getByRole("button", { name: "Create destination" }))
+
+      await waitFor(() => expect(mockApi.createContact).toHaveBeenCalledTimes(1))
+      expect(mockApi.createContact.mock.calls[0][3]).toEqual(
+        expect.objectContaining({ notify_timelock_spends: false, notify_timelock_reminders: true })
+      )
     })
   })
 })

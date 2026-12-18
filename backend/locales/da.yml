@@ -74,6 +74,7 @@ content_fields:
     absolute_before: "Denne dato ligger fast. At flytte mønterne inden for denne wallet udskyder den ikke."
     relative_open: "En tidslåst betalingsvej kan nu bruge nogle af mønterne i denne wallet. Flyt dem for at genstarte nedtællingen."
     absolute_open: "En tidslåst betalingsvej kan nu bruge mønterne i denne wallet."
+  timelock_spend_note: "Denne transaktion bruger en betalingsvej, der først åbner efter en tidslås, for eksempel en gendannelses- eller arvevej."
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -109,6 +110,9 @@ titles:
   balance_alert: "Saldo-alarm"
   timelock_reminder: "Tidslås-påmindelse"
   timelock_open: "Tidslås åben"
+  timelock_spend:
+    pending: "Bruger tidslåst betalingsvej"
+    confirmed: "Tidslåst betalingsvej brugt"
 
 # Email template content (email_provider.rs)
 email:

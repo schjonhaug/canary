@@ -1075,7 +1075,8 @@
       "notificationsFailed": "Noen varsler mislyktes",
       "cpfpChild": "Child-Pays-For-Parent (CPFP) - Barn av {txid}",
       "replacedByTx": "Erstattet av transaksjon: {txid}",
-      "viewOnExplorer": "Vis {txid} på {explorer}"
+      "viewOnExplorer": "Vis {txid} på {explorer}",
+      "timelockSpend": "Bruker en tidslåst betalingsvei"
     },
     "timeline": {
       "pending": "VENTER",
@@ -1100,7 +1101,15 @@
     "labelPlaceholder": "Legg til etikett",
     "exportLabels": "Eksporter etiketter",
     "importLabels": "Importer etiketter",
-    "labelActionFailed": "Kunne ikke oppdatere transaksjonsetiketter. Prøv igjen."
+    "labelActionFailed": "Kunne ikke oppdatere transaksjonsetiketter. Prøv igjen.",
+    "timelockSpend": {
+      "badge": "Tidslåst betalingsvei",
+      "heading": "Betalingsvei",
+      "keys": "Nøkler som trengs",
+      "unlisted": "Betalingsveien kunne ikke fastslås",
+      "description": "Denne transaksjonen bruker en betalingsvei som først åpner etter en tidslås, for eksempel en gjenopprettings- eller arvevei.",
+      "unreadable": "Canary kunne ikke lese hvilken betalingsvei denne transaksjonen brukte. For sikkerhets skyld vises den som en betaling via en tidslåst betalingsvei."
+    }
   },
   "billing": {
     "title": "Abonnement",
@@ -1572,7 +1581,10 @@
       "timelock": {
         "on": "På",
         "off": "Av"
-      }
+      },
+      "timelockSpends": "Bruk av tidslåst betalingsvei",
+      "timelockSpendsOn": "På",
+      "timelockSpendsOff": "Av"
     },
     "discard": {
       "confirm": "Forkaste ulagrede varslingsendringer?"
@@ -1740,6 +1752,10 @@
       "timelock": {
         "label": "Påminnelser om tidslåser",
         "description": "Før en tidslåst betalingsvei åpnes for myntene i denne lommeboken, og når den åpnes."
+      },
+      "timelockSpend": {
+        "label": "Bruk av tidslåst betalingsvei",
+        "description": "En transaksjon bruker myntene i denne lommeboken via en tidslåst betalingsvei, for eksempel en gjenopprettings- eller arvevei. Sendes også når transaksjonsvarsler er slått av."
       }
     },
     "balance": {

@@ -96,10 +96,16 @@ Every payload has the same top-level shape. `schema_version` is `1`; consumers s
 | `received` | Incoming transaction confirmed | `transaction` |
 | `rbf` | Transaction replaced by fee | `transaction` |
 | `cpfp` | Child-pays-for-parent transaction | `transaction` |
+| `timelock_spending` | New outgoing transaction that spends through a timelocked path | `transaction` |
+| `timelock_spent` | Outgoing transaction through a timelocked path confirmed | `transaction` |
+| `timelock_reminder` | A timelocked spending path opens soon | `timelock_reminder` |
+| `timelock_open` | A timelocked spending path has opened | `timelock_reminder` |
 | `balance_alert` | Configured balance threshold crossed | `balance_alert` |
 | `test` | Endpoint test | `config` for saved destinations, otherwise neither |
 
 Titles and messages use the Canary administrator's preferred notification language.
+
+A spend through a timelocked path, such as a recovery or inheritance path, replaces `sending` and `sent` with `timelock_spending` and `timelock_spent` for contacts that have timelocked path spend alerts on, and takes precedence over `cpfp`; a replaced transaction stays `rbf`. Contacts with those alerts off receive the ordinary event. The payload does not say which path was used.
 
 For `balance_alert`, `transaction` is `null` and the detail object is:
 

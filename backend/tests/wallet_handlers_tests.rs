@@ -14,7 +14,11 @@ use canary::{
     WalletDetailResponse, WalletMetadata, WalletsListResponse,
     api::AppServices,
     config::OperatingMode,
-    metadata::{EventType, TransactionCursor, TransactionInsert, TransactionStatus, WalletStatus},
+    metadata::{
+        EventType, TimelockSpend, TimelockSpendPath, TransactionCursor, TransactionInsert,
+        TransactionStatus, WalletStatus,
+    },
+    wallet::Timelock,
 };
 use common::{
     SELF_HOSTED_ADMIN_EMAIL, SELF_HOSTED_USER_ID, TEST_SELF_HOSTED_JWT_SECRET, TestApp,
@@ -988,6 +992,7 @@ async fn test_get_wallet_detail_returns_pagination_metadata() {
                 transaction_status: TransactionStatus::Confirmed,
                 replaced_by_txid: None,
                 replaced_at: None,
+                timelock_spend: None,
             })
             .await
             .unwrap();
@@ -1161,6 +1166,7 @@ async fn test_get_wallet_detail_omits_notification_status_and_endpoint_loads_it(
             transaction_status: TransactionStatus::Confirmed,
             replaced_by_txid: None,
             replaced_at: None,
+            timelock_spend: None,
         })
         .await
         .unwrap();
@@ -1211,6 +1217,89 @@ async fn test_get_wallet_detail_omits_notification_status_and_endpoint_loads_it(
     assert_eq!(notifications.len(), 1);
     assert_eq!(notifications[0].contact_name, "Alice");
     assert_eq!(notifications[0].provider_name, "email");
+}
+
+#[tokio::test]
+async fn test_get_wallet_detail_marks_spends_through_a_timelocked_path() {
+    let (app, _temp_dir, app_services) = create_test_app_with_services().await;
+
+    let request = Request::builder()
+        .uri("/api/wallets")
+        .method("POST")
+        .header("content-type", "application/json")
+        .body(Body::from(
+            json!({
+                "name": "Vault",
+                "descriptor": VALID_TESTNET_DESCRIPTOR
+            })
+            .to_string(),
+        ))
+        .unwrap();
+    let response = app
+        .clone()
+        .oneshot(authorized_request(request))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let body = body_to_json(response.into_body()).await;
+    let checksum = body["wallet"]["checksum"].as_str().unwrap();
+
+    app_services
+        .metadata_db
+        .update_wallet_status(checksum, WalletStatus::Ready)
+        .await
+        .unwrap();
+    for (txid, first_seen_at, timelock_spend) in [
+        ("tx-primary", 1_740_000_000, None),
+        (
+            "tx-recovery",
+            1_740_000_600,
+            Some(TimelockSpend {
+                paths: vec![TimelockSpendPath {
+                    path_id: Some("0123abcd4567ef89".to_string()),
+                    signers: Some("c0ffee11".to_string()),
+                    timelocks: vec![Timelock::RelativeBlocks { blocks: 26_280 }],
+                }],
+            }),
+        ),
+    ] {
+        app_services
+            .metadata_db
+            .insert_transaction(&TransactionInsert {
+                txid: txid.to_string(),
+                wallet_checksum: checksum.to_string(),
+                transaction_type: EventType::Send,
+                amount_sats: 42_000,
+                first_seen_at,
+                timelock_spend,
+                ..TransactionInsert::default()
+            })
+            .await
+            .unwrap();
+    }
+
+    let request = Request::builder()
+        .uri(format!("/api/wallets/{checksum}/detail"))
+        .body(Body::empty())
+        .unwrap();
+    let response = app.oneshot(authorized_request(request)).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+
+    // Newest first.
+    let body = body_to_json(response.into_body()).await;
+    assert_eq!(body["transactions"][0]["txid"], "tx-recovery");
+    assert_eq!(
+        body["transactions"][0]["timelock_spend"],
+        json!({
+            "paths": [{
+                "path_id": "0123abcd4567ef89",
+                "signers": "c0ffee11",
+                "timelocks": [{ "kind": "relative_blocks", "blocks": 26_280 }],
+            }]
+        })
+    );
+    assert_eq!(body["transactions"][1]["txid"], "tx-primary");
+    assert!(body["transactions"][1]["timelock_spend"].is_null());
 }
 
 #[tokio::test]
@@ -1311,6 +1400,7 @@ async fn test_get_transaction_notifications_forbidden_for_non_owner() {
             transaction_status: TransactionStatus::Pending,
             replaced_by_txid: None,
             replaced_at: None,
+            timelock_spend: None,
         })
         .await
         .unwrap();
@@ -1415,6 +1505,7 @@ async fn test_get_transaction_notifications_success_for_non_admin_owner() {
             transaction_status: TransactionStatus::Confirmed,
             replaced_by_txid: None,
             replaced_at: None,
+            timelock_spend: None,
         })
         .await
         .unwrap();
@@ -2018,6 +2109,7 @@ async fn test_import_bip329_skips_unlabeled_records_without_clearing() {
                 transaction_status: TransactionStatus::Confirmed,
                 replaced_by_txid: None,
                 replaced_at: None,
+                timelock_spend: None,
             })
             .await
             .unwrap();

@@ -74,6 +74,7 @@ content_fields:
     absolute_before: "Dieses Datum steht fest. Ein Verschieben der Coins innerhalb dieser Wallet verzögert es nicht."
     relative_open: "Ein Ausgabepfad mit Timelock kann jetzt einige Coins in dieser Wallet ausgeben. Verschiebe sie, um den Countdown neu zu starten."
     absolute_open: "Ein Ausgabepfad mit Timelock kann jetzt die Coins in dieser Wallet ausgeben."
+  timelock_spend_note: "Diese Transaktion nutzt einen Ausgabepfad, der sich erst nach einem Timelock öffnet, etwa einen Wiederherstellungs- oder Erbschaftspfad."
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -109,6 +110,9 @@ titles:
   balance_alert: "Saldowarnung"
   timelock_reminder: "Timelock-Erinnerung"
   timelock_open: "Timelock offen"
+  timelock_spend:
+    pending: "Ausgabe über Pfad mit Timelock"
+    confirmed: "Über Pfad mit Timelock ausgegeben"
 
 # Email template content (email_provider.rs)
 email:
