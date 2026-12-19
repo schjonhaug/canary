@@ -3,7 +3,8 @@
 
 use crate::message_formatter::MessageFormatter;
 use crate::metadata::{
-    Contact, EventType, Language, NotificationMethod, ProviderType, TransactionNotification,
+    Contact, EventType, Language, NotificationMethod, ProviderType, TimelockReminderStage,
+    TransactionNotification,
 };
 use crate::notifications::{
     NotificationProvider, NotificationResult, ProviderInfo, notification_methods_for_provider,
@@ -118,6 +119,10 @@ impl NotificationProvider for NtfyProvider {
                     TransactionNotification::Pending(_) => "high",
                     TransactionNotification::Confirmed(_) => "default",
                     TransactionNotification::BalanceAlert(_) => "urgent",
+                    TransactionNotification::TimelockReminder(reminder) => match reminder.stage {
+                        TimelockReminderStage::Before { .. } => "default",
+                        TimelockReminderStage::Open => "high",
+                    },
                 }
             };
 
@@ -152,6 +157,14 @@ impl NotificationProvider for NtfyProvider {
                                 }
                             }
                             TransactionNotification::BalanceAlert(_) => "chart_with_upwards_trend",
+                            TransactionNotification::TimelockReminder(reminder) => {
+                                match reminder.stage {
+                                    TimelockReminderStage::Before { .. } => {
+                                        "hourglass_flowing_sand"
+                                    }
+                                    TimelockReminderStage::Open => "unlock",
+                                }
+                            }
                         }
                     },
                 );

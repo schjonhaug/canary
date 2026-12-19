@@ -1,6 +1,6 @@
 //! Wallet synchronization. `WalletSyncService` reconciles Electrum state with
-//! the metadata database and publishes transaction and balance-alert
-//! notifications on the broadcast channel.
+//! the metadata database and publishes transaction, balance-alert and
+//! timelock reminder notifications on the broadcast channel.
 //!
 //! Descriptor wallets sync through BDK (`descriptor`, `transactions` and
 //! `historical`). Single-address watches query Electrum directly, one watch at
@@ -8,6 +8,7 @@
 //! (`address_watch_group`). Both kinds use the shared pieces in `genesis`
 //! (Electrum height conventions and the mainnet genesis coinbase),
 //! `relationships` (CPFP and RBF detection), `balance_alerts` and `notify`.
+//! Descriptor wallets also get `timelock_reminders`.
 
 mod address_watch;
 mod address_watch_group;
@@ -17,7 +18,10 @@ mod genesis;
 mod historical;
 mod notify;
 mod relationships;
+mod timelock_reminders;
 mod transactions;
+
+pub(crate) use timelock_reminders::is_watched_path as is_watched_timelock_path;
 
 use crate::config::AppConfig;
 use crate::metadata::{MetadataDb, TransactionNotification};

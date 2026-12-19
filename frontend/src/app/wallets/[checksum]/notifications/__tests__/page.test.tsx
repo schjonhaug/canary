@@ -93,6 +93,7 @@ jest.mock("@/lib/api", () => ({
     getWalletNotifications: jest.fn(),
     getUserPreferences: jest.fn(),
     getProviders: jest.fn(),
+    getSpendingPaths: jest.fn(),
     createContact: jest.fn(),
     updateContact: jest.fn(),
     deleteContact: jest.fn(),
@@ -176,6 +177,7 @@ function makeContact(overrides: Partial<Contact> = {}): Contact {
     notify_cpfp: false,
     notify_rbf: false,
     include_wallet_balance_in_tx_notifications: false,
+    notify_timelock_reminders: true,
     ...overrides,
   }
 }
@@ -233,6 +235,12 @@ describe("WalletNotificationsPage", () => {
       { name: "webhook", display_name: "Webhook", config_schema: {} },
       { name: "telegram", display_name: "Telegram", config_schema: {} },
     ] })
+    mockApi.getSpendingPaths.mockResolvedValue({
+      status: "none",
+      paths: [],
+      reminders: { enabled: true, lead_days: [30, 7] },
+      coins_counted: false,
+    })
     mockApi.createContact.mockResolvedValue({ id: "created-contact" })
     mockApi.updateContact.mockResolvedValue(makeContact())
     mockApi.deleteContact.mockResolvedValue(undefined)
@@ -741,5 +749,66 @@ describe("WalletNotificationsPage", () => {
     await user.click(screen.getByRole("button", { name: "Continue" }))
     expect(screen.getByText("Please verify the new email address before saving the contact")).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "Where should alerts go?" })).toBeInTheDocument()
+  })
+
+  describe("timelock reminders", () => {
+    const timelockedPaths = {
+      status: "ok" as const,
+      paths: [],
+      reminders: { enabled: true, lead_days: [30, 7] },
+      coins_counted: true,
+    }
+
+    it("stay hidden for wallets without a timelocked path", async () => {
+      const user = userEvent.setup()
+      await renderLoaded()
+      expect(screen.queryByText("Timelock reminders")).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole("button", { name: "Edit contact" }))
+      expect(screen.queryByRole("checkbox", { name: "Timelock reminders" })).not.toBeInTheDocument()
+    })
+
+    it("show each contact's choice and save a change from the editor", async () => {
+      const user = userEvent.setup()
+      mockApi.getSpendingPaths.mockResolvedValue(timelockedPaths)
+      await renderLoaded()
+      expect(screen.getByText("Timelock reminders")).toBeInTheDocument()
+      expect(screen.getByText("On")).toBeInTheDocument()
+
+      await user.click(screen.getByRole("button", { name: "Edit contact" }))
+      const toggle = screen.getByRole("checkbox", { name: "Timelock reminders" })
+      expect(toggle).toBeChecked()
+      await user.click(toggle)
+      await user.click(screen.getByRole("button", { name: "Save changes" }))
+
+      await waitFor(() => expect(mockApi.updateContact).toHaveBeenCalledTimes(1))
+      expect(mockApi.updateContact.mock.calls[0][4]).toEqual(
+        expect.objectContaining({ notify_timelock_reminders: false })
+      )
+    })
+
+    it("are on for new contacts", async () => {
+      const user = userEvent.setup()
+      mockApi.getSpendingPaths.mockResolvedValue(timelockedPaths)
+      await renderLoaded()
+      await user.click(screen.getByRole("button", { name: "Add contact" }))
+      await user.type(screen.getByLabelText("Destination name"), "Desk")
+      await user.click(screen.getByRole("button", { name: "Continue" }))
+      expect(screen.getByRole("checkbox", { name: "Timelock reminders" })).toBeChecked()
+      await user.click(screen.getByRole("button", { name: "Continue" }))
+      await user.click(screen.getByRole("button", { name: "Create destination" }))
+
+      await waitFor(() => expect(mockApi.createContact).toHaveBeenCalledTimes(1))
+      expect(mockApi.createContact.mock.calls[0][3]).toEqual(
+        expect.objectContaining({ notify_timelock_reminders: true })
+      )
+    })
+
+    it("stay hidden when the spending paths cannot be loaded", async () => {
+      mockApi.getSpendingPaths.mockRejectedValue(new Error("offline"))
+      await renderLoaded()
+      expect(screen.getByRole("heading", { name: "Alice" })).toBeInTheDocument()
+      expect(screen.queryByText("Timelock reminders")).not.toBeInTheDocument()
+    })
   })
 })

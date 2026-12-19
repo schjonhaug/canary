@@ -1,11 +1,12 @@
 use crate::metadata::{
-    BalanceAlertNotification, BalanceAlertType, Contact, EventType, Language, NotificationMethod,
-    ProviderType, Transaction, TransactionNotification, TransactionStatus,
+    BalanceAlertNotification, BalanceAlertType, Contact, EventType, Language, MetadataDb,
+    NotificationMethod, ProviderType, Transaction, TransactionNotification, TransactionStatus,
 };
 
 // Test language constant for all tests
 const TEST_LANGUAGE: Language = Language::English;
 use crate::email_provider::EmailProvider;
+use crate::email_queue::ManualEmailWorker;
 use crate::notifications::{
     NotificationProvider, NotificationResult, ProviderInfo, contact_allows_notification,
     notification_log_type, notification_methods_for_provider,
@@ -77,6 +78,7 @@ fn create_test_contact(name: &str) -> Contact {
         notify_cpfp: true,
         notify_rbf: true,
         include_wallet_balance_in_tx_notifications: false,
+        notify_timelock_reminders: true,
     }
 }
 
@@ -564,7 +566,24 @@ async fn test_twilio_filters_only_sms_methods() {
 
 #[tokio::test]
 async fn test_email_provider_unconfigured_filters_only_email_methods() {
-    let provider = EmailProvider::new(false);
+    let directory = tempfile::tempdir().unwrap();
+    let config = AppConfig::new_for_test(
+        NetworkConfig::Regtest,
+        None,
+        "127.0.0.1:3000".to_string(),
+        directory.path().to_string_lossy().to_string(),
+        OperatingMode::SelfHosted,
+        None,
+        None,
+    );
+    let metadata_db = MetadataDb::new(
+        directory.path().join("metadata.sqlite").to_str().unwrap(),
+        &config,
+    )
+    .await
+    .unwrap();
+    let (queue, _worker) = ManualEmailWorker::new();
+    let provider = EmailProvider::new(false, queue, metadata_db);
     let event = create_test_transaction(EventType::Receive, 100_000_000, true);
     let notification = TransactionNotification::Confirmed(event);
 

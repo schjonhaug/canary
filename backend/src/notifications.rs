@@ -3,7 +3,8 @@
 //! methods receive which events.
 
 use crate::metadata::{
-    Contact, Language, NotificationMethod, TransactionNotification, TransactionStatus,
+    Contact, Language, NotificationMethod, TimelockReminderNotification, TimelockReminderStage,
+    TransactionNotification, TransactionStatus,
 };
 use anyhow::Result;
 use async_trait::async_trait;
@@ -39,6 +40,15 @@ pub trait NotificationProvider: Send + Sync {
 
     fn provider_info(&self) -> ProviderInfo;
     fn name(&self) -> &'static str;
+
+    /// Whether a successful result only means the message was queued for a
+    /// background worker, not that the delivering service accepted it.
+    ///
+    /// A timelock reminder is not recorded as delivered on such a result:
+    /// the provider records it itself once the message has been accepted.
+    fn queues_messages(&self) -> bool {
+        false
+    }
 }
 
 pub fn notification_methods_for_provider<'a>(
@@ -85,7 +95,21 @@ pub fn contact_allows_notification(
             // every active contact until the user deletes or recreates them.
             None => true,
         },
+        TransactionNotification::TimelockReminder(_) => contact.notify_timelock_reminders,
     }
+}
+
+/// The notification methods a wallet's timelock reminders go to: the enabled
+/// methods of the contacts [`contact_allows_notification`] lets them through
+/// for. Reminder deliveries are tracked for each of them.
+pub fn timelock_reminder_recipients(contacts: &[Contact]) -> Vec<String> {
+    contacts
+        .iter()
+        .filter(|contact| contact.is_active && contact.notify_timelock_reminders)
+        .flat_map(|contact| &contact.notification_methods)
+        .filter(|method| method.is_enabled)
+        .filter_map(|method| method.id.clone())
+        .collect()
 }
 
 pub fn notification_log_type(notification: &TransactionNotification) -> &'static str {
@@ -107,6 +131,16 @@ pub fn notification_log_type(notification: &TransactionNotification) -> &'static
             crate::metadata::EventType::Receive => "received",
         },
         TransactionNotification::BalanceAlert(_) => "balance_alert",
+        TransactionNotification::TimelockReminder(reminder) => timelock_event_name(reminder),
+    }
+}
+
+/// Event name of a timelock reminder: `timelock_reminder` before the opening,
+/// `timelock_open` once a path is open.
+pub fn timelock_event_name(reminder: &TimelockReminderNotification) -> &'static str {
+    match reminder.stage {
+        TimelockReminderStage::Before { .. } => "timelock_reminder",
+        TimelockReminderStage::Open => "timelock_open",
     }
 }
 
@@ -131,6 +165,14 @@ impl NotificationManager {
             .values()
             .map(|provider| provider.provider_info())
             .collect()
+    }
+
+    /// Whether the provider only queues its messages; see
+    /// [`NotificationProvider::queues_messages`].
+    pub fn queues_messages(&self, provider_name: &str) -> bool {
+        self.providers
+            .get(provider_name)
+            .is_some_and(|provider| provider.queues_messages())
     }
 
     pub async fn send_notifications(

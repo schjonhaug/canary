@@ -15,6 +15,7 @@ mod health;
 mod helpers;
 mod notifications;
 mod providers;
+mod spending_paths;
 mod user_preferences;
 mod wallet;
 
@@ -48,6 +49,7 @@ pub use notifications::{
     update_nostr_settings, update_telegram_settings,
 };
 pub use providers::get_providers;
+pub(crate) use spending_paths::{get_wallet_spending_paths, update_timelock_reminders};
 pub use user_preferences::{get_user_preferences, update_user_preferences};
 pub use wallet::{
     create_wallet_non_blocking, delete_wallet, export_bip329_labels, get_transaction_notifications,

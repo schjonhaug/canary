@@ -4,12 +4,20 @@ import { WalletInfoSidebar } from '../wallet-detail/wallet-info-sidebar'
 import type { Wallet } from '../../types'
 
 const walletDetailsSectionMock = jest.fn()
+const spendingPathsCardMock = jest.fn()
 
 jest.mock('../../hooks/useFormatters', () => ({
   useFormatters: () => ({
     formatBitcoinAmount: (value: number) => `${value} sats`,
     formatFiatAmount: (value: number, currency: string) => `${value} ${currency}`,
   }),
+}))
+
+jest.mock('../wallet-detail/spending-paths-card', () => ({
+  SpendingPathsCard: (props: unknown) => {
+    spendingPathsCardMock(props)
+    return <div data-testid="spending-paths-card" />
+  },
 }))
 
 jest.mock('../wallet-detail/wallet-details-section', () => ({
@@ -39,6 +47,7 @@ describe('WalletInfoSidebar', () => {
 
   beforeEach(() => {
     walletDetailsSectionMock.mockClear()
+    spendingPathsCardMock.mockClear()
   })
 
   it('shows the wallet balance and details section', () => {
@@ -92,5 +101,27 @@ describe('WalletInfoSidebar', () => {
         onImportLabels: undefined,
       })
     )
+  })
+
+  it('shows spending paths for descriptor wallets, editable only with actions', () => {
+    const { rerender } = render(
+      <WalletInfoSidebar wallet={{ ...wallet, last_synced_at: '2024-01-02 03:04:05' }} onDeleteClick={jest.fn()} showActions />
+    )
+    expect(screen.getByTestId('spending-paths-card')).toBeInTheDocument()
+    expect(spendingPathsCardMock).toHaveBeenLastCalledWith({
+      walletChecksum: 'test-checksum',
+      canEdit: true,
+      refreshKey: '2024-01-02 03:04:05',
+    })
+
+    rerender(<WalletInfoSidebar wallet={wallet} onDeleteClick={jest.fn()} showActions={false} />)
+    expect(spendingPathsCardMock).toHaveBeenLastCalledWith(expect.objectContaining({ canEdit: false }))
+  })
+
+  it('does not look for spending paths on single-address wallets', () => {
+    render(
+      <WalletInfoSidebar wallet={{ ...wallet, wallet_type: 'address' }} onDeleteClick={jest.fn()} showActions />
+    )
+    expect(screen.queryByTestId('spending-paths-card')).not.toBeInTheDocument()
   })
 })

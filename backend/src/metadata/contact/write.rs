@@ -53,8 +53,9 @@ impl MetadataDb {
             tx.execute(
                 "INSERT INTO contacts (
                     id, wallet_checksum, name, notify_sending, notify_sent, notify_receiving,
-                    notify_received, notify_cpfp, notify_rbf, include_wallet_balance_in_tx_notifications
-                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                    notify_received, notify_cpfp, notify_rbf, include_wallet_balance_in_tx_notifications,
+                    notify_timelock_reminders
+                ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
                 params![
                     &contact_id,
                     checksum,
@@ -66,6 +67,7 @@ impl MetadataDb {
                     notification_settings.notify_cpfp,
                     notification_settings.notify_rbf,
                     legacy_contact_balance,
+                    notification_settings.notify_timelock_reminders,
                 ],
             )?;
 
@@ -175,7 +177,8 @@ impl MetadataDb {
                      notify_received = ?7,
                      notify_cpfp = ?8,
                      notify_rbf = ?9,
-                     include_wallet_balance_in_tx_notifications = ?10
+                     include_wallet_balance_in_tx_notifications = ?10,
+                     notify_timelock_reminders = ?11
                  WHERE id = ?2 AND wallet_checksum = ?3",
                 params![
                     contact_name,
@@ -188,6 +191,7 @@ impl MetadataDb {
                     notification_settings.notify_cpfp,
                     notification_settings.notify_rbf,
                     legacy_contact_balance,
+                    notification_settings.notify_timelock_reminders,
                 ],
             )?;
 

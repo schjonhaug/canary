@@ -3,7 +3,6 @@
 //! and the marketing audience.
 
 use crate::config::AppConfig;
-use crate::email_queue;
 use anyhow::{Result, anyhow};
 use rand::RngExt;
 use resend_rs::Resend;
@@ -780,28 +779,6 @@ This message was sent via the Canary Wallet contact form
         match self.resend.emails.send(email).await {
             Ok(_) => Ok(()),
             Err(e) => Err(safe_provider_error(e)),
-        }
-    }
-
-    /// Queue multiple emails for background sending via the global email queue
-    /// Returns Vec of Results - all success since emails are queued, not sent immediately
-    /// Actual sending happens asynchronously with rate limiting and retries
-    pub fn send_batch_emails(emails: Vec<BatchEmailRequest>) -> Vec<Result<String>> {
-        let count = emails.len();
-        if count == 0 {
-            return Vec::new();
-        }
-
-        // Queue all emails for background processing
-        match email_queue::queue_emails(emails) {
-            // Report success for every email: they are queued and sent in the background
-            Ok(()) => (0..count).map(|idx| Ok(format!("queued-{idx}"))).collect(),
-            Err(e) => {
-                eprintln!("❌ Failed to queue emails: {e}");
-                (0..count)
-                    .map(|_| Err(anyhow!("Failed to queue email: {e}")))
-                    .collect()
-            }
         }
     }
 }

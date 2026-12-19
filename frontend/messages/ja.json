@@ -799,6 +799,59 @@
       "submit": "変更を保存",
       "failed": "ウォレット名の更新に失敗しました",
       "emptyName": "ウォレット名は空にできません"
+    },
+    "spendingPaths": {
+      "title": "支払い経路",
+      "intro": "これらのコインを使用できる方法です。タイムロック付きの経路は、待機期間の後に自動的に解除されます。",
+      "tooComplex": "このウォレットの支払いポリシーは複雑すぎるため、ここには表示できません。リマインダーは無効です。",
+      "loadFailed": "支払い経路を読み込めませんでした。",
+      "retry": "再試行",
+      "keysNeeded": "必要な鍵",
+      "anyTime": "いつでも",
+      "afterBlocks": "約{duration}後 ({blocks}ブロック)",
+      "afterTime": "約{duration}後",
+      "fromBlock": "ブロック{height}以降",
+      "fromDate": "{date}以降",
+      "duration": {
+        "hours": "{count}時間",
+        "days": "{count}日",
+        "months": "{count}か月",
+        "years": "{count}年"
+      },
+      "status": {
+        "opensAroundOldest": "最も古いコインは{date}頃に解除 ({relative})",
+        "opensAroundNext": "次のコインは{date}頃に解除 ({relative})",
+        "opensAround": "{date}頃に解除 ({relative})",
+        "opensOn": "{date}に解除 ({relative})",
+        "openNow": "{count}個のコインで解除済み",
+        "restartAdvice": "カウントダウンをリセットするには、このウォレットの新しいアドレスへ移動してください。",
+        "noConfirmedCoins": "承認済みのコインはまだありません",
+        "noCoins": "コインはまだありません",
+        "notCounted": "コインは次回の同期時に集計されます。",
+        "notCovered": "リマインダーなし: 30日未満のタイムロックは対象外です。"
+      },
+      "openAlert": {
+        "title": "タイムロック解除",
+        "description": "タイムロック付きの経路で、このウォレットの一部のコインがすでに使用可能です。"
+      },
+      "blockEstimate": "ブロック高の日付は、1ブロック約10分とした推定です。",
+      "reminders": {
+        "switch": "タイムロックのリマインダーを送信",
+        "timing": "タイムロック解除の{days}日前にお知らせします。解除時にもお知らせします。",
+        "openingOnly": "タイムロックが解除されたときにお知らせします。",
+        "off": "このウォレットのタイムロックのリマインダーはありません。",
+        "changeTiming": "タイミングを変更",
+        "field": "解除までの日数",
+        "helper": "1〜365の値を最大5つ、カンマ区切りで入力します。解除時のみ通知する場合は空欄にします。",
+        "invalid": "1〜365日の値を最大5つ入力してください。",
+        "save": "保存",
+        "saving": "保存中...",
+        "cancel": "キャンセル",
+        "saved": "リマインダーのタイミングを保存しました",
+        "saveFailed": "リマインダー設定を保存できませんでした。",
+        "contacts": "リマインダーは、タイムロックのリマインダーを有効にしている、このウォレットの連絡先に送信されます。",
+        "manageContacts": "連絡先を管理"
+      }
     }
   },
   "contacts": {
@@ -1315,7 +1368,8 @@
       "invalid_telegram_chat_id": "Telegram チャット ID が無効です。数値のチャット ID または @username を入力してください。",
       "telegram_not_configured": "このサーバーでは Telegram 通知が設定されていません。",
       "telegram_test_self_hosted_only": "Telegram のテストメッセージはセルフホストモードでのみ利用できます。",
-      "telegram_self_hosted_only": "Telegram 通知はセルフホストモードでのみ利用できます。"
+      "telegram_self_hosted_only": "Telegram 通知はセルフホストモードでのみ利用できます。",
+      "invalid_timelock_reminder_lead_days": "1〜365日の値を最大5つ入力してください。"
     }
   },
   "footer": {
@@ -1589,6 +1643,10 @@
       "cpfp": {
         "label": "CPFP手数料引き上げ",
         "description": "Child Pays For Parent: 子トランザクションが親トランザクションの承認を助けるために使われます。"
+      },
+      "timelock": {
+        "label": "タイムロックのリマインダー",
+        "description": "このウォレットのコインでタイムロック付きの経路が解除される前と、解除されたとき。"
       }
     },
     "balance": {
@@ -1696,6 +1754,11 @@
         "none": "残高アラートがありません",
         "one": "バランス {condition} {amount}",
         "count": "{count} 残高アラート"
+      },
+      "timelockReminders": "タイムロックのリマインダー",
+      "timelock": {
+        "on": "オン",
+        "off": "オフ"
       }
     },
     "discard": {

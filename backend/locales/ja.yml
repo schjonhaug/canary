@@ -50,6 +50,7 @@ common:
 privacy:
   activity_detected: "ウォレットのアクティビティを検出しました"
   activity_confirmed: "ウォレットのアクティビティが承認されました"
+  wallet_reminder: "ウォレットのリマインダー: Canaryを確認してください"
 
 content_fields:
   wallet: "ウォレット: %{value}"
@@ -62,6 +63,17 @@ content_fields:
     above: "超過"
     below: "未満"
     equals: "等しい"
+  timelock_opens_in_one: "タイムロックは1日後に解除されます"
+  timelock_opens_in: "タイムロックは%{days}日後に解除されます"
+  timelock_open: "タイムロックが解除されました"
+  coins_affected: "対象のコイン: %{count}個 (%{amount})"
+  opens_around: "解除予定: %{date}頃 (ブロック %{height})"
+  opens_on: "解除日: %{date}"
+  timelock_advice:
+    relative_before: "それまでにコインをこのウォレットの新しいアドレスへ移動すると、カウントダウンがリセットされます。"
+    absolute_before: "この日付は固定です。このウォレット内でコインを移動しても延期されません。"
+    relative_open: "タイムロック付きの支払い経路で、このウォレットの一部のコインが使用可能になりました。カウントダウンをリセットするには、コインを移動してください。"
+    absolute_open: "タイムロック付きの支払い経路で、このウォレットのコインが使用可能になりました。"
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -95,6 +107,8 @@ titles:
     confirmed: "ビットコイン送信完了"
     cpfp: "CPFP手数料引き上げ"
   balance_alert: "残高アラート"
+  timelock_reminder: "タイムロックのリマインダー"
+  timelock_open: "タイムロック解除"
 
 # Email template content (email_provider.rs)
 email:

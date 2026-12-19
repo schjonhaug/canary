@@ -54,6 +54,14 @@ fn default_true() -> bool {
     true
 }
 
+/// A wallet's timelock reminder switch and lead times in days.
+#[derive(Debug, Deserialize, Serialize)]
+pub struct UpdateTimelockRemindersRequest {
+    pub enabled: bool,
+    #[serde(default)]
+    pub lead_days: Vec<u16>,
+}
+
 #[derive(Deserialize, Serialize)]
 pub struct CreateContactWithMethodsRequest {
     /// The name of the contact person
@@ -78,6 +86,9 @@ pub struct CreateContactWithMethodsRequest {
     pub notify_rbf: bool,
     #[serde(default)]
     pub include_wallet_balance_in_tx_notifications: bool,
+    /// Reminders before a timelocked spending path opens. On unless turned off.
+    #[serde(default = "default_true")]
+    pub notify_timelock_reminders: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -110,6 +121,8 @@ pub struct UpdateContactRequest {
     pub notify_rbf: Option<bool>,
     #[serde(default)]
     pub include_wallet_balance_in_tx_notifications: Option<bool>,
+    #[serde(default)]
+    pub notify_timelock_reminders: Option<bool>,
 }
 
 #[derive(Deserialize, Serialize)]
