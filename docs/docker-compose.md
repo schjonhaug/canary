@@ -19,6 +19,7 @@ Both images are built for `amd64` and `arm64`.
 1. Copy [`docker-compose/docker-compose.yml`](docker-compose/docker-compose.yml)
    and [`docker-compose/.env.example`](docker-compose/.env.example) into an
    empty folder on the host, and rename `.env.example` to `.env`.
+   It will hold secrets, so run `chmod 600 .env`.
 2. Fill in `.env`:
    - `CANARY_ELECTRUM_URL`: your Electrum server's address as seen from the
      container, e.g. `tcp://192.168.1.10:50001` or `ssl://fulcrum.lan:50002`.
@@ -59,9 +60,11 @@ admin password is the only protection. Keep port 3000 on your LAN or VPN. If
 you expose it, put a reverse proxy with TLS in front (Caddy, Traefik, nginx)
 and set `CANARY_FRONTEND_URL` to the public `https://` URL.
 
-The backend container runs as UID 1000 and only needs outbound access to your
-Electrum server, plus whatever notification services you configure (ntfy,
-Telegram, Nostr relays, webhooks).
+The backend container runs as UID 1000. It needs outbound access to your
+Electrum server and whatever notification services you configure (ntfy,
+Telegram, Nostr relays, webhooks). It also fetches exchange rates from
+`api.coingecko.com` automatically; if you block that, fiat values stop
+updating.
 
 ## Updating
 
