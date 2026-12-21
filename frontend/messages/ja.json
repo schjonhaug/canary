@@ -1075,7 +1075,8 @@
       "notificationsFailed": "一部の通知に失敗しました",
       "cpfpChild": "Child-Pays-For-Parent (CPFP) - {txid}の子",
       "replacedByTx": "トランザクションによる置換: {txid}",
-      "viewOnExplorer": "{explorer}で{txid}を表示"
+      "viewOnExplorer": "{explorer}で{txid}を表示",
+      "timelockSpend": "タイムロック付きの支払い経路を使用"
     },
     "timeline": {
       "pending": "保留中",
@@ -1100,7 +1101,15 @@
     "labelPlaceholder": "ラベルを追加",
     "exportLabels": "ラベルをエクスポート",
     "importLabels": "ラベルをインポート",
-    "labelActionFailed": "トランザクションラベルを更新できませんでした。もう一度お試しください。"
+    "labelActionFailed": "トランザクションラベルを更新できませんでした。もう一度お試しください。",
+    "timelockSpend": {
+      "badge": "タイムロック付き経路",
+      "heading": "支払い経路",
+      "keys": "必要な鍵",
+      "unlisted": "経路を特定できません",
+      "description": "この取引は、リカバリー用や相続用の経路など、タイムロックの解除後にのみ使える支払い経路を使用しています。",
+      "unreadable": "Canaryはこの取引が使用した経路を読み取れませんでした。安全のため、タイムロック付き経路による支払いとして表示しています。"
+    }
   },
   "billing": {
     "title": "サブスクリプション",
@@ -1647,6 +1656,10 @@
       "timelock": {
         "label": "タイムロックのリマインダー",
         "description": "このウォレットのコインでタイムロック付きの経路が解除される前と、解除されたとき。"
+      },
+      "timelockSpend": {
+        "label": "タイムロック付き経路での送信",
+        "description": "リカバリー用や相続用の経路など、タイムロック付きの経路でこのウォレットのコインが使われたとき。トランザクションアラートがオフでも送信されます。"
       }
     },
     "balance": {
@@ -1759,7 +1772,10 @@
       "timelock": {
         "on": "オン",
         "off": "オフ"
-      }
+      },
+      "timelockSpends": "タイムロック付き経路での送信",
+      "timelockSpendsOn": "オン",
+      "timelockSpendsOff": "オフ"
     },
     "discard": {
       "confirm": "保存されていない通知の変更を破棄しますか?"

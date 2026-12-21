@@ -370,6 +370,7 @@ mod tests {
             transaction_status: TransactionStatus::Pending,
             replaced_by_txid: None,
             replaced_at: None,
+            timelock_spend: None,
             label: None,
             notification_status: vec![],
         }];
@@ -416,6 +417,7 @@ mod tests {
             transaction_status: TransactionStatus::Pending,
             replaced_by_txid: None,
             replaced_at: None,
+            timelock_spend: None,
             label: None,
             notification_status: vec![],
         }];

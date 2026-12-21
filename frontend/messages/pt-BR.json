@@ -1075,7 +1075,8 @@
       "notificationsFailed": "Algumas notificações falharam",
       "cpfpChild": "Child-Pays-For-Parent (CPFP) - Filho de {txid}",
       "replacedByTx": "Substituído por transação: {txid}",
-      "viewOnExplorer": "Ver {txid} no {explorer}"
+      "viewOnExplorer": "Ver {txid} no {explorer}",
+      "timelockSpend": "Usa um caminho de gasto com bloqueio de tempo"
     },
     "timeline": {
       "pending": "PENDENTE",
@@ -1100,7 +1101,15 @@
     "labelPlaceholder": "Adicionar um rótulo",
     "exportLabels": "Exportar rótulos",
     "importLabels": "Importar rótulos",
-    "labelActionFailed": "Não foi possível atualizar os rótulos da transação. Tente novamente."
+    "labelActionFailed": "Não foi possível atualizar os rótulos da transação. Tente novamente.",
+    "timelockSpend": {
+      "badge": "Caminho com bloqueio de tempo",
+      "heading": "Caminho de gasto",
+      "keys": "Chaves necessárias",
+      "unlisted": "Caminho não identificado",
+      "description": "Esta transação gasta por um caminho que só abre depois de um bloqueio de tempo, como um caminho de recuperação ou de herança.",
+      "unreadable": "O Canary não conseguiu ler qual caminho esta transação usou. Por segurança, ela é informada como um gasto por um caminho com bloqueio de tempo."
+    }
   },
   "billing": {
     "title": "Assinatura",
@@ -1647,6 +1656,10 @@
       "timelock": {
         "label": "Lembretes de bloqueio de tempo",
         "description": "Antes de um caminho com bloqueio de tempo abrir para as moedas desta carteira, e quando ele abrir."
+      },
+      "timelockSpend": {
+        "label": "Gastos por caminho com bloqueio de tempo",
+        "description": "Uma transação gasta moedas desta carteira por um caminho com bloqueio de tempo, como um caminho de recuperação ou de herança. Enviado mesmo com os alertas de transação desativados."
       }
     },
     "balance": {
@@ -1759,7 +1772,10 @@
       "timelock": {
         "on": "Ativados",
         "off": "Desativados"
-      }
+      },
+      "timelockSpends": "Gastos por caminho com bloqueio de tempo",
+      "timelockSpendsOn": "Ativados",
+      "timelockSpendsOff": "Desativados"
     },
     "discard": {
       "confirm": "Descartar as alterações de notificação não salvas?"

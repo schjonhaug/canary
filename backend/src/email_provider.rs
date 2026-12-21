@@ -3,7 +3,7 @@
 
 use crate::email_queue::{EmailQueue, OnAccepted};
 use crate::email_service::BatchEmailRequest;
-use crate::message_formatter::MessageFormatter;
+use crate::message_formatter::{MessageFormatter, TIMELOCK_SPENDING_EVENT, TIMELOCK_SPENT_EVENT};
 use crate::metadata::{
     Contact, Language, MetadataDb, NotificationMethod, ProviderType, TransactionNotification,
 };
@@ -131,6 +131,7 @@ impl NotificationProvider for EmailProvider {
                 Some("balance_alert") => "📊",
                 Some("timelock_reminder") => "⏳",
                 Some("timelock_open") => "🔓",
+                Some(TIMELOCK_SPENDING_EVENT | TIMELOCK_SPENT_EVENT) => "⚠️",
                 None | Some(_) => "🔔",
             };
             let html_body = Self::build_transaction_html(&subject, emoji, &message, *user_language);

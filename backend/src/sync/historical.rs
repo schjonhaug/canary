@@ -2,6 +2,7 @@
 //! metadata database, without sending notifications.
 
 use super::genesis::MAINNET_GENESIS_BLOCK_TIMESTAMP;
+use super::timelock_spends::TimelockSpendDetector;
 use super::{WalletSyncService, current_unix_timestamp_or};
 use crate::electrum::ElectrumClient;
 use crate::metadata::{EventType, MetadataDb, TransactionInsert, TransactionStatus};
@@ -59,6 +60,9 @@ impl WalletSyncService {
             sats_to_btc(initial_balance)
         );
 
+        // Past spends through a timelocked path keep their mark, without an alert
+        let timelock_spend_detector = TimelockSpendDetector::read(wallet);
+
         // Process each transaction chronologically using new transaction-based approach
         for tx in all_transactions {
             let txid = tx.tx_node.txid.to_string();
@@ -113,6 +117,9 @@ impl WalletSyncService {
                 transaction_status: TransactionStatus::from_confirmed(is_confirmed),
                 replaced_by_txid: None,
                 replaced_at: None,
+                timelock_spend: timelock_spend_detector.as_ref().and_then(|detector| {
+                    detector.timelock_spend(wallet, wallet_checksum, &tx.tx_node.tx)
+                }),
             };
 
             // Insert individual transaction

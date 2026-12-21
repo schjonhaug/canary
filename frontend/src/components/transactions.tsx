@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table"
 import { NotificationStatus, Transaction } from "../types"
 import { TransactionCard } from "./transaction-card"
+import { TimelockSpendBadge } from "./timelock-spend"
 import { TransactionDetails } from "./transaction-details"
 import { useTranslations } from "next-intl"
 import { useFormatters } from "@/hooks/useFormatters"
@@ -299,7 +300,7 @@ export function Transactions({
                             <TableCell className="font-medium">{transaction.wallet_name}</TableCell>
                           )}
                           <TableCell>
-                            <div className="flex items-center gap-1 whitespace-normal break-words">
+                            <div className="flex flex-wrap items-center gap-1 whitespace-normal break-words">
                               <Badge
                                 variant={
                                   transaction.transaction_status === "replaced"
@@ -332,6 +333,7 @@ export function Transactions({
                                         ? t("types.receiving")
                                         : t("types.sending")}
                               </Badge>
+                              {transaction.timelock_spend && <TimelockSpendBadge />}
                               {transaction.parent_txid && (
                                 <span
                                   title={t("tooltips.cpfpChild", {

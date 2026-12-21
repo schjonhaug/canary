@@ -111,11 +111,20 @@ impl NotificationProvider for NtfyProvider {
             let message =
                 MessageFormatter::create_localized_filtered_message(&content, *user_language);
 
+            // A spend through a timelocked path outranks an ordinary one,
+            // also when it is first seen in a block.
+            let timelock_spend = notification.timelock_spend().is_some();
+
             // Extract priority for ntfy headers
             let priority = if content.event.is_none() {
                 "default"
             } else {
                 match notification {
+                    TransactionNotification::Pending(_) | TransactionNotification::Confirmed(_)
+                        if timelock_spend =>
+                    {
+                        "urgent"
+                    }
                     TransactionNotification::Pending(_) => "high",
                     TransactionNotification::Confirmed(_) => "default",
                     TransactionNotification::BalanceAlert(_) => "urgent",
@@ -148,6 +157,12 @@ impl NotificationProvider for NtfyProvider {
                         "bell"
                     } else {
                         match notification {
+                            TransactionNotification::Pending(_)
+                            | TransactionNotification::Confirmed(_)
+                                if timelock_spend =>
+                            {
+                                "warning"
+                            }
                             TransactionNotification::Pending(tx)
                             | TransactionNotification::Confirmed(tx) => {
                                 if tx.transaction_type == EventType::Receive {

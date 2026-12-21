@@ -1075,7 +1075,8 @@
       "notificationsFailed": "Vissa aviseringar misslyckades",
       "cpfpChild": "Child-Pays-For-Parent (CPFP) - Barn till {txid}",
       "replacedByTx": "Ersatt av transaktion: {txid}",
-      "viewOnExplorer": "Visa {txid} på {explorer}"
+      "viewOnExplorer": "Visa {txid} på {explorer}",
+      "timelockSpend": "Använder en tidslåst betalningsväg"
     },
     "timeline": {
       "pending": "VÄNTAR",
@@ -1100,7 +1101,15 @@
     "labelPlaceholder": "Lägg till en etikett",
     "exportLabels": "Exportera etiketter",
     "importLabels": "Importera etiketter",
-    "labelActionFailed": "Det gick inte att uppdatera transaktionsetiketter. Försök igen."
+    "labelActionFailed": "Det gick inte att uppdatera transaktionsetiketter. Försök igen.",
+    "timelockSpend": {
+      "badge": "Tidslåst betalningsväg",
+      "heading": "Betalningsväg",
+      "keys": "Nycklar som behövs",
+      "unlisted": "Betalningsvägen kunde inte fastställas",
+      "description": "Den här transaktionen använder en betalningsväg som öppnas först efter ett tidslås, till exempel en återställnings- eller arvsväg.",
+      "unreadable": "Canary kunde inte läsa av vilken betalningsväg den här transaktionen använde. För säkerhets skull visas den som en betalning via en tidslåst betalningsväg."
+    }
   },
   "billing": {
     "title": "Prenumeration",
@@ -1647,6 +1656,10 @@
       "timelock": {
         "label": "Påminnelser om tidslås",
         "description": "Innan en tidslåst betalningsväg öppnas för mynten i den här plånboken, och när den öppnas."
+      },
+      "timelockSpend": {
+        "label": "Spendering via tidslåst betalningsväg",
+        "description": "En transaktion spenderar mynt i den här plånboken via en tidslåst betalningsväg, till exempel en återställnings- eller arvsväg. Skickas även när transaktionsvarningar är avstängda."
       }
     },
     "balance": {
@@ -1759,7 +1772,10 @@
       "timelock": {
         "on": "På",
         "off": "Av"
-      }
+      },
+      "timelockSpends": "Spendering via tidslåst betalningsväg",
+      "timelockSpendsOn": "På",
+      "timelockSpendsOff": "Av"
     },
     "discard": {
       "confirm": "Vill du ignorera dina osparade aviseringsändringar?"

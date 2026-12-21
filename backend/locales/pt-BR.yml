@@ -74,6 +74,7 @@ content_fields:
     absolute_before: "Esta data é fixa. Mover as moedas dentro desta carteira não a adia."
     relative_open: "Um caminho de gasto com bloqueio de tempo já pode gastar algumas moedas desta carteira. Mova-as para reiniciar a contagem regressiva."
     absolute_open: "Um caminho de gasto com bloqueio de tempo já pode gastar as moedas desta carteira."
+  timelock_spend_note: "Esta transação gasta por um caminho que só abre depois de um bloqueio de tempo, como um caminho de recuperação ou de herança."
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -109,6 +110,9 @@ titles:
   balance_alert: "Alerta de Saldo"
   timelock_reminder: "Lembrete de Bloqueio de Tempo"
   timelock_open: "Bloqueio de Tempo Aberto"
+  timelock_spend:
+    pending: "Gastando por Caminho com Bloqueio de Tempo"
+    confirmed: "Gasto por Caminho com Bloqueio de Tempo"
 
 # Email template content (email_provider.rs)
 email:

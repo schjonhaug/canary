@@ -65,6 +65,7 @@ Docker resources. Add `RUST_LOG=debug` for internal sync logging.
 | `mempool_chain_scenarios` | `test_chain_of_unconfirmed_transactions`, `test_unconfirmed_chain_with_separate_confirmations`: unconfirmed transactions spending each other's change | No |
 | `address_watch_scenarios` | `test_unused_bech32_address_watch_becomes_ready_after_empty_sync`: a single-address watch with no history | No |
 | `timelock_reminder_scenarios` | `test_reminds_before_and_when_the_recovery_path_opens`: a vault whose recovery path opens 5,000 blocks after a coin confirms gets one reminder 30 days before, one 7 days before and one at the opening, each sent once. Mines about 5,000 blocks. `test_a_time_lock_opens_on_median_time_past`: a recovery path with a timelock at a fixed time stays closed while only the latest blocks carry a later time, and opens when the median time past gets above it, with the server's clock still before it. `test_a_contact_added_after_the_path_opened_gets_the_opening_alert`: a vault added with its recovery path already open and no contact sends nothing and uses nothing up; the contact added afterwards gets the opening alert once | No |
+| `timelock_spend_scenarios` | `test_a_recovery_spend_is_told_apart_from_an_owner_spend`: a vault holds two coins with its recovery path open; a spend signed by both owners is an ordinary send, a spend signed by the recovery key carries the recovery path when it is seen in the mempool, when it confirms and on the stored transaction. `test_a_recovery_spend_from_before_the_wallet_was_added_is_marked_silently`: a recovery spend that confirmed before the vault was added is marked by the history import, which publishes no event. Bitcoin Core signs both kinds of spend | No |
 
 ## Test environment
 
@@ -89,6 +90,10 @@ Test wallets use fixed descriptors:
 - **Charlie**: only in `IsolatedTestEnvironment::new_with_charlie()` (used by
   `high_index_scanning` and `batch_transaction_scenarios`). Created with a stop
   gap of 250 and funded with 0.5 BTC at address index 249.
+
+The timelock scenarios add a vault wallet from
+[`common/vault.rs`](common/vault.rs): Alice and Bob spend it together at any
+time, Bob alone once a timelock has passed.
 
 Tests take tens of seconds to minutes each because they start containers,
 wait for Fulcrum to index and wait for propagation between steps.

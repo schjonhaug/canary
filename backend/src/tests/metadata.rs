@@ -3,8 +3,10 @@ use crate::metadata::{
     BalanceAlertType, BtcPayEventApplyResult, BtcPaySubscriptionEventParams,
     ContactNotificationSettings, CreateBalanceAlertInput, EventType, Language, MetadataDb,
     NotificationContentFields, NotificationDeliveryStatus, ProviderType, SubscriptionStatus,
-    SubscriptionUpdateParams, TransactionInsert, TransactionStatus, WalletStatus, WalletType,
+    SubscriptionUpdateParams, TimelockSpend, TimelockSpendPath, TransactionInsert,
+    TransactionStatus, WalletStatus, WalletType,
 };
+use crate::wallet::Timelock;
 use tempfile::tempdir;
 
 async fn create_test_db() -> (MetadataDb, tempfile::TempDir) {
@@ -733,6 +735,7 @@ async fn test_transaction_ordering_expression_index_is_applied() {
             transaction_status: TransactionStatus::from_confirmed(confirmed_at.is_some()),
             replaced_by_txid: None,
             replaced_at: None,
+            timelock_spend: None,
         })
         .await
         .unwrap();
@@ -1459,6 +1462,7 @@ async fn test_transaction_ordering_prefers_confirmed_at() {
         transaction_status: TransactionStatus::Confirmed,
         replaced_by_txid: None,
         replaced_at: None,
+        timelock_spend: None,
     })
     .await
     .unwrap();
@@ -1477,6 +1481,7 @@ async fn test_transaction_ordering_prefers_confirmed_at() {
         transaction_status: TransactionStatus::Confirmed,
         replaced_by_txid: None,
         replaced_at: None,
+        timelock_spend: None,
     })
     .await
     .unwrap();
@@ -1495,6 +1500,7 @@ async fn test_transaction_ordering_prefers_confirmed_at() {
         transaction_status: TransactionStatus::Pending,
         replaced_by_txid: None,
         replaced_at: None,
+        timelock_spend: None,
     })
     .await
     .unwrap();
@@ -1522,6 +1528,164 @@ async fn test_transaction_ordering_prefers_confirmed_at() {
         transactions[2].txid, "tx_old_confirmed",
         "Old confirmed transaction should appear last despite recent first_seen_at"
     );
+}
+
+/// The timelocked spend stored with a transaction, by the single-row read.
+async fn stored_timelock_spend(
+    db: &MetadataDb,
+    wallet_checksum: &str,
+    txid: &str,
+) -> Option<TimelockSpend> {
+    db.get_transaction_by_txid(wallet_checksum, txid)
+        .await
+        .unwrap()
+        .unwrap()
+        .timelock_spend
+}
+
+#[tokio::test]
+async fn test_timelock_spend_is_stored_with_the_transaction() {
+    let (db, _temp_dir) = create_test_db().await;
+    let wallet_checksum = db
+        .insert_wallet("Test Wallet", "descriptor1", "foss-user")
+        .await
+        .unwrap();
+    let timelock_spend = TimelockSpend {
+        paths: vec![
+            TimelockSpendPath {
+                path_id: Some("0123abcd4567ef89".to_string()),
+                signers: Some("c0ffee11".to_string()),
+                timelocks: vec![
+                    Timelock::RelativeBlocks { blocks: 26_280 },
+                    Timelock::AbsoluteTime {
+                        unix_time: 1_819_756_800,
+                    },
+                ],
+            },
+            TimelockSpendPath {
+                path_id: None,
+                signers: None,
+                timelocks: vec![Timelock::AbsoluteHeight { height: 912_345 }],
+            },
+        ],
+    };
+
+    for (txid, timelock_spend) in [
+        ("recovery_spend", Some(timelock_spend.clone())),
+        ("primary_spend", None),
+    ] {
+        db.insert_transaction(&TransactionInsert {
+            txid: txid.to_string(),
+            wallet_checksum: wallet_checksum.clone(),
+            transaction_type: EventType::Send,
+            amount_sats: 50_000,
+            fee_sats: Some(300),
+            block_height: None,
+            first_seen_at: 1_740_000_000,
+            confirmed_at: None,
+            parent_txid: None,
+            transaction_status: TransactionStatus::Pending,
+            replaced_by_txid: None,
+            replaced_at: None,
+            timelock_spend,
+        })
+        .await
+        .unwrap();
+    }
+
+    // The single read, which the confirmation notice is built from.
+    assert_eq!(
+        stored_timelock_spend(&db, &wallet_checksum, "recovery_spend").await,
+        Some(timelock_spend.clone())
+    );
+    assert_eq!(
+        stored_timelock_spend(&db, &wallet_checksum, "primary_spend").await,
+        None
+    );
+
+    // The list read, which the API serves.
+    let listed = db
+        .get_transactions_by_wallet_checksum(&wallet_checksum, None, false)
+        .await
+        .unwrap();
+    for transaction in &listed {
+        let expected = (transaction.txid == "recovery_spend").then(|| timelock_spend.clone());
+        assert_eq!(transaction.timelock_spend, expected, "{}", transaction.txid);
+    }
+    assert_eq!(listed.len(), 2);
+
+    // A value this version cannot read counts as no timelocked spend.
+    let conn = db.pool.get().unwrap();
+    conn.execute(
+        "UPDATE transactions SET timelock_spend = 'not json' WHERE txid = 'recovery_spend'",
+        [],
+    )
+    .unwrap();
+    drop(conn);
+    assert_eq!(
+        stored_timelock_spend(&db, &wallet_checksum, "recovery_spend").await,
+        None
+    );
+}
+
+/// Whether the stored contact gets timelocked spend alerts.
+async fn timelock_spend_alerts_on(
+    db: &MetadataDb,
+    contact_id: &str,
+    wallet_checksum: &str,
+) -> bool {
+    db.get_single_contact_with_methods(contact_id, wallet_checksum)
+        .await
+        .unwrap()
+        .unwrap()
+        .notify_timelock_spends
+}
+
+#[tokio::test]
+async fn test_contacts_get_timelock_spend_alerts_until_they_turn_them_off() {
+    let (db, _temp_dir) = create_test_db().await;
+    let wallet_checksum = db
+        .insert_wallet("Test Wallet", "descriptor1", "foss-user")
+        .await
+        .unwrap();
+    let contact_id = db
+        .insert_contact_with_notification_methods(&wallet_checksum, "Alice", vec![])
+        .await
+        .unwrap();
+    assert!(timelock_spend_alerts_on(&db, &contact_id, &wallet_checksum).await);
+
+    // A contact saved before the setting existed gets the alerts too.
+    let conn = db.pool.get().unwrap();
+    let default: i64 = conn
+        .query_row(
+            "SELECT dflt_value FROM pragma_table_info('contacts') WHERE name = 'notify_timelock_spends'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .unwrap()
+        .parse()
+        .unwrap();
+    drop(conn);
+    assert_eq!(default, 1);
+
+    db.update_contact_with_methods(
+        &contact_id,
+        &wallet_checksum,
+        "Alice",
+        vec![],
+        ContactNotificationSettings {
+            notify_timelock_spends: false,
+            ..ContactNotificationSettings::defaults_for_new_contact()
+        },
+    )
+    .await
+    .unwrap();
+    assert!(!timelock_spend_alerts_on(&db, &contact_id, &wallet_checksum).await);
+    let listed = db
+        .get_contacts_with_notification_methods_filtered(&wallet_checksum, true)
+        .await
+        .unwrap();
+    assert!(!listed[0].notify_timelock_spends);
 }
 
 #[tokio::test]
@@ -1567,6 +1731,7 @@ async fn test_wallet_last_activity_uses_confirmed_at_for_confirmed_transactions(
         transaction_status: TransactionStatus::Confirmed,
         replaced_by_txid: None,
         replaced_at: None,
+        timelock_spend: None,
     })
     .await
     .unwrap();
@@ -1584,6 +1749,7 @@ async fn test_wallet_last_activity_uses_confirmed_at_for_confirmed_transactions(
         transaction_status: TransactionStatus::Confirmed,
         replaced_by_txid: None,
         replaced_at: None,
+        timelock_spend: None,
     })
     .await
     .unwrap();
@@ -1601,6 +1767,7 @@ async fn test_wallet_last_activity_uses_confirmed_at_for_confirmed_transactions(
         transaction_status: TransactionStatus::Pending,
         replaced_by_txid: None,
         replaced_at: None,
+        timelock_spend: None,
     })
     .await
     .unwrap();
@@ -1652,6 +1819,7 @@ async fn test_wallet_last_activity_falls_back_to_first_seen_at_for_pending_trans
         transaction_status: TransactionStatus::Pending,
         replaced_by_txid: None,
         replaced_at: None,
+        timelock_spend: None,
     })
     .await
     .unwrap();
@@ -1703,6 +1871,7 @@ async fn test_transaction_pagination_uses_cursor() {
             transaction_status: TransactionStatus::Confirmed,
             replaced_by_txid: None,
             replaced_at: None,
+            timelock_spend: None,
         })
         .await
         .unwrap();
@@ -1789,6 +1958,7 @@ async fn test_transaction_pagination_since_timestamp_returns_changed_rows() {
         transaction_status: TransactionStatus::Confirmed,
         replaced_by_txid: None,
         replaced_at: None,
+        timelock_spend: None,
     })
     .await
     .unwrap();
@@ -1806,6 +1976,7 @@ async fn test_transaction_pagination_since_timestamp_returns_changed_rows() {
         transaction_status: TransactionStatus::Replaced,
         replaced_by_txid: Some("tx_replacement".to_string()),
         replaced_at: Some(1_500),
+        timelock_spend: None,
     })
     .await
     .unwrap();
@@ -1866,6 +2037,7 @@ async fn test_get_wallets_for_tier_sync_uses_transaction_last_activity() {
         transaction_status: TransactionStatus::Pending,
         replaced_by_txid: None,
         replaced_at: None,
+        timelock_spend: None,
     })
     .await
     .unwrap();
@@ -2002,6 +2174,7 @@ async fn test_include_notifications_batches_correctly() {
             transaction_status: TransactionStatus::Confirmed,
             replaced_by_txid: None,
             replaced_at: None,
+            timelock_spend: None,
         })
         .await
         .unwrap();

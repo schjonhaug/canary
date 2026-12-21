@@ -74,6 +74,7 @@ content_fields:
     absolute_before: "Det här datumet är fast. Att flytta mynten inom den här plånboken skjuter inte upp det."
     relative_open: "En tidslåst betalningsväg kan nu spendera en del av mynten i den här plånboken. Flytta dem för att starta om nedräkningen."
     absolute_open: "En tidslåst betalningsväg kan nu spendera mynten i den här plånboken."
+  timelock_spend_note: "Den här transaktionen använder en betalningsväg som öppnas först efter ett tidslås, till exempel en återställnings- eller arvsväg."
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -109,6 +110,9 @@ titles:
   balance_alert: "Saldovarning"
   timelock_reminder: "Tidslåspåminnelse"
   timelock_open: "Tidslås öppet"
+  timelock_spend:
+    pending: "Spenderar via tidslåst betalningsväg"
+    confirmed: "Spenderat via tidslåst betalningsväg"
 
 # Email template content (email_provider.rs)
 email:

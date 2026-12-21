@@ -1,9 +1,10 @@
 use crate::message_formatter::MessageFormatter;
 use crate::metadata::{
     BalanceAlertNotification, BalanceAlertType, EventType, Language, NotificationContentFields,
-    TimelockReminderNotification, TimelockReminderStage, Transaction, TransactionNotification,
-    TransactionStatus,
+    TimelockReminderNotification, TimelockReminderStage, TimelockSpend, TimelockSpendPath,
+    Transaction, TransactionNotification, TransactionStatus,
 };
+use crate::wallet::Timelock;
 
 fn create_test_transaction(
     transaction_type: EventType,
@@ -22,6 +23,7 @@ fn create_test_transaction(
         transaction_status: TransactionStatus::Pending,
         replaced_by_txid: None,
         replaced_at: None,
+        timelock_spend: None,
         parent_txid: None,
         notification_status: vec![],
     }
@@ -169,6 +171,8 @@ fn privacy_test_notifications() -> Vec<TransactionNotification> {
         TransactionNotification::Confirmed(received),
         TransactionNotification::Pending(rbf),
         TransactionNotification::Pending(cpfp),
+        TransactionNotification::Pending(timelock_spend_transaction(false)),
+        TransactionNotification::Confirmed(timelock_spend_transaction(true)),
         TransactionNotification::BalanceAlert(BalanceAlertNotification {
             id: "balance-notification-secret".to_string(),
             balance_alert_id: "balance-alert-secret".to_string(),
@@ -189,6 +193,159 @@ fn privacy_test_notifications() -> Vec<TransactionNotification> {
             Some(912_345),
         )),
     ]
+}
+
+/// A send that spent through a recovery path: one key, after 26,280 blocks.
+fn timelock_spend_transaction(confirmed: bool) -> Transaction {
+    let mut transaction = create_test_transaction(EventType::Send, 123_456_789, confirmed);
+    transaction.txid = "feedface".repeat(8);
+    if confirmed {
+        transaction.transaction_status = TransactionStatus::Confirmed;
+    }
+    transaction.timelock_spend = Some(TimelockSpend {
+        paths: vec![TimelockSpendPath {
+            path_id: Some("0123abcd4567ef89".to_string()),
+            signers: Some("c0ffee11".to_string()),
+            timelocks: vec![Timelock::RelativeBlocks { blocks: 26_280 }],
+        }],
+    });
+    transaction
+}
+
+fn timelock_spend_text(
+    notification: &TransactionNotification,
+    fields: NotificationContentFields,
+) -> (String, String) {
+    let content =
+        MessageFormatter::create_filtered_content(notification, "Savings", Some(1), fields);
+    (
+        MessageFormatter::create_localized_filtered_title(&content, Language::English),
+        MessageFormatter::create_localized_filtered_message(&content, Language::English),
+    )
+}
+
+#[test]
+fn timelocked_spends_get_their_own_title_and_note() {
+    let spending = TransactionNotification::Pending(timelock_spend_transaction(false));
+    let spent = TransactionNotification::Confirmed(timelock_spend_transaction(true));
+
+    let (title, message) = timelock_spend_text(&spending, NotificationContentFields::minimal());
+    assert_eq!(title, "Wallet activity detected");
+    assert_eq!(message, "Wallet activity detected");
+
+    let (title, message) = timelock_spend_text(&spending, NotificationContentFields::standard());
+    assert_eq!(title, "Spending via Timelocked Path - Savings");
+    assert_eq!(
+        message,
+        "Wallet activity detected\n\
+         Wallet: Savings\n\
+         Event: Spending via Timelocked Path\n\
+         This transaction spends through a path that only opens after a timelock, \
+         such as a recovery or inheritance path."
+    );
+
+    let (title, message) = timelock_spend_text(&spent, NotificationContentFields::detailed(true));
+    assert_eq!(title, "Spent via Timelocked Path - Savings");
+    assert_eq!(
+        message,
+        "Wallet activity confirmed\n\
+         Wallet: Savings\n\
+         Event: Spent via Timelocked Path\n\
+         Amount: 1.23456789 BTC\n\
+         Current balance: 0.00000001 BTC\n\
+         This transaction spends through a path that only opens after a timelock, \
+         such as a recovery or inheritance path."
+    );
+}
+
+#[test]
+fn timelocked_spend_messages_never_name_the_path_or_its_keys() {
+    for notification in [
+        TransactionNotification::Pending(timelock_spend_transaction(false)),
+        TransactionNotification::Confirmed(timelock_spend_transaction(true)),
+    ] {
+        let (title, message) =
+            timelock_spend_text(&notification, NotificationContentFields::detailed(true));
+        for excluded in ["0123abcd4567ef89", "c0ffee11", "26280", "26,280"] {
+            assert!(!message.contains(excluded), "{message}");
+            assert!(!title.contains(excluded), "{title}");
+        }
+    }
+}
+
+#[test]
+fn a_replaced_timelocked_spend_stays_a_replacement_notice() {
+    let mut replaced = timelock_spend_transaction(false);
+    replaced.transaction_status = TransactionStatus::Replaced;
+    replaced.replaced_by_txid = Some("deadbeef".repeat(8));
+
+    let (title, message) = timelock_spend_text(
+        &TransactionNotification::Pending(replaced),
+        NotificationContentFields::standard(),
+    );
+    assert_eq!(title, "RBF Replacement - Savings");
+    assert!(!message.contains("timelock"), "{message}");
+}
+
+#[test]
+fn a_timelocked_spend_takes_precedence_over_a_fee_bump_notice() {
+    let mut child = timelock_spend_transaction(false);
+    child.parent_txid = Some("cafebabe".repeat(8));
+
+    let (title, _) = timelock_spend_text(
+        &TransactionNotification::Pending(child),
+        NotificationContentFields::standard(),
+    );
+    assert_eq!(title, "Spending via Timelocked Path - Savings");
+}
+
+#[test]
+fn timelocked_spend_texts_exist_in_every_language() {
+    let mut english = Vec::new();
+    for language in [
+        Language::English,
+        Language::Norwegian,
+        Language::Spanish,
+        Language::Portuguese,
+        Language::German,
+        Language::French,
+        Language::Japanese,
+        Language::Danish,
+        Language::Swedish,
+    ] {
+        for notification in [
+            TransactionNotification::Pending(timelock_spend_transaction(false)),
+            TransactionNotification::Confirmed(timelock_spend_transaction(true)),
+        ] {
+            let content = MessageFormatter::create_filtered_content(
+                &notification,
+                "Savings",
+                None,
+                NotificationContentFields::standard(),
+            );
+            let title = MessageFormatter::create_localized_filtered_title(&content, language);
+            let message = MessageFormatter::create_localized_filtered_message(&content, language);
+            for text in [&title, &message] {
+                assert!(
+                    !text.contains("content_fields.")
+                        && !text.contains("titles.")
+                        && !text.contains("privacy.")
+                        && !text.contains("%{"),
+                    "{language:?} is missing a timelocked spend text: {text}"
+                );
+            }
+            // generic line, wallet, event, note
+            assert_eq!(message.lines().count(), 4, "{language:?}: {message}");
+            if language == Language::English {
+                english.push((title, message));
+            } else {
+                assert!(
+                    !english.contains(&(title.clone(), message.clone())),
+                    "{language:?} still has the English text: {message}"
+                );
+            }
+        }
+    }
 }
 
 /// 1 September 2027, 00:00 UTC.
@@ -387,6 +544,8 @@ fn explicit_content_fields_never_render_unchecked_data_for_any_event_or_locale()
                 "reminder-secret",
                 "912345",
                 "2027",
+                "0123abcd4567ef89",
+                "c0ffee11",
             ] {
                 assert!(
                     !message.contains(excluded),

@@ -13,6 +13,7 @@ use crate::notifications::{
 };
 use crate::ntfy_provider::{NtfyAuth, NtfyProvider};
 use crate::wallet::WalletManager;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 use tokio::sync::broadcast::{self, error::RecvError};
@@ -70,12 +71,9 @@ impl NotificationDispatcher {
 
     /// Sends one event to the contacts of its wallet through every provider.
     ///
-    /// A timelock reminder goes only to the notification methods it is still
-    /// owed to, and each delivery a provider reports is recorded so that
-    /// method is not reminded of the same stage again. Whatever fails stays
-    /// pending for a later sync to publish again, and so does a reminder
-    /// that a provider has only queued: that provider records the delivery
-    /// itself once its message is accepted.
+    /// A spend through a timelocked path reaches the contacts who ask for
+    /// those alerts as an alert, and the others as the ordinary transaction
+    /// it also is (see [`audiences`]).
     pub(crate) async fn dispatch(&self, notification: &TransactionNotification) {
         let wallet_checksum = match notification {
             TransactionNotification::Pending(tx) | TransactionNotification::Confirmed(tx) => {
@@ -106,10 +104,26 @@ impl NotificationDispatcher {
         else {
             return;
         };
-        let contacts: Vec<Contact> = contacts
-            .into_iter()
-            .filter(|contact| contact_allows_notification(contact, notification))
-            .collect();
+        for (notification, contacts) in audiences(notification, contacts) {
+            self.deliver(&notification, &wallet, contacts).await;
+        }
+    }
+
+    /// Sends one event to `contacts` through every provider.
+    ///
+    /// A timelock reminder goes only to the notification methods it is still
+    /// owed to, and each delivery a provider reports is recorded so that
+    /// method is not reminded of the same stage again. Whatever fails stays
+    /// pending for a later sync to publish again, and so does a reminder
+    /// that a provider has only queued: that provider records the delivery
+    /// itself once its message is accepted.
+    async fn deliver(
+        &self,
+        notification: &TransactionNotification,
+        wallet: &WalletMetadata,
+        contacts: Vec<Contact>,
+    ) {
+        let metadata_db = &self.wallet_manager.metadata_db;
         let contacts = match notification {
             TransactionNotification::TimelockReminder(reminder) => {
                 let Ok(owed) = metadata_db
@@ -186,7 +200,7 @@ impl NotificationDispatcher {
             }
         }
 
-        log_summary(notification, &wallet, &summary);
+        log_summary(notification, wallet, &summary);
     }
 
     /// Builds an ntfy provider for the user's server and credentials.
@@ -357,6 +371,31 @@ impl NotificationDispatcher {
     }
 }
 
+/// The contacts an event goes to, with the form of the event each group
+/// gets.
+///
+/// A spend through a timelocked path is an alert for the contacts who ask
+/// for those alerts. The other contacts get it as the ordinary transaction
+/// it also is, under their transaction settings, so no contact hears about
+/// one transaction twice in a round.
+fn audiences(
+    notification: &TransactionNotification,
+    contacts: Vec<Contact>,
+) -> Vec<(Cow<'_, TransactionNotification>, Vec<Contact>)> {
+    let (allowed, others): (Vec<Contact>, Vec<Contact>) = contacts
+        .into_iter()
+        .partition(|contact| contact_allows_notification(contact, notification));
+    let mut audiences = vec![(Cow::Borrowed(notification), allowed)];
+    if let Some(ordinary) = notification.without_timelock_spend() {
+        let others: Vec<Contact> = others
+            .into_iter()
+            .filter(|contact| contact_allows_notification(contact, &ordinary))
+            .collect();
+        audiences.push((Cow::Owned(ordinary), others));
+    }
+    audiences
+}
+
 /// The contacts with only their notification methods in `method_ids`,
 /// without the contacts that have none of them.
 fn with_only_methods(contacts: Vec<Contact>, method_ids: &HashSet<String>) -> Vec<Contact> {
@@ -405,11 +444,14 @@ mod tests {
     use crate::email_queue::ManualEmailWorker;
     use crate::metadata::{
         BalanceAlertNotification, BalanceAlertType, EventType, ProviderType, TimelockReminderKey,
-        TimelockReminderNotification, TimelockReminderStage, Transaction, TransactionStatus,
+        TimelockReminderNotification, TimelockReminderStage, TimelockSpend, TimelockSpendPath,
+        Transaction, TransactionInsert, TransactionStatus,
     };
     use crate::notifications::{NotificationManager, ProviderInfo, timelock_reminder_recipients};
+    use crate::wallet::Timelock;
     use async_trait::async_trait;
     use bdk_wallet::bitcoin::Network;
+    use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use tempfile::TempDir;
 
@@ -417,23 +459,36 @@ mod tests {
     #[derive(Default)]
     struct CountingProvider {
         deliveries: AtomicUsize,
+        /// Each contact a delivery went to, and whether it was told of a
+        /// spend through a timelocked path.
+        told: Mutex<Vec<(String, bool)>>,
     }
 
     #[async_trait]
     impl NotificationProvider for CountingProvider {
         async fn send_notification(
             &self,
-            _notification: &TransactionNotification,
+            notification: &TransactionNotification,
             _wallet_name: &str,
             contacts: &[Contact],
             _user_language: &Language,
             _wallet_balance_sats: Option<i64>,
         ) -> Vec<(NotificationMethod, NotificationResult, String)> {
+            let alert = notification.timelock_spend().is_some();
             contacts
                 .iter()
-                .flat_map(|contact| &contact.notification_methods)
-                .map(|method| {
+                .flat_map(|contact| {
+                    contact
+                        .notification_methods
+                        .iter()
+                        .map(move |method| (contact, method))
+                })
+                .map(|(contact, method)| {
                     self.deliveries.fetch_add(1, Ordering::SeqCst);
+                    self.told
+                        .lock()
+                        .unwrap()
+                        .push((contact.name.clone(), alert));
                     let result = NotificationResult {
                         success: true,
                         provider_id: None,
@@ -592,6 +647,33 @@ mod tests {
             transaction_status: TransactionStatus::Pending,
             replaced_by_txid: None,
             replaced_at: None,
+            timelock_spend: None,
+            parent_txid: None,
+            notification_status: vec![],
+        })
+    }
+
+    /// A send seen in the mempool that spends through a timelocked path.
+    fn timelocked_spend(checksum: &str) -> TransactionNotification {
+        TransactionNotification::Pending(Transaction {
+            txid: "c".repeat(64),
+            wallet_checksum: checksum.to_string(),
+            transaction_type: EventType::Send,
+            amount_sats: 50_000,
+            fee_sats: Some(300),
+            block_height: None,
+            first_seen_at: 1_700_000_000,
+            confirmed_at: None,
+            transaction_status: TransactionStatus::Pending,
+            replaced_by_txid: None,
+            replaced_at: None,
+            timelock_spend: Some(TimelockSpend {
+                paths: vec![TimelockSpendPath {
+                    path_id: None,
+                    signers: None,
+                    timelocks: vec![Timelock::RelativeBlocks { blocks: 4_320 }],
+                }],
+            }),
             parent_txid: None,
             notification_status: vec![],
         })
@@ -876,6 +958,81 @@ mod tests {
         assert_eq!(fixture.provider.deliveries.load(Ordering::SeqCst), 0);
         assert_eq!(timelock_reminder_log_rows(&fixture.dispatcher), 0);
         assert_eq!(still_owed(&fixture).await, recipients);
+    }
+
+    #[tokio::test]
+    async fn sends_a_timelocked_spend_as_an_alert_or_as_the_send_it_also_is() {
+        // "Owner" keeps every notification on.
+        let fixture = fixture().await;
+        let metadata_db = &fixture.dispatcher.wallet_manager.metadata_db;
+        for (name, setting) in [
+            // Wants the alert and no other transaction notice.
+            ("Heir", "notify_sending = 0"),
+            // Wants sends, without the alert.
+            ("Bookkeeper", "notify_timelock_spends = 0"),
+            // Wants neither.
+            ("Away", "notify_sending = 0, notify_timelock_spends = 0"),
+        ] {
+            metadata_db
+                .insert_contact_with_notification_methods(
+                    &fixture.checksum,
+                    name,
+                    vec![(
+                        ProviderType::Webhook,
+                        format!("https://hooks.example.invalid/{name}"),
+                    )],
+                )
+                .await
+                .unwrap();
+            let conn = metadata_db.pool.get().unwrap();
+            let updated = conn
+                .execute(
+                    &format!("UPDATE contacts SET {setting} WHERE name = ?1"),
+                    [name],
+                )
+                .unwrap();
+            assert_eq!(updated, 1);
+        }
+
+        // The sync stores a transaction before it announces it.
+        metadata_db
+            .insert_transaction(&TransactionInsert {
+                txid: "c".repeat(64),
+                wallet_checksum: fixture.checksum.clone(),
+                transaction_type: EventType::Send,
+                amount_sats: 50_000,
+                first_seen_at: 1_700_000_000,
+                ..TransactionInsert::default()
+            })
+            .await
+            .unwrap();
+
+        fixture
+            .dispatcher
+            .dispatch(&timelocked_spend(&fixture.checksum))
+            .await;
+
+        let mut told = fixture.provider.told.lock().unwrap().clone();
+        told.sort();
+        assert_eq!(
+            told,
+            [
+                ("Bookkeeper".to_string(), false),
+                ("Heir".to_string(), true),
+                ("Owner".to_string(), true),
+            ]
+        );
+
+        // Either way it is logged as the send it is.
+        let conn = metadata_db.pool.get().unwrap();
+        let logged: Vec<String> = conn
+            .prepare("SELECT notification_type FROM notification_logs")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(logged, ["sending"; 3]);
     }
 
     #[tokio::test]

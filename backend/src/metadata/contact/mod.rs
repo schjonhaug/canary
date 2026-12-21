@@ -19,6 +19,7 @@ pub struct ContactNotificationSettings {
     pub notify_rbf: bool,
     pub include_wallet_balance_in_tx_notifications: bool,
     pub notify_timelock_reminders: bool,
+    pub notify_timelock_spends: bool,
 }
 
 impl ContactNotificationSettings {
@@ -35,6 +36,7 @@ impl ContactNotificationSettings {
             notify_rbf: true,
             include_wallet_balance_in_tx_notifications: false,
             notify_timelock_reminders: true,
+            notify_timelock_spends: true,
         }
     }
 }

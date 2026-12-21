@@ -1075,7 +1075,8 @@
       "notificationsFailed": "Certaines notifications ont échoué",
       "cpfpChild": "Child-Pays-For-Parent (CPFP) - Enfant de {txid}",
       "replacedByTx": "Remplacé par transaction : {txid}",
-      "viewOnExplorer": "Voir {txid} sur {explorer}"
+      "viewOnExplorer": "Voir {txid} sur {explorer}",
+      "timelockSpend": "Utilise un chemin de dépense à verrou temporel"
     },
     "timeline": {
       "pending": "EN ATTENTE",
@@ -1100,7 +1101,15 @@
     "labelPlaceholder": "Ajouter un libellé",
     "exportLabels": "Exporter les libellés",
     "importLabels": "Importer les libellés",
-    "labelActionFailed": "Impossible de mettre à jour les libellés de transaction. Réessaie."
+    "labelActionFailed": "Impossible de mettre à jour les libellés de transaction. Réessaie.",
+    "timelockSpend": {
+      "badge": "Chemin à verrou temporel",
+      "heading": "Chemin de dépense",
+      "keys": "Clés nécessaires",
+      "unlisted": "Chemin non identifié",
+      "description": "Cette transaction dépense via un chemin qui ne s'ouvre qu'après un verrou temporel, comme un chemin de récupération ou d'héritage.",
+      "unreadable": "Canary n'a pas pu lire quel chemin cette transaction a utilisé. Par précaution, elle est signalée comme une dépense via un chemin à verrou temporel."
+    }
   },
   "billing": {
     "title": "Abonnement",
@@ -1647,6 +1656,10 @@
       "timelock": {
         "label": "Rappels de verrou temporel",
         "description": "Avant qu'un chemin à verrou temporel s'ouvre pour les pièces de ce portefeuille, et à son ouverture."
+      },
+      "timelockSpend": {
+        "label": "Dépenses via un chemin à verrou temporel",
+        "description": "Une transaction dépense des pièces de ce portefeuille via un chemin à verrou temporel, comme un chemin de récupération ou d'héritage. Envoyée même si les alertes de transactions sont désactivées."
       }
     },
     "balance": {
@@ -1759,7 +1772,10 @@
       "timelock": {
         "on": "Activés",
         "off": "Désactivés"
-      }
+      },
+      "timelockSpends": "Dépenses via un chemin à verrou temporel",
+      "timelockSpendsOn": "Activées",
+      "timelockSpendsOff": "Désactivées"
     },
     "discard": {
       "confirm": "Supprimer les modifications de notification non enregistrées ?"

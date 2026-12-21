@@ -19,114 +19,22 @@
 //! provider accepts it.
 
 use canary::metadata::{
-    ProviderType, TimelockReminderNotification, TimelockReminderStage, TransactionNotification,
+    TimelockReminderNotification, TimelockReminderStage, TransactionNotification,
 };
-use canary::wallet::WalletCreationService;
-use miniscript::bitcoin::Network;
-use miniscript::{Descriptor, DescriptorPublicKey};
-use std::str::FromStr;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::broadcast;
 
 mod common;
 use common::docker_environment::IsolatedTestEnvironment;
+use common::vault::{
+    add_contact, add_vault, add_vault_without_contacts, vault_address, vault_descriptor,
+};
 
 /// Blocks until the recovery path opens for a coin.
 const RECOVERY_DELAY: u32 = 5000;
 /// Blocks in a day at the 10-minute average Canary estimates with.
 const BLOCKS_PER_DAY: u32 = 144;
 const VAULT_DEPOSIT_SATS: i64 = 50_000_000;
-
-const ALICE: &str = "[805c684b/84h/1h/0h]tpubDDDa5znrsZrYc3yVHe1iGrmsdrfSELKXK9AkkJL9LNQB2FwTbgtZBdVEunSv5qdLADWyTDXcA5scsjGBjPGsrWmxHuanS6nH5iRh3uZ4Uj5";
-const BOB: &str = "[aeea3541/84h/1h/0h]tpubDDCjkgMuodinFyfhacZPTzffAKtCbuZejpkSMJB673c9ZSsVrq5FnL5rhjFjyCDva5Pka7sn9UDe7xmzpRCNnKNqXbteTnPzLRVNcsvCcpk";
-
-/// A vault that Alice and Bob spend together at any time, and Bob alone once
-/// `timelock` has passed.
-///
-/// Alice's and Bob's account keys from the harness, on derivation branches
-/// their own wallets don't use. Bob's recovery key sits on another branch than
-/// his cosigning key, since a descriptor may not repeat a key.
-fn vault_descriptor(timelock: &str) -> String {
-    let descriptor = format!(
-        "wsh(or_d(multi(2,{ALICE}/<2;3>/*,{BOB}/<2;3>/*),and_v(v:pk({BOB}/<4;5>/*),{timelock})))"
-    );
-    // Display adds the checksum that wallet creation expects.
-    Descriptor::<DescriptorPublicKey>::from_str(&descriptor)
-        .expect("valid vault descriptor")
-        .to_string()
-}
-
-/// The vault's first receive address.
-fn vault_address(descriptor: &str) -> String {
-    let descriptor = Descriptor::<DescriptorPublicKey>::from_str(descriptor).expect("descriptor");
-    let receive = descriptor
-        .into_single_descriptors()
-        .expect("multipath descriptor")
-        .remove(0);
-    receive
-        .at_derivation_index(0)
-        .expect("derivable")
-        .address(Network::Regtest)
-        .expect("address")
-        .to_string()
-}
-
-/// Adds the vault wallet with one contact to remind.
-async fn add_vault(env: &IsolatedTestEnvironment, descriptor: &str) -> String {
-    let vault = add_vault_without_contacts(env, descriptor).await;
-    add_contact(env, &vault).await;
-    vault
-}
-
-/// Gives the vault a contact with a webhook, which gets timelock reminders by
-/// default.
-async fn add_contact(env: &IsolatedTestEnvironment, checksum: &str) {
-    env.metadata_db
-        .insert_contact_with_notification_methods(
-            checksum,
-            "Owner",
-            vec![(
-                ProviderType::Webhook,
-                "https://hooks.example.invalid/canary".to_string(),
-            )],
-        )
-        .await
-        .expect("add a contact");
-}
-
-async fn add_vault_without_contacts(env: &IsolatedTestEnvironment, descriptor: &str) -> String {
-    let creation = WalletCreationService::new(
-        env.wallet_manager.wallet_dir.clone(),
-        env.metadata_db.clone(),
-        env.wallet_manager.get_electrum_client().await,
-        env.wallet_manager.get_network(),
-        env.wallet_manager.clone(),
-    );
-    let vault = creation
-        .create_wallet_non_blocking(
-            "Vault",
-            descriptor,
-            "foss-user",
-            true,
-            Some("auto"),
-            Some("20"),
-        )
-        .await
-        .expect("create vault wallet");
-
-    for _ in 0..60 {
-        let ready = env
-            .metadata_db
-            .get_ready_wallets()
-            .await
-            .expect("ready wallets");
-        if ready.iter().any(|wallet| wallet.checksum == vault.checksum) {
-            return vault.checksum;
-        }
-        tokio::time::sleep(Duration::from_millis(500)).await;
-    }
-    panic!("vault wallet never became ready");
-}
 
 /// Sends 0.5 BTC from Alice to the vault and confirms it.
 async fn fund_vault(env: &IsolatedTestEnvironment, descriptor: &str) {

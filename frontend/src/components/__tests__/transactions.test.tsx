@@ -107,6 +107,30 @@ describe('Transactions', () => {
     expect(screen.getByTestId(`details-${transactions[0].txid}`)).toBeInTheDocument()
   })
 
+  it('marks only the transactions that spent through a timelocked path', () => {
+    const recovery: Transaction = {
+      ...transactions[0],
+      txid: 'b'.repeat(64),
+      transaction_type: 'send',
+      timelock_spend: {
+        paths: [{ path_id: null, signers: null, timelocks: [{ kind: 'relative_blocks', blocks: 144 }] }],
+      },
+    }
+
+    render(
+      <Transactions
+        selectedWalletChecksum="wallet-1"
+        transactions={[...transactions, recovery]}
+        error={null}
+        lastUpdate={1001}
+        walletsCount={1}
+      />,
+    )
+
+    const badge = screen.getByText('timelockSpend.badge')
+    expect(badge.closest('tr')).toHaveTextContent('types.send')
+  })
+
   it('supports keyboard expansion on the desktop toggle button', async () => {
     const user = userEvent.setup()
 

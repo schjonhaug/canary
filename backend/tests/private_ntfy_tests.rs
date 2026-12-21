@@ -412,6 +412,7 @@ async fn regular_transactions_and_balance_alerts_use_saved_private_server() {
             notify_rbf: true,
             include_wallet_balance_in_tx_notifications: true,
             notify_timelock_reminders: true,
+            notify_timelock_spends: true,
             notification_methods: vec![NotificationMethod {
                 id: Some("method".into()),
                 contact_id: "contact".into(),
@@ -437,6 +438,7 @@ async fn regular_transactions_and_balance_alerts_use_saved_private_server() {
                 transaction_status: TransactionStatus::Pending,
                 replaced_by_txid: None,
                 replaced_at: None,
+                timelock_spend: None,
                 notification_status: vec![],
             }),
             TransactionNotification::BalanceAlert(BalanceAlertNotification {

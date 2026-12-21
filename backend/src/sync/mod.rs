@@ -19,6 +19,7 @@ mod historical;
 mod notify;
 mod relationships;
 mod timelock_reminders;
+mod timelock_spends;
 mod transactions;
 
 pub(crate) use timelock_reminders::is_watched_path as is_watched_timelock_path;
