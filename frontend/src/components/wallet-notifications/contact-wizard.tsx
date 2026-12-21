@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useTranslations } from "next-intl"
 
-import { AlertTimingControls } from "./alert-controls"
+import { AlertTimingControls, TimelockReminderControl } from "./alert-controls"
 import { BalanceDraftControls } from "./balance-draft-controls"
 import { ContentPresetControls } from "./content-presets"
 import {
@@ -34,6 +34,7 @@ export function ContactCreationWizard({
   registeredProviderNames,
   preferredFiatCurrency,
   alertBalance,
+  hasTimelocks = false,
   onCancel,
   onCreated,
 }: {
@@ -42,6 +43,7 @@ export function ContactCreationWizard({
   registeredProviderNames: string[]
   preferredFiatCurrency: string
   alertBalance: WalletAlertBalance
+  hasTimelocks?: boolean
   onCancel: () => void
   onCreated: (failedBalanceAlerts?: BalanceDraft[]) => void
 }) {
@@ -262,6 +264,13 @@ export function ContactCreationWizard({
                 alertBalance={alertBalance}
                 disabled={creating}
               />
+              {hasTimelocks && (
+                <TimelockReminderControl
+                  draft={draft}
+                  onChange={(next) => { setHasUserChanges(true); setDraft(next) }}
+                  disabled={creating}
+                />
+              )}
             </div>
           )}
           {step === "privacy" && (

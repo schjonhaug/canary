@@ -13,7 +13,7 @@ use crate::notifications::{
 };
 use crate::ntfy_provider::{NtfyAuth, NtfyProvider};
 use crate::wallet::WalletManager;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 use tokio::sync::broadcast::{self, error::RecvError};
 use tracing::{debug, error, info, warn};
@@ -68,12 +68,21 @@ impl NotificationDispatcher {
         });
     }
 
-    async fn dispatch(&self, notification: &TransactionNotification) {
+    /// Sends one event to the contacts of its wallet through every provider.
+    ///
+    /// A timelock reminder goes only to the notification methods it is still
+    /// owed to, and each delivery a provider reports is recorded so that
+    /// method is not reminded of the same stage again. Whatever fails stays
+    /// pending for a later sync to publish again, and so does a reminder
+    /// that a provider has only queued: that provider records the delivery
+    /// itself once its message is accepted.
+    pub(crate) async fn dispatch(&self, notification: &TransactionNotification) {
         let wallet_checksum = match notification {
             TransactionNotification::Pending(tx) | TransactionNotification::Confirmed(tx) => {
                 &tx.wallet_checksum
             }
             TransactionNotification::BalanceAlert(alert) => &alert.wallet_checksum,
+            TransactionNotification::TimelockReminder(reminder) => &reminder.wallet_checksum,
         };
         let metadata_db = &self.wallet_manager.metadata_db;
 
@@ -101,6 +110,18 @@ impl NotificationDispatcher {
             .into_iter()
             .filter(|contact| contact_allows_notification(contact, notification))
             .collect();
+        let contacts = match notification {
+            TransactionNotification::TimelockReminder(reminder) => {
+                let Ok(owed) = metadata_db
+                    .pending_timelock_reminder_methods(&reminder.id)
+                    .await
+                else {
+                    return;
+                };
+                with_only_methods(contacts, &owed)
+            }
+            _ => contacts,
+        };
         if contacts.is_empty() {
             return;
         }
@@ -113,6 +134,7 @@ impl NotificationDispatcher {
         let mut summary = DeliverySummary::default();
         for provider in self.manager.list_providers() {
             let provider_name = provider.name.as_str();
+            let only_queued = self.manager.queues_messages(provider_name);
             let deliveries = if provider_name == "ntfy" {
                 // ntfy is resolved per user: each user may point at their own server.
                 self.ntfy_provider_for(&wallet.user_id)
@@ -147,6 +169,9 @@ impl NotificationDispatcher {
                 self.record_delivery(notification, provider_name, &method, &result, &message)
                     .await;
                 if result.success {
+                    if !only_queued {
+                        self.complete_timelock_reminder(notification, &method).await;
+                    }
                     *summary
                         .sent_by_provider
                         .entry(provider_name.to_string())
@@ -248,9 +273,46 @@ impl NotificationDispatcher {
                     )
                     .await
             }
+            TransactionNotification::TimelockReminder(reminder) => {
+                metadata_db
+                    .insert_notification_log_for_timelock_reminder(
+                        &reminder.id,
+                        &reminder.wallet_checksum,
+                        &log_params,
+                    )
+                    .await
+            }
         };
         if let Err(e) = logged {
             error!("Failed to log notification to database: {e}");
+        }
+    }
+
+    /// Records that a provider accepted a timelock reminder for a
+    /// notification method, so it is not sent there again. Other events keep
+    /// no delivery state.
+    ///
+    /// Not for a provider that only queues its messages, such as email: its
+    /// success is not yet a delivery.
+    async fn complete_timelock_reminder(
+        &self,
+        notification: &TransactionNotification,
+        method: &NotificationMethod,
+    ) {
+        let TransactionNotification::TimelockReminder(reminder) = notification else {
+            return;
+        };
+        let Some(method_id) = method.id.as_deref() else {
+            return;
+        };
+        if let Err(e) = self
+            .wallet_manager
+            .metadata_db
+            .mark_timelock_reminder_delivered(&reminder.id, method_id)
+            .await
+        {
+            // The reminder stays pending and is sent again later.
+            error!("Failed to record a delivered timelock reminder: {e}");
         }
     }
 
@@ -295,6 +357,20 @@ impl NotificationDispatcher {
     }
 }
 
+/// The contacts with only their notification methods in `method_ids`,
+/// without the contacts that have none of them.
+fn with_only_methods(contacts: Vec<Contact>, method_ids: &HashSet<String>) -> Vec<Contact> {
+    contacts
+        .into_iter()
+        .filter_map(|mut contact| {
+            contact
+                .notification_methods
+                .retain(|method| method.id.as_ref().is_some_and(|id| method_ids.contains(id)));
+            (!contact.notification_methods.is_empty()).then_some(contact)
+        })
+        .collect()
+}
+
 fn log_summary(
     notification: &TransactionNotification,
     wallet: &WalletMetadata,
@@ -325,11 +401,13 @@ fn log_summary(
 mod tests {
     use super::*;
     use crate::config::{NetworkConfig, OperatingMode};
+    use crate::email_provider::EmailProvider;
+    use crate::email_queue::ManualEmailWorker;
     use crate::metadata::{
-        BalanceAlertNotification, BalanceAlertType, EventType, ProviderType, Transaction,
-        TransactionStatus,
+        BalanceAlertNotification, BalanceAlertType, EventType, ProviderType, TimelockReminderKey,
+        TimelockReminderNotification, TimelockReminderStage, Transaction, TransactionStatus,
     };
-    use crate::notifications::{NotificationManager, ProviderInfo};
+    use crate::notifications::{NotificationManager, ProviderInfo, timelock_reminder_recipients};
     use async_trait::async_trait;
     use bdk_wallet::bitcoin::Network;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -382,13 +460,87 @@ mod tests {
     struct Fixture {
         dispatcher: NotificationDispatcher,
         provider: Arc<CountingProvider>,
+        /// Plays the worker of the email queue in an [`email_fixture`].
+        emails: ManualEmailWorker,
         checksum: String,
-        _directory: TempDir,
+        directory: TempDir,
     }
 
     /// A self-hosted wallet with one contact that has an enabled webhook.
     async fn fixture() -> Fixture {
+        fixture_with(
+            ProviderType::Webhook,
+            "https://hooks.example.invalid/canary",
+        )
+        .await
+    }
+
+    /// A wallet with one contact that has an email address, served by the
+    /// real email provider. Its queue has no worker: the test plays it, and
+    /// so decides whether Resend accepts what was queued.
+    async fn email_fixture() -> Fixture {
+        fixture_with(ProviderType::Email, "owner@example.invalid").await
+    }
+
+    async fn fixture_with(provider_type: ProviderType, target: &str) -> Fixture {
         let directory = tempfile::tempdir().unwrap();
+        let by_email = provider_type == ProviderType::Email;
+        let (dispatcher, provider, emails) = start(&directory, by_email).await;
+        let metadata_db = &dispatcher.wallet_manager.metadata_db;
+        let checksum = metadata_db
+            .insert_wallet("Cold storage", "descriptor-cold-storage", "foss-user")
+            .await
+            .unwrap();
+        metadata_db
+            .insert_contact_with_notification_methods(
+                &checksum,
+                "Owner",
+                vec![(provider_type, target.to_string())],
+            )
+            .await
+            .unwrap();
+
+        Fixture {
+            dispatcher,
+            provider,
+            emails,
+            checksum,
+            directory,
+        }
+    }
+
+    /// Stops the app and starts it again on the same database. Whatever was
+    /// only in memory, such as the email queue, is gone.
+    async fn restart(fixture: Fixture) -> Fixture {
+        let Fixture {
+            dispatcher,
+            emails,
+            checksum,
+            directory,
+            ..
+        } = fixture;
+        drop((dispatcher, emails));
+
+        let (dispatcher, provider, emails) = start(&directory, true).await;
+        Fixture {
+            dispatcher,
+            provider,
+            emails,
+            checksum,
+            directory,
+        }
+    }
+
+    /// Starts a dispatcher on the database in `directory`. Its only provider
+    /// is the counting one or, with `by_email`, the real email provider.
+    async fn start(
+        directory: &TempDir,
+        by_email: bool,
+    ) -> (
+        NotificationDispatcher,
+        Arc<CountingProvider>,
+        ManualEmailWorker,
+    ) {
         let config = AppConfig::new_for_test(
             NetworkConfig::Regtest,
             Some("tcp://127.0.0.1:1".to_string()),
@@ -410,33 +562,21 @@ mod tests {
             )
             .await,
         );
-        let checksum = wallet_manager
-            .metadata_db
-            .insert_wallet("Cold storage", "descriptor-cold-storage", "foss-user")
-            .await
-            .unwrap();
-        wallet_manager
-            .metadata_db
-            .insert_contact_with_notification_methods(
-                &checksum,
-                "Owner",
-                vec![(
-                    ProviderType::Webhook,
-                    "https://hooks.example.invalid/canary".to_string(),
-                )],
-            )
-            .await
-            .unwrap();
 
         let provider = Arc::new(CountingProvider::default());
+        let (queue, emails) = ManualEmailWorker::new();
         let mut manager = NotificationManager::new();
-        manager.register_provider(provider.clone());
-        Fixture {
-            dispatcher: NotificationDispatcher::new(Arc::new(manager), wallet_manager, config),
-            provider,
-            checksum,
-            _directory: directory,
+        if by_email {
+            manager.register_provider(Arc::new(EmailProvider::new(
+                true,
+                queue,
+                wallet_manager.metadata_db.clone(),
+            )));
+        } else {
+            manager.register_provider(provider.clone());
         }
+        let dispatcher = NotificationDispatcher::new(Arc::new(manager), wallet_manager, config);
+        (dispatcher, provider, emails)
     }
 
     fn incoming_transaction(checksum: &str) -> TransactionNotification {
@@ -474,11 +614,86 @@ mod tests {
         })
     }
 
+    fn timelock_reminder(checksum: &str) -> TransactionNotification {
+        TransactionNotification::TimelockReminder(TimelockReminderNotification {
+            id: "reminder".to_string(),
+            wallet_checksum: checksum.to_string(),
+            stage: TimelockReminderStage::Before { days_left: 30 },
+            relative: true,
+            coin_count: 1,
+            amount_sats: 50_000,
+            opens_at_unix: 1_819_756_800,
+            opens_at_height: Some(912_345),
+        })
+    }
+
+    /// Records the reminder as owed to `method_ids`, as the sync does before
+    /// it publishes one.
+    async fn claim_timelock_reminder(fixture: &Fixture, method_ids: Vec<String>) {
+        let stage = TimelockReminderKey {
+            outpoint: format!("{}:0", "b".repeat(64)),
+            path_id: "0123456789abcdef".to_string(),
+            stage_days: 30,
+        };
+        let claimed = fixture
+            .dispatcher
+            .wallet_manager
+            .metadata_db
+            .claim_timelock_reminder(
+                &fixture.checksum,
+                "reminder",
+                method_ids.clone(),
+                vec![vec![stage]],
+                1_800_000_000,
+            )
+            .await
+            .unwrap();
+        assert_eq!(claimed, method_ids.len());
+    }
+
+    /// The wallet's notification methods that get timelock reminders.
+    async fn reminder_recipients(fixture: &Fixture) -> Vec<String> {
+        let contacts = fixture
+            .dispatcher
+            .wallet_manager
+            .metadata_db
+            .get_contacts_with_notification_methods(&fixture.checksum)
+            .await
+            .unwrap();
+        timelock_reminder_recipients(&contacts)
+    }
+
+    /// The notification methods the reminder is still owed to.
+    async fn still_owed(fixture: &Fixture) -> Vec<String> {
+        let mut owed: Vec<String> = fixture
+            .dispatcher
+            .wallet_manager
+            .metadata_db
+            .pending_timelock_reminder_methods("reminder")
+            .await
+            .unwrap()
+            .into_iter()
+            .collect();
+        owed.sort();
+        owed
+    }
+
+    fn timelock_reminder_log_rows(dispatcher: &NotificationDispatcher) -> i64 {
+        let conn = dispatcher.wallet_manager.metadata_db.pool.get().unwrap();
+        conn.query_row(
+            "SELECT COUNT(*) FROM timelock_reminder_notification_logs WHERE reminder_id = 'reminder'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
     fn notification_log_rows(dispatcher: &NotificationDispatcher) -> i64 {
         let conn = dispatcher.wallet_manager.metadata_db.pool.get().unwrap();
         conn.query_row(
             "SELECT (SELECT COUNT(*) FROM notification_logs)
-                  + (SELECT COUNT(*) FROM balance_alert_notification_logs)",
+                  + (SELECT COUNT(*) FROM balance_alert_notification_logs)
+                  + (SELECT COUNT(*) FROM timelock_reminder_notification_logs)",
             [],
             |row| row.get(0),
         )
@@ -488,20 +703,185 @@ mod tests {
     #[tokio::test]
     async fn notifies_contacts_of_a_live_wallet() {
         let fixture = fixture().await;
+        claim_timelock_reminder(&fixture, reminder_recipients(&fixture).await).await;
 
         for event in [
             incoming_transaction(&fixture.checksum),
             balance_alert(&fixture.checksum),
+            timelock_reminder(&fixture.checksum),
         ] {
             fixture.dispatcher.dispatch(&event).await;
         }
 
-        assert_eq!(fixture.provider.deliveries.load(Ordering::SeqCst), 2);
+        assert_eq!(fixture.provider.deliveries.load(Ordering::SeqCst), 3);
+        assert_eq!(timelock_reminder_log_rows(&fixture.dispatcher), 1);
+        assert!(still_owed(&fixture).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn sends_a_timelock_reminder_only_to_the_methods_it_is_owed_to() {
+        let fixture = fixture().await;
+        let owner = reminder_recipients(&fixture).await;
+        fixture
+            .dispatcher
+            .wallet_manager
+            .metadata_db
+            .insert_contact_with_notification_methods(
+                &fixture.checksum,
+                "Heir",
+                vec![(
+                    ProviderType::Webhook,
+                    "https://hooks.example.invalid/heir".to_string(),
+                )],
+            )
+            .await
+            .unwrap();
+        assert_eq!(reminder_recipients(&fixture).await.len(), 2);
+
+        // A reminder that was not recorded for anyone goes nowhere.
+        fixture
+            .dispatcher
+            .dispatch(&timelock_reminder(&fixture.checksum))
+            .await;
+        assert_eq!(fixture.provider.deliveries.load(Ordering::SeqCst), 0);
+
+        // Recorded for the owner only, it reaches the owner only.
+        claim_timelock_reminder(&fixture, owner.clone()).await;
+        assert_eq!(still_owed(&fixture).await, owner);
+        fixture
+            .dispatcher
+            .dispatch(&timelock_reminder(&fixture.checksum))
+            .await;
+        assert_eq!(fixture.provider.deliveries.load(Ordering::SeqCst), 1);
+        assert!(still_owed(&fixture).await.is_empty());
+
+        // Delivered, it is not sent again if the event arrives twice.
+        fixture
+            .dispatcher
+            .dispatch(&timelock_reminder(&fixture.checksum))
+            .await;
+        assert_eq!(fixture.provider.deliveries.load(Ordering::SeqCst), 1);
+        assert_eq!(timelock_reminder_log_rows(&fixture.dispatcher), 1);
+    }
+
+    #[tokio::test]
+    async fn keeps_an_email_reminder_owed_until_resend_accepts_it() {
+        let mut fixture = email_fixture().await;
+        let recipients = reminder_recipients(&fixture).await;
+        assert_eq!(recipients.len(), 1);
+        claim_timelock_reminder(&fixture, recipients.clone()).await;
+
+        // In the queue, the email is not delivered yet.
+        fixture
+            .dispatcher
+            .dispatch(&timelock_reminder(&fixture.checksum))
+            .await;
+        assert_eq!(still_owed(&fixture).await, recipients);
+
+        // Accepted by Resend, it is.
+        assert_eq!(fixture.emails.accept_queued().await, 1);
+        assert!(still_owed(&fixture).await.is_empty());
+
+        // Delivered, it is not queued again if the event arrives twice.
+        fixture
+            .dispatcher
+            .dispatch(&timelock_reminder(&fixture.checksum))
+            .await;
+        assert_eq!(fixture.emails.accept_queued().await, 0);
+        assert_eq!(timelock_reminder_log_rows(&fixture.dispatcher), 1);
+    }
+
+    #[tokio::test]
+    async fn sends_an_email_reminder_again_when_the_queued_email_was_never_accepted() {
+        let mut fixture = email_fixture().await;
+        let recipients = reminder_recipients(&fixture).await;
+        claim_timelock_reminder(&fixture, recipients.clone()).await;
+
+        // The email is queued, then Resend rejects it until the worker gives up.
+        fixture
+            .dispatcher
+            .dispatch(&timelock_reminder(&fixture.checksum))
+            .await;
+        assert_eq!(fixture.emails.reject_queued(), 1);
+        assert_eq!(still_owed(&fixture).await, recipients);
+
+        // Still owed, the reminder goes out when a later sync publishes it again.
+        fixture
+            .dispatcher
+            .dispatch(&timelock_reminder(&fixture.checksum))
+            .await;
+        assert_eq!(fixture.emails.accept_queued().await, 1);
+        assert!(still_owed(&fixture).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn sends_an_email_reminder_again_when_a_restart_emptied_the_queue() {
+        let fixture = email_fixture().await;
+        let recipients = reminder_recipients(&fixture).await;
+        claim_timelock_reminder(&fixture, recipients.clone()).await;
+
+        // The email is queued, and the process stops before the worker sends it.
+        fixture
+            .dispatcher
+            .dispatch(&timelock_reminder(&fixture.checksum))
+            .await;
+        let mut fixture = restart(fixture).await;
+        assert_eq!(still_owed(&fixture).await, recipients);
+
+        // Still owed, the reminder goes out when a later sync publishes it again.
+        fixture
+            .dispatcher
+            .dispatch(&timelock_reminder(&fixture.checksum))
+            .await;
+        assert_eq!(fixture.emails.accept_queued().await, 1);
+        assert!(still_owed(&fixture).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn completes_no_reminder_for_other_emails() {
+        let mut fixture = email_fixture().await;
+        let recipients = reminder_recipients(&fixture).await;
+        claim_timelock_reminder(&fixture, recipients.clone()).await;
+
+        // A transaction email that Resend accepts says nothing about the reminder.
+        fixture
+            .dispatcher
+            .dispatch(&incoming_transaction(&fixture.checksum))
+            .await;
+        assert_eq!(fixture.emails.accept_queued().await, 1);
+        assert_eq!(still_owed(&fixture).await, recipients);
+    }
+
+    #[tokio::test]
+    async fn skips_timelock_reminders_for_contacts_who_turned_them_off() {
+        let fixture = fixture().await;
+        let recipients = reminder_recipients(&fixture).await;
+        claim_timelock_reminder(&fixture, recipients.clone()).await;
+        let conn = fixture
+            .dispatcher
+            .wallet_manager
+            .metadata_db
+            .pool
+            .get()
+            .unwrap();
+        conn.execute("UPDATE contacts SET notify_timelock_reminders = 0", [])
+            .unwrap();
+        drop(conn);
+
+        fixture
+            .dispatcher
+            .dispatch(&timelock_reminder(&fixture.checksum))
+            .await;
+
+        assert_eq!(fixture.provider.deliveries.load(Ordering::SeqCst), 0);
+        assert_eq!(timelock_reminder_log_rows(&fixture.dispatcher), 0);
+        assert_eq!(still_owed(&fixture).await, recipients);
     }
 
     #[tokio::test]
     async fn skips_events_for_a_soft_deleted_wallet() {
         let fixture = fixture().await;
+        claim_timelock_reminder(&fixture, reminder_recipients(&fixture).await).await;
         fixture
             .dispatcher
             .wallet_manager
@@ -513,6 +893,7 @@ mod tests {
         for event in [
             incoming_transaction(&fixture.checksum),
             balance_alert(&fixture.checksum),
+            timelock_reminder(&fixture.checksum),
         ] {
             fixture.dispatcher.dispatch(&event).await;
         }

@@ -384,6 +384,7 @@ pub async fn create_wallet_contact(
                 notify_rbf: payload.notify_rbf,
                 include_wallet_balance_in_tx_notifications: payload
                     .include_wallet_balance_in_tx_notifications,
+                notify_timelock_reminders: payload.notify_timelock_reminders,
             },
         )
         .await;
@@ -524,6 +525,9 @@ pub async fn update_wallet_contact(
                 notify_cpfp: payload.notify_cpfp.unwrap_or(existing_contact.notify_cpfp),
                 notify_rbf: payload.notify_rbf.unwrap_or(existing_contact.notify_rbf),
                 include_wallet_balance_in_tx_notifications: legacy_transaction_balance,
+                notify_timelock_reminders: payload
+                    .notify_timelock_reminders
+                    .unwrap_or(existing_contact.notify_timelock_reminders),
             },
         )
         .await;

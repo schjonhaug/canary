@@ -799,6 +799,59 @@
       "submit": "Guardar Cambios",
       "failed": "Error al actualizar el nombre de la billetera",
       "emptyName": "El nombre de la billetera no puede estar vacío"
+    },
+    "spendingPaths": {
+      "title": "Rutas de gasto",
+      "intro": "Formas en que se pueden gastar estas monedas. Una ruta con bloqueo de tiempo se abre sola tras un período de espera.",
+      "tooComplex": "La política de gasto de esta billetera es demasiado compleja para mostrarla aquí. Los recordatorios están desactivados para ella.",
+      "loadFailed": "No se pudieron cargar las rutas de gasto.",
+      "retry": "Reintentar",
+      "keysNeeded": "Claves necesarias",
+      "anyTime": "En cualquier momento",
+      "afterBlocks": "Después de aproximadamente {duration} ({blocks} bloques)",
+      "afterTime": "Después de aproximadamente {duration}",
+      "fromBlock": "Desde el bloque {height}",
+      "fromDate": "Desde el {date}",
+      "duration": {
+        "hours": "{count} {count, plural, one {hora} other {horas}}",
+        "days": "{count} {count, plural, one {día} other {días}}",
+        "months": "{count} {count, plural, one {mes} other {meses}}",
+        "years": "{count} {count, plural, one {año} other {años}}"
+      },
+      "status": {
+        "opensAroundOldest": "Se abre para la moneda más antigua alrededor del {date} ({relative})",
+        "opensAroundNext": "Se abre para la siguiente moneda alrededor del {date} ({relative})",
+        "opensAround": "Se abre alrededor del {date} ({relative})",
+        "opensOn": "Se abre el {date} ({relative})",
+        "openNow": "Abierta ahora para {count} {count, plural, one {moneda} other {monedas}}",
+        "restartAdvice": "{count, plural, one {Muévela} other {Muévelas}} a una nueva dirección de esta billetera para reiniciar la cuenta regresiva.",
+        "noConfirmedCoins": "Aún no hay monedas confirmadas",
+        "noCoins": "Aún no hay monedas",
+        "notCounted": "Las monedas se cuentan en la próxima sincronización.",
+        "notCovered": "Sin recordatorios: los bloqueos de tiempo de menos de 30 días no están cubiertos."
+      },
+      "openAlert": {
+        "title": "Bloqueo de tiempo abierto",
+        "description": "Una ruta con bloqueo de tiempo ya puede gastar algunas monedas de esta billetera."
+      },
+      "blockEstimate": "Las fechas para alturas de bloque son estimaciones, a unos 10 minutos por bloque.",
+      "reminders": {
+        "switch": "Enviar recordatorios de bloqueo de tiempo",
+        "timing": "Recordar {days} {count, plural, one {día} other {días}} antes de que se abra un bloqueo de tiempo. También recibirás un aviso cuando se abra.",
+        "openingOnly": "Recibirás un aviso cuando se abra un bloqueo de tiempo.",
+        "off": "No hay recordatorios de bloqueo de tiempo para esta billetera.",
+        "changeTiming": "Cambiar el momento",
+        "field": "Días antes de la apertura",
+        "helper": "Hasta 5 valores entre 1 y 365, separados por comas. Déjalo vacío para recibir solo el aviso de apertura.",
+        "invalid": "Ingresa hasta 5 valores de 1 a 365 días.",
+        "save": "Guardar",
+        "saving": "Guardando...",
+        "cancel": "Cancelar",
+        "saved": "Momento de los recordatorios guardado",
+        "saveFailed": "No se pudo guardar la configuración de recordatorios.",
+        "contacts": "Los recordatorios se envían a los contactos de esta billetera que tienen activados los recordatorios de bloqueo de tiempo.",
+        "manageContacts": "Administrar contactos"
+      }
     }
   },
   "contacts": {
@@ -1315,7 +1368,8 @@
       "invalid_telegram_chat_id": "ID de chat de Telegram no válido. Ingresa un ID numérico o un @usuario.",
       "telegram_not_configured": "Las notificaciones de Telegram no están configuradas en este servidor.",
       "telegram_test_self_hosted_only": "Los mensajes de prueba de Telegram solo están disponibles en modo autohospedado.",
-      "telegram_self_hosted_only": "Las notificaciones de Telegram solo están disponibles en modo autohospedado."
+      "telegram_self_hosted_only": "Las notificaciones de Telegram solo están disponibles en modo autohospedado.",
+      "invalid_timelock_reminder_lead_days": "Ingresa hasta 5 valores de 1 a 365 días."
     }
   },
   "footer": {
@@ -1589,6 +1643,10 @@
       "cpfp": {
         "label": "Aumento de comisión CPFP",
         "description": "Child Pays For Parent: una transacción hija se usa para ayudar a confirmar su transacción padre."
+      },
+      "timelock": {
+        "label": "Recordatorios de bloqueo de tiempo",
+        "description": "Antes de que una ruta con bloqueo de tiempo se abra para las monedas de esta billetera, y cuando se abre."
       }
     },
     "balance": {
@@ -1696,6 +1754,11 @@
         "none": "No hay alertas de saldo",
         "one": "Saldo {condition} {amount}",
         "count": "{count} alertas de saldo"
+      },
+      "timelockReminders": "Recordatorios de bloqueo de tiempo",
+      "timelock": {
+        "on": "Activados",
+        "off": "Desactivados"
       }
     },
     "discard": {

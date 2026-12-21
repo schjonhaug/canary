@@ -50,6 +50,7 @@ common:
 privacy:
   activity_detected: "Wallet-Aktivität erkannt"
   activity_confirmed: "Wallet-Aktivität bestätigt"
+  wallet_reminder: "Wallet-Erinnerung: Bitte prüfe Canary"
 
 content_fields:
   wallet: "Wallet: %{value}"
@@ -62,6 +63,17 @@ content_fields:
     above: "Über"
     below: "Unter"
     equals: "Gleich"
+  timelock_opens_in_one: "Timelock öffnet sich in 1 Tag"
+  timelock_opens_in: "Timelock öffnet sich in %{days} Tagen"
+  timelock_open: "Timelock offen"
+  coins_affected: "Betroffene Coins: %{count} (%{amount})"
+  opens_around: "Öffnet sich etwa am: %{date} (Block %{height})"
+  opens_on: "Öffnet sich am: %{date}"
+  timelock_advice:
+    relative_before: "Verschiebe die Coins vorher an eine neue Adresse in dieser Wallet, um den Countdown neu zu starten."
+    absolute_before: "Dieses Datum steht fest. Ein Verschieben der Coins innerhalb dieser Wallet verzögert es nicht."
+    relative_open: "Ein Ausgabepfad mit Timelock kann jetzt einige Coins in dieser Wallet ausgeben. Verschiebe sie, um den Countdown neu zu starten."
+    absolute_open: "Ein Ausgabepfad mit Timelock kann jetzt die Coins in dieser Wallet ausgeben."
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -95,6 +107,8 @@ titles:
     confirmed: "Bitcoin gesendet"
     cpfp: "CPFP-Gebührenerhöhung"
   balance_alert: "Saldowarnung"
+  timelock_reminder: "Timelock-Erinnerung"
+  timelock_open: "Timelock offen"
 
 # Email template content (email_provider.rs)
 email:

@@ -799,6 +799,59 @@
       "submit": "Save Changes",
       "failed": "Failed to update wallet name",
       "emptyName": "Wallet name cannot be empty"
+    },
+    "spendingPaths": {
+      "title": "Spending paths",
+      "intro": "Ways these coins can be spent. A timelocked path opens on its own after a waiting period.",
+      "tooComplex": "This wallet's spending policy is too complex to list here. Reminders are off for it.",
+      "loadFailed": "Could not load spending paths.",
+      "retry": "Try again",
+      "keysNeeded": "Keys needed",
+      "anyTime": "Any time",
+      "afterBlocks": "After about {duration} ({blocks} blocks)",
+      "afterTime": "After about {duration}",
+      "fromBlock": "From block {height}",
+      "fromDate": "From {date}",
+      "duration": {
+        "hours": "{count} {count, plural, one {hour} other {hours}}",
+        "days": "{count} {count, plural, one {day} other {days}}",
+        "months": "{count} {count, plural, one {month} other {months}}",
+        "years": "{count} {count, plural, one {year} other {years}}"
+      },
+      "status": {
+        "opensAroundOldest": "Opens for the oldest coin around {date} ({relative})",
+        "opensAroundNext": "Opens for the next coin around {date} ({relative})",
+        "opensAround": "Opens around {date} ({relative})",
+        "opensOn": "Opens on {date} ({relative})",
+        "openNow": "Open now for {count} {count, plural, one {coin} other {coins}}",
+        "restartAdvice": "{count, plural, one {Move it} other {Move them}} to a new address in this wallet to restart the countdown.",
+        "noConfirmedCoins": "No confirmed coins yet",
+        "noCoins": "No coins yet",
+        "notCounted": "Coins are counted at the next sync.",
+        "notCovered": "No reminders: timelocks under 30 days are not covered."
+      },
+      "openAlert": {
+        "title": "Timelock open",
+        "description": "A timelocked path can already spend some coins in this wallet."
+      },
+      "blockEstimate": "Dates for block heights are estimates, at about 10 minutes per block.",
+      "reminders": {
+        "switch": "Send timelock reminders",
+        "timing": "Remind {days} {count, plural, one {day} other {days}} before a timelock opens. You'll also hear when it opens.",
+        "openingOnly": "You'll hear when a timelock opens.",
+        "off": "No timelock reminders for this wallet.",
+        "changeTiming": "Change timing",
+        "field": "Days before opening",
+        "helper": "Up to 5 values between 1 and 365, separated by commas. Leave empty to hear only when it opens.",
+        "invalid": "Enter up to 5 values from 1 to 365 days.",
+        "save": "Save",
+        "saving": "Saving...",
+        "cancel": "Cancel",
+        "saved": "Reminder timing saved",
+        "saveFailed": "Could not save the reminder settings.",
+        "contacts": "Reminders go to this wallet's contacts who have timelock reminders turned on.",
+        "manageContacts": "Manage contacts"
+      }
     }
   },
   "contacts": {
@@ -1315,7 +1368,8 @@
       "invalid_telegram_chat_id": "Invalid Telegram chat ID. Enter a numeric chat ID or an @username.",
       "telegram_not_configured": "Telegram notifications are not configured on this server.",
       "telegram_test_self_hosted_only": "Telegram test messages are only available in self-hosted mode.",
-      "telegram_self_hosted_only": "Telegram notifications are only available in self-hosted mode."
+      "telegram_self_hosted_only": "Telegram notifications are only available in self-hosted mode.",
+      "invalid_timelock_reminder_lead_days": "Enter up to 5 values from 1 to 365 days."
     }
   },
   "footer": {
@@ -1513,6 +1567,11 @@
         "none": "No balance alerts",
         "one": "Balance {condition} {amount}",
         "count": "{count} balance alerts"
+      },
+      "timelockReminders": "Timelock reminders",
+      "timelock": {
+        "on": "On",
+        "off": "Off"
       }
     },
     "discard": {
@@ -1677,6 +1736,10 @@
       "cpfp": {
         "label": "CPFP fee bump",
         "description": "Child Pays For Parent: a child transaction is used to help confirm its parent."
+      },
+      "timelock": {
+        "label": "Timelock reminders",
+        "description": "Before a timelocked path opens on this wallet's coins, and when it opens."
       }
     },
     "balance": {

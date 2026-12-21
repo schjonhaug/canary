@@ -147,3 +147,26 @@ export function AlertTimingControls({
     </div>
   )
 }
+
+/** Per-contact switch for timelock reminders, shown for wallets with a timelocked path. */
+export function TimelockReminderControl({
+  draft,
+  onChange,
+  disabled = false,
+}: {
+  draft: ContactDraft
+  onChange: (draft: ContactDraft) => void
+  disabled?: boolean
+}) {
+  const t = useTranslations("walletNotifications")
+
+  return (
+    <AlertCheckbox
+      checked={draft.notify_timelock_reminders}
+      label={t("events.timelock.label")}
+      description={t("events.timelock.description")}
+      disabled={disabled}
+      onChange={(checked) => onChange({ ...draft, notify_timelock_reminders: checked })}
+    />
+  )
+}

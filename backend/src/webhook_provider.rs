@@ -4,7 +4,7 @@
 use crate::message_formatter::{FilteredNotificationContent, MessageFormatter};
 use crate::metadata::{
     Contact, Language, NotificationContentFields, NotificationMethod, ProviderType,
-    TransactionNotification,
+    TimelockReminderStage, TransactionNotification,
 };
 use crate::notifications::{
     NotificationProvider, NotificationResult, ProviderInfo, notification_methods_for_provider,
@@ -40,6 +40,8 @@ pub struct WebhookPayload {
     pub transaction: Option<WebhookTransaction>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub balance_alert: Option<WebhookBalanceAlert>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timelock_reminder: Option<WebhookTimelockReminder>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub config: Option<WebhookTestConfig>,
 }
@@ -100,6 +102,7 @@ impl WebhookPayload {
                 .map(|name| WebhookWallet { name }),
             transaction: webhook_transaction(&content),
             balance_alert: webhook_balance_alert(&content),
+            timelock_reminder: webhook_timelock_reminder(&content),
             config: None,
         }
     }
@@ -115,6 +118,7 @@ impl WebhookPayload {
             wallet: None,
             transaction: None,
             balance_alert: None,
+            timelock_reminder: None,
             config: None,
         }
     }
@@ -130,9 +134,59 @@ impl WebhookPayload {
             wallet: None,
             transaction: None,
             balance_alert: None,
+            timelock_reminder: None,
             config: Some(WebhookTestConfig::from(config)),
         }
     }
+}
+
+/// Timelock reminder details, each present only when the delivery method may
+/// disclose it. The stage is the event: `timelock_reminder` or `timelock_open`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct WebhookTimelockReminder {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub days_left: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub relative: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub coin_count: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub amount_sats: Option<i64>,
+    /// RFC 3339 time of the earliest opening; estimated for block heights.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opens_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opens_at_height: Option<u32>,
+}
+
+fn webhook_timelock_reminder(
+    content: &FilteredNotificationContent,
+) -> Option<WebhookTimelockReminder> {
+    let reminder = content.timelock_reminder.as_ref()?;
+    let payload = WebhookTimelockReminder {
+        days_left: match reminder.stage {
+            Some(TimelockReminderStage::Before { days_left }) => Some(days_left),
+            Some(TimelockReminderStage::Open) | None => None,
+        },
+        relative: reminder.relative,
+        coin_count: reminder.coin_count,
+        amount_sats: reminder.amount_sats,
+        opens_at: reminder
+            .opens_at_unix
+            .and_then(|unix| i64::try_from(unix).ok())
+            .and_then(|unix| chrono::DateTime::from_timestamp(unix, 0))
+            .map(|time| time.to_rfc3339()),
+        opens_at_height: reminder.opens_at_height,
+    };
+    let empty = WebhookTimelockReminder {
+        days_left: None,
+        relative: None,
+        coin_count: None,
+        amount_sats: None,
+        opens_at: None,
+        opens_at_height: None,
+    };
+    (payload != empty).then_some(payload)
 }
 
 fn webhook_transaction(content: &FilteredNotificationContent) -> Option<WebhookTransaction> {

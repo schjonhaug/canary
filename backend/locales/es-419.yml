@@ -50,6 +50,7 @@ common:
 privacy:
   activity_detected: "Actividad de billetera detectada"
   activity_confirmed: "Actividad de billetera confirmada"
+  wallet_reminder: "Recordatorio de billetera: revisa Canary"
 
 content_fields:
   wallet: "Billetera: %{value}"
@@ -62,6 +63,17 @@ content_fields:
     above: "Por encima"
     below: "Por debajo"
     equals: "Igual a"
+  timelock_opens_in_one: "El bloqueo de tiempo se abre en 1 día"
+  timelock_opens_in: "El bloqueo de tiempo se abre en %{days} días"
+  timelock_open: "Bloqueo de tiempo abierto"
+  coins_affected: "Monedas afectadas: %{count} (%{amount})"
+  opens_around: "Se abre alrededor del: %{date} (bloque %{height})"
+  opens_on: "Se abre el: %{date}"
+  timelock_advice:
+    relative_before: "Mueve las monedas a una nueva dirección de esta billetera antes de esa fecha para reiniciar la cuenta regresiva."
+    absolute_before: "Esta fecha es fija. Mover las monedas dentro de esta billetera no la retrasa."
+    relative_open: "Una ruta de gasto con bloqueo de tiempo ya puede gastar algunas monedas de esta billetera. Muévelas para reiniciar la cuenta regresiva."
+    absolute_open: "Una ruta de gasto con bloqueo de tiempo ya puede gastar las monedas de esta billetera."
 
 # Transaction notification messages (message_formatter.rs)
 transaction:
@@ -95,6 +107,8 @@ titles:
     confirmed: "Bitcoin Enviado"
     cpfp: "Aumento de comisión CPFP"
   balance_alert: "Alerta de Saldo"
+  timelock_reminder: "Recordatorio de Bloqueo de Tiempo"
+  timelock_open: "Bloqueo de Tiempo Abierto"
 
 # Email template content (email_provider.rs)
 email:

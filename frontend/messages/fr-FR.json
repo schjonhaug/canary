@@ -799,6 +799,59 @@
       "submit": "Enregistrer les modifications",
       "failed": "Échec de la mise à jour du nom du portefeuille",
       "emptyName": "Le nom du portefeuille ne peut pas être vide"
+    },
+    "spendingPaths": {
+      "title": "Chemins de dépense",
+      "intro": "Les façons dont ces pièces peuvent être dépensées. Un chemin à verrou temporel s'ouvre de lui-même après un délai d'attente.",
+      "tooComplex": "La politique de dépense de ce portefeuille est trop complexe pour être listée ici. Les rappels sont désactivés pour lui.",
+      "loadFailed": "Impossible de charger les chemins de dépense.",
+      "retry": "Réessayer",
+      "keysNeeded": "Clés nécessaires",
+      "anyTime": "À tout moment",
+      "afterBlocks": "Après environ {duration} ({blocks} blocs)",
+      "afterTime": "Après environ {duration}",
+      "fromBlock": "À partir du bloc {height}",
+      "fromDate": "À partir du {date}",
+      "duration": {
+        "hours": "{count} {count, plural, one {heure} other {heures}}",
+        "days": "{count} {count, plural, one {jour} other {jours}}",
+        "months": "{count} {count, plural, one {mois} other {mois}}",
+        "years": "{count} {count, plural, one {an} other {ans}}"
+      },
+      "status": {
+        "opensAroundOldest": "S'ouvre pour la pièce la plus ancienne vers le {date} ({relative})",
+        "opensAroundNext": "S'ouvre pour la pièce suivante vers le {date} ({relative})",
+        "opensAround": "S'ouvre vers le {date} ({relative})",
+        "opensOn": "S'ouvre le {date} ({relative})",
+        "openNow": "Ouvert maintenant pour {count} {count, plural, one {pièce} other {pièces}}",
+        "restartAdvice": "{count, plural, one {Déplacez-la} other {Déplacez-les}} vers une nouvelle adresse de ce portefeuille pour relancer le compte à rebours.",
+        "noConfirmedCoins": "Aucune pièce confirmée pour l'instant",
+        "noCoins": "Aucune pièce pour l'instant",
+        "notCounted": "Les pièces seront comptées à la prochaine synchronisation.",
+        "notCovered": "Pas de rappels : les verrous temporels de moins de 30 jours ne sont pas couverts."
+      },
+      "openAlert": {
+        "title": "Verrou temporel ouvert",
+        "description": "Un chemin à verrou temporel peut déjà dépenser certaines pièces de ce portefeuille."
+      },
+      "blockEstimate": "Les dates des hauteurs de bloc sont des estimations, à environ 10 minutes par bloc.",
+      "reminders": {
+        "switch": "Envoyer des rappels de verrou temporel",
+        "timing": "Rappel {days} {count, plural, one {jour} other {jours}} avant l'ouverture d'un verrou temporel. Vous serez aussi averti à son ouverture.",
+        "openingOnly": "Vous serez averti à l'ouverture d'un verrou temporel.",
+        "off": "Aucun rappel de verrou temporel pour ce portefeuille.",
+        "changeTiming": "Modifier le moment",
+        "field": "Jours avant l'ouverture",
+        "helper": "Jusqu'à 5 valeurs entre 1 et 365, séparées par des virgules. Laissez vide pour être averti seulement à l'ouverture.",
+        "invalid": "Saisissez jusqu'à 5 valeurs de 1 à 365 jours.",
+        "save": "Enregistrer",
+        "saving": "Enregistrement...",
+        "cancel": "Annuler",
+        "saved": "Moment des rappels enregistré",
+        "saveFailed": "Impossible d'enregistrer les paramètres de rappel.",
+        "contacts": "Les rappels sont envoyés aux contacts de ce portefeuille qui ont activé les rappels de verrou temporel.",
+        "manageContacts": "Gérer les contacts"
+      }
     }
   },
   "contacts": {
@@ -1315,7 +1368,8 @@
       "invalid_telegram_chat_id": "ID de discussion Telegram invalide. Saisissez un ID numérique ou un @identifiant.",
       "telegram_not_configured": "Les notifications Telegram ne sont pas configurées sur ce serveur.",
       "telegram_test_self_hosted_only": "Les messages de test Telegram ne sont disponibles qu’en mode auto-hébergé.",
-      "telegram_self_hosted_only": "Les notifications Telegram ne sont disponibles qu'en mode auto-hébergé."
+      "telegram_self_hosted_only": "Les notifications Telegram ne sont disponibles qu'en mode auto-hébergé.",
+      "invalid_timelock_reminder_lead_days": "Saisissez jusqu'à 5 valeurs de 1 à 365 jours."
     }
   },
   "footer": {
@@ -1589,6 +1643,10 @@
       "cpfp": {
         "label": "Hausse de frais CPFP",
         "description": "Child Pays For Parent : une transaction enfant est utilisée pour aider à confirmer sa transaction parente."
+      },
+      "timelock": {
+        "label": "Rappels de verrou temporel",
+        "description": "Avant qu'un chemin à verrou temporel s'ouvre pour les pièces de ce portefeuille, et à son ouverture."
       }
     },
     "balance": {
@@ -1696,6 +1754,11 @@
         "none": "Aucune alerte de solde",
         "one": "Solde {condition} {amount}",
         "count": "{count} alertes de solde"
+      },
+      "timelockReminders": "Rappels de verrou temporel",
+      "timelock": {
+        "on": "Activés",
+        "off": "Désactivés"
       }
     },
     "discard": {

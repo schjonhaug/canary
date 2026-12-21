@@ -799,6 +799,59 @@
       "submit": "Salvar Alterações",
       "failed": "Falha ao atualizar o nome da carteira",
       "emptyName": "O nome da carteira não pode estar vazio"
+    },
+    "spendingPaths": {
+      "title": "Caminhos de gasto",
+      "intro": "Formas de gastar estas moedas. Um caminho com bloqueio de tempo se abre sozinho após um período de espera.",
+      "tooComplex": "A política de gasto desta carteira é complexa demais para ser listada aqui. Os lembretes estão desativados para ela.",
+      "loadFailed": "Não foi possível carregar os caminhos de gasto.",
+      "retry": "Tentar novamente",
+      "keysNeeded": "Chaves necessárias",
+      "anyTime": "A qualquer momento",
+      "afterBlocks": "Após cerca de {duration} ({blocks} blocos)",
+      "afterTime": "Após cerca de {duration}",
+      "fromBlock": "A partir do bloco {height}",
+      "fromDate": "A partir de {date}",
+      "duration": {
+        "hours": "{count} {count, plural, one {hora} other {horas}}",
+        "days": "{count} {count, plural, one {dia} other {dias}}",
+        "months": "{count} {count, plural, one {mês} other {meses}}",
+        "years": "{count} {count, plural, one {ano} other {anos}}"
+      },
+      "status": {
+        "opensAroundOldest": "Abre para a moeda mais antiga por volta de {date} ({relative})",
+        "opensAroundNext": "Abre para a próxima moeda por volta de {date} ({relative})",
+        "opensAround": "Abre por volta de {date} ({relative})",
+        "opensOn": "Abre em {date} ({relative})",
+        "openNow": "Aberto agora para {count} {count, plural, one {moeda} other {moedas}}",
+        "restartAdvice": "{count, plural, one {Mova-a} other {Mova-as}} para um novo endereço desta carteira para reiniciar a contagem regressiva.",
+        "noConfirmedCoins": "Ainda não há moedas confirmadas",
+        "noCoins": "Ainda não há moedas",
+        "notCounted": "As moedas serão contadas na próxima sincronização.",
+        "notCovered": "Sem lembretes: bloqueios de tempo de menos de 30 dias não são cobertos."
+      },
+      "openAlert": {
+        "title": "Bloqueio de tempo aberto",
+        "description": "Um caminho com bloqueio de tempo já pode gastar algumas moedas desta carteira."
+      },
+      "blockEstimate": "As datas de alturas de bloco são estimativas, com cerca de 10 minutos por bloco.",
+      "reminders": {
+        "switch": "Enviar lembretes de bloqueio de tempo",
+        "timing": "Lembrar {days} {count, plural, one {dia} other {dias}} antes de um bloqueio de tempo abrir. Você também será avisado quando ele abrir.",
+        "openingOnly": "Você será avisado quando um bloqueio de tempo abrir.",
+        "off": "Nenhum lembrete de bloqueio de tempo para esta carteira.",
+        "changeTiming": "Alterar momento",
+        "field": "Dias antes da abertura",
+        "helper": "Até 5 valores entre 1 e 365, separados por vírgulas. Deixe vazio para ser avisado apenas na abertura.",
+        "invalid": "Digite até 5 valores de 1 a 365 dias.",
+        "save": "Salvar",
+        "saving": "Salvando...",
+        "cancel": "Cancelar",
+        "saved": "Momento dos lembretes salvo",
+        "saveFailed": "Não foi possível salvar as configurações de lembrete.",
+        "contacts": "Os lembretes vão para os contatos desta carteira que têm os lembretes de bloqueio de tempo ativados.",
+        "manageContacts": "Gerenciar contatos"
+      }
     }
   },
   "contacts": {
@@ -1315,7 +1368,8 @@
       "invalid_telegram_chat_id": "ID de chat do Telegram inválido. Informe um ID numérico ou um @usuario.",
       "telegram_not_configured": "As notificações do Telegram não estão configuradas neste servidor.",
       "telegram_test_self_hosted_only": "As mensagens de teste do Telegram só estão disponíveis no modo auto-hospedado.",
-      "telegram_self_hosted_only": "As notificações do Telegram só estão disponíveis no modo auto-hospedado."
+      "telegram_self_hosted_only": "As notificações do Telegram só estão disponíveis no modo auto-hospedado.",
+      "invalid_timelock_reminder_lead_days": "Digite até 5 valores de 1 a 365 dias."
     }
   },
   "footer": {
@@ -1589,6 +1643,10 @@
       "cpfp": {
         "label": "Aumento de taxa CPFP",
         "description": "Child Pays For Parent: uma transação filha é usada para ajudar a confirmar sua transação pai."
+      },
+      "timelock": {
+        "label": "Lembretes de bloqueio de tempo",
+        "description": "Antes de um caminho com bloqueio de tempo abrir para as moedas desta carteira, e quando ele abrir."
       }
     },
     "balance": {
@@ -1696,6 +1754,11 @@
         "none": "Sem alertas de saldo",
         "one": "Saldo {condition} {amount}",
         "count": "{count} alertas de saldo"
+      },
+      "timelockReminders": "Lembretes de bloqueio de tempo",
+      "timelock": {
+        "on": "Ativados",
+        "off": "Desativados"
       }
     },
     "discard": {

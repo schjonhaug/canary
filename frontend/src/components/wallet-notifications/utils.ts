@@ -43,6 +43,8 @@ export const DEFAULT_NEW_CONTACT_SETTINGS: Omit<ContactDraft, "name" | "methods"
   notify_cpfp: false,
   notify_rbf: false,
   include_wallet_balance_in_tx_notifications: false,
+  // Only wallets with a timelocked path send these, so new contacts get them.
+  notify_timelock_reminders: true,
 }
 
 export const CONTENT_FIELD_KEYS = Object.keys(
@@ -113,6 +115,7 @@ export function contactToDraft(contact: Contact): ContactDraft {
     notify_rbf: contact.notify_rbf ?? true,
     include_wallet_balance_in_tx_notifications:
       contact.include_wallet_balance_in_tx_notifications ?? false,
+    notify_timelock_reminders: contact.notify_timelock_reminders ?? true,
   }
 }
 
@@ -137,6 +140,7 @@ export function txSettingsFromDraft(draft: ContactDraft) {
     notify_rbf: draft.notify_rbf,
     include_wallet_balance_in_tx_notifications:
       draft.include_wallet_balance_in_tx_notifications,
+    notify_timelock_reminders: draft.notify_timelock_reminders,
   }
 }
 

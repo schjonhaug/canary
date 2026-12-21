@@ -136,6 +136,7 @@ mod tests {
             notify_cpfp: true,
             notify_rbf: true,
             include_wallet_balance_in_tx_notifications: false,
+            notify_timelock_reminders: true,
         };
         let pending_insert = TransactionInsert {
             txid: "55".repeat(32),

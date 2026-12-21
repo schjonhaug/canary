@@ -150,6 +150,11 @@ name = "address_watch_scenarios"
 path = "system_tests/address_watch_scenarios.rs"
 required-features = ["system-tests"]
 
+[[test]]
+name = "timelock_reminder_scenarios"
+path = "system_tests/timelock_reminder_scenarios.rs"
+required-features = ["system-tests"]
+
 # phonenumber enables postcard's default `heapless-cas` feature, which pulls in the
 # unmaintained atomic-polyfill crate (RUSTSEC-2023-0089). The vendored copy only
 # changes that default; see vendor/postcard/CANARY-PATCH.md.

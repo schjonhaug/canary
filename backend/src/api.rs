@@ -16,14 +16,14 @@ use crate::handlers::{
     get_config, get_current_block_header, get_database_health, get_exchange_rates,
     get_nostr_settings, get_providers, get_support_access, get_telegram_settings,
     get_transaction_notifications, get_user_preferences, get_wallet, get_wallet_balance_alerts,
-    get_wallet_contacts, get_wallet_detail, get_wallet_notifications, get_wallets_list,
-    handle_btcpay_webhook, handle_stripe_webhook, import_bip329_labels, login, logout, me,
-    register, reset_password, revoke_support_access, run_integrity_check,
+    get_wallet_contacts, get_wallet_detail, get_wallet_notifications, get_wallet_spending_paths,
+    get_wallets_list, handle_btcpay_webhook, handle_stripe_webhook, import_bip329_labels, login,
+    logout, me, register, reset_password, revoke_support_access, run_integrity_check,
     send_contact_verification, send_test_nostr_notification, send_test_ntfy_notification,
     send_test_telegram_notification, send_test_webhook_notification, submit_contact_form,
-    update_nostr_settings, update_telegram_settings, update_transaction_label, update_user,
-    update_user_preferences, update_wallet, update_wallet_contact, validate_wallet_balance_alert,
-    verify_contact, verify_email,
+    update_nostr_settings, update_telegram_settings, update_timelock_reminders,
+    update_transaction_label, update_user, update_user_preferences, update_wallet,
+    update_wallet_contact, validate_wallet_balance_alert, verify_contact, verify_email,
 };
 use crate::metadata::{MetadataDb, SubscriptionStatus, WalletStatus, WalletsListResponse};
 use crate::models::ErrorResponse;
@@ -612,6 +612,14 @@ fn wallet_routes() -> Router<AppState> {
             get(get_wallet).put(update_wallet).delete(delete_wallet),
         )
         .route("/wallets/{checksum}/detail", get(get_wallet_detail))
+        .route(
+            "/wallets/{checksum}/spending-paths",
+            get(get_wallet_spending_paths),
+        )
+        .route(
+            "/wallets/{checksum}/timelock-reminders",
+            put(update_timelock_reminders),
+        )
         .route(
             "/wallets/{checksum}/notifications",
             get(get_wallet_notifications),

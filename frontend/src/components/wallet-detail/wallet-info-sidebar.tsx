@@ -2,6 +2,7 @@
 
 import { Card, CardContent } from "@/components/ui/card"
 import { WalletDetailsSection } from "@/components/wallet-detail/wallet-details-section"
+import { SpendingPathsCard } from "@/components/wallet-detail/spending-paths-card"
 import { useTranslations } from "next-intl"
 import { useFormatters } from "@/hooks/useFormatters"
 import type { Wallet } from "@/types"
@@ -59,6 +60,15 @@ export function WalletInfoSidebar({
           />
         </CardContent>
       </Card>
+
+      {/* Spending paths: only shown for descriptors with a timelocked path */}
+      {wallet.wallet_type === "descriptor" && (
+        <SpendingPathsCard
+          walletChecksum={wallet.checksum}
+          canEdit={showActions}
+          refreshKey={wallet.last_synced_at}
+        />
+      )}
     </div>
   )
 }

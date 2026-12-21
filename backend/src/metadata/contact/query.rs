@@ -57,7 +57,8 @@ impl MetadataDb {
             // Get ALL contacts ordered by created_at ASC (oldest first) for limits enforcement
             let query = "SELECT id, wallet_checksum, name, created_at, is_active,
                                 notify_sending, notify_sent, notify_receiving, notify_received,
-                                notify_cpfp, notify_rbf, include_wallet_balance_in_tx_notifications
+                                notify_cpfp, notify_rbf, include_wallet_balance_in_tx_notifications,
+                                notify_timelock_reminders
                          FROM contacts
                          WHERE wallet_checksum = ?1 ORDER BY created_at ASC";
             let mut stmt = conn.prepare(query)?;
@@ -137,13 +138,15 @@ impl MetadataDb {
             let query = if include_inactive {
                 "SELECT id, wallet_checksum, name, created_at, is_active,
                         notify_sending, notify_sent, notify_receiving, notify_received,
-                        notify_cpfp, notify_rbf, include_wallet_balance_in_tx_notifications
+                        notify_cpfp, notify_rbf, include_wallet_balance_in_tx_notifications,
+                                notify_timelock_reminders
                  FROM contacts
                  WHERE wallet_checksum = ?1 ORDER BY name, created_at"
             } else {
                 "SELECT id, wallet_checksum, name, created_at, 1 as is_active,
                         notify_sending, notify_sent, notify_receiving, notify_received,
-                        notify_cpfp, notify_rbf, include_wallet_balance_in_tx_notifications
+                        notify_cpfp, notify_rbf, include_wallet_balance_in_tx_notifications,
+                                notify_timelock_reminders
                  FROM contacts
                  WHERE wallet_checksum = ?1 AND is_active = 1 ORDER BY name, created_at"
             };
@@ -235,7 +238,8 @@ impl MetadataDb {
             // Get the contact
             let query = "SELECT id, wallet_checksum, name, created_at, is_active,
                                 notify_sending, notify_sent, notify_receiving, notify_received,
-                                notify_cpfp, notify_rbf, include_wallet_balance_in_tx_notifications
+                                notify_cpfp, notify_rbf, include_wallet_balance_in_tx_notifications,
+                                notify_timelock_reminders
                          FROM contacts
                          WHERE id = ?1 AND wallet_checksum = ?2";
             let mut stmt = conn.prepare(query)?;
@@ -324,7 +328,8 @@ fn content_fields_from_row(
 
 /// Maps a `contacts` row selected as `id, wallet_checksum, name, created_at, is_active,
 /// notify_sending, notify_sent, notify_receiving, notify_received, notify_cpfp, notify_rbf,
-/// include_wallet_balance_in_tx_notifications` to a [`Contact`] without notification methods.
+/// include_wallet_balance_in_tx_notifications, notify_timelock_reminders` to a [`Contact`]
+/// without notification methods.
 fn contact_from_row(row: &Row<'_>) -> bdk_wallet::rusqlite::Result<Contact> {
     Ok(Contact {
         id: Some(row.get(0)?),
@@ -340,5 +345,6 @@ fn contact_from_row(row: &Row<'_>) -> bdk_wallet::rusqlite::Result<Contact> {
         notify_cpfp: row.get::<_, i64>(9).unwrap_or(1) != 0,
         notify_rbf: row.get::<_, i64>(10).unwrap_or(1) != 0,
         include_wallet_balance_in_tx_notifications: row.get::<_, i64>(11).unwrap_or(0) != 0,
+        notify_timelock_reminders: row.get::<_, i64>(12).unwrap_or(1) != 0,
     })
 }
