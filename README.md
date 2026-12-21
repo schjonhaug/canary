@@ -184,6 +184,8 @@ See [backend/ARCHITECTURE.md](backend/ARCHITECTURE.md) for the backend architect
 
 [agent-reference.md](agent-reference.md) and [backend/agent-reference.md](backend/agent-reference.md) collect API endpoints, environment variables, database notes and development commands.
 
+See [Docker Compose](docs/docker-compose.md) to run Canary on any Docker host against your own Electrum server (Fulcrum, electrs).
+
 See [JSON webhook notifications](docs/webhooks.md) for the self-hosted webhook contract and deployment guidance.
 
 See [Telegram Bot notifications](docs/telegram.md) for bot token setup and destination rules.
