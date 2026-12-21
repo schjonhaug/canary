@@ -2576,6 +2576,11 @@ phase_version_bump() {
     sed -i '' "s/\"version\": \".*\"/\"version\": \"$NEW_VERSION\"/" frontend/package.json
     print_success "Updated frontend/package.json"
 
+    # Update the Docker Compose example's pinned release
+    print_info "Updating docs/docker-compose/.env.example..."
+    sed -i '' "s/^CANARY_VERSION=.*/CANARY_VERSION=v$NEW_VERSION/" docs/docker-compose/.env.example
+    print_success "Updated docs/docker-compose/.env.example"
+
     # Regenerate lock files
     print_info "Regenerating Cargo.lock..."
     cd "$CANARY_REPO/backend"
@@ -2598,6 +2603,7 @@ phase_version_bump() {
         backend/Cargo.lock \
         frontend/package.json \
         frontend/pnpm-lock.yaml \
+        docs/docker-compose/.env.example \
         screenshots/screenshot-{00,01,02,03,04,05}.png \
         screenshots/umbrel/{1,2,3}.jpg
     # No [skip ci]: the bump reaches master through a PR whose required checks

@@ -1,0 +1,44 @@
+# Canary Wallet with Docker Compose, connected to an Electrum server you
+# already run (Fulcrum, electrs, ...). See docs/docker-compose.md.
+#
+#   cp .env.example .env   # then fill in the values
+#   docker compose up -d
+#
+# Open http://<host>:3000 and sign in as admin@local with
+# CANARY_ADMIN_PASSWORD.
+
+name: canary
+
+services:
+  backend:
+    image: schjonhaug/canary-backend:${CANARY_VERSION:?set CANARY_VERSION in .env}
+    user: "1000:1000"
+    restart: unless-stopped
+    stop_grace_period: 1m
+    environment:
+      CANARY_MODE: self-hosted
+      CANARY_NETWORK: ${CANARY_NETWORK:-mainnet}
+      CANARY_ELECTRUM_URL: ${CANARY_ELECTRUM_URL:?set CANARY_ELECTRUM_URL in .env}
+      CANARY_BIND_ADDRESS: 0.0.0.0:3001
+      CANARY_DATA_DIR: /app/data
+      FRONTEND_URL: ${CANARY_FRONTEND_URL:?set CANARY_FRONTEND_URL in .env}
+      JWT_SECRET: ${CANARY_JWT_SECRET:?set CANARY_JWT_SECRET in .env}
+      CANARY_SELF_HOSTED_ADMIN_PASSWORD: ${CANARY_ADMIN_PASSWORD:?set CANARY_ADMIN_PASSWORD in .env}
+      CANARY_SYNC_INTERVAL: ${CANARY_SYNC_INTERVAL:-60}
+      CANARY_MEMPOOL_URL: ${CANARY_MEMPOOL_URL:-}
+    volumes:
+      # Must be writable by UID 1000: sudo chown -R 1000:1000 ./data
+      - ./data:/app/data
+    # The backend is reached only through the web container; no port is
+    # published.
+
+  web:
+    image: schjonhaug/canary-frontend:${CANARY_VERSION:?set CANARY_VERSION in .env}
+    restart: unless-stopped
+    stop_grace_period: 1m
+    environment:
+      API_URL: http://backend:3001
+    ports:
+      - "${CANARY_PORT:-3000}:3000"
+    depends_on:
+      - backend
