@@ -3910,6 +3910,22 @@ phase_mynode_pr() {
     print_success "Draft PR ready: $pr_url"
 }
 
+# Retries, because a registry timeout between the two images would leave their
+# latest tags on different releases.
+move_latest_docker_tag() {
+    local image="$1"
+    local digest="$2"
+    local attempt
+    for attempt in 1 2 3; do
+        if docker buildx imagetools create --tag "$image:latest" "$image@$digest"; then
+            return 0
+        fi
+        print_warning "Could not move $image:latest (attempt $attempt of 3)"
+        sleep 5
+    done
+    return 1
+}
+
 # Point the `latest` Docker tags at the tested release images. Uses the recorded
 # candidate digests, so nothing is rebuilt and only gated images become latest.
 publish_latest_docker_tags() {
@@ -3918,8 +3934,12 @@ publish_latest_docker_tags() {
     frontend_digest=$(release_candidate_value frontend_digest)
 
     print_info "Moving the latest Docker tags to v$NEW_VERSION..."
-    docker buildx imagetools create --tag "$BACKEND_IMAGE:latest" "$BACKEND_IMAGE@$backend_digest"
-    docker buildx imagetools create --tag "$FRONTEND_IMAGE:latest" "$FRONTEND_IMAGE@$frontend_digest"
+    if ! move_latest_docker_tag "$BACKEND_IMAGE" "$backend_digest" ||
+        ! move_latest_docker_tag "$FRONTEND_IMAGE" "$frontend_digest"; then
+        print_error "The backend and frontend latest tags may point to different releases"
+        print_info "Finish the move with: scripts/release.sh $NEW_VERSION --from-phase=13"
+        return 1
+    fi
     print_success "latest now points to v$NEW_VERSION"
 }
 
