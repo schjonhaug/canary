@@ -76,6 +76,11 @@ docker compose pull && docker compose up -d
 
 Database migrations run automatically on startup. Back up `./data` first.
 
+To follow new releases without editing `.env`, set `CANARY_VERSION=latest`. The
+same command then moves you to the newest release. A pinned version is the
+safer default: you choose when the database is migrated, and an older version
+may not work with a database that a newer one has migrated.
+
 ## Backups
 
 Stop the stack (`docker compose stop`) and copy `./data`. It holds the
