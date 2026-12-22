@@ -3910,6 +3910,19 @@ phase_mynode_pr() {
     print_success "Draft PR ready: $pr_url"
 }
 
+# Point the `latest` Docker tags at the tested release images. Uses the recorded
+# candidate digests, so nothing is rebuilt and only gated images become latest.
+publish_latest_docker_tags() {
+    local backend_digest frontend_digest
+    backend_digest=$(release_candidate_value backend_digest)
+    frontend_digest=$(release_candidate_value frontend_digest)
+
+    print_info "Moving the latest Docker tags to v$NEW_VERSION..."
+    docker buildx imagetools create --tag "$BACKEND_IMAGE:latest" "$BACKEND_IMAGE@$backend_digest"
+    docker buildx imagetools create --tag "$FRONTEND_IMAGE:latest" "$FRONTEND_IMAGE@$frontend_digest"
+    print_success "latest now points to v$NEW_VERSION"
+}
+
 # Phase 13: Tag and GitHub Release
 phase_github_release() {
     print_header "Phase 13: Tag and GitHub Release"
@@ -3917,7 +3930,7 @@ phase_github_release() {
     local tag="v$NEW_VERSION"
 
     if [[ "$DRY_RUN" == true ]]; then
-        print_warning "[DRY RUN] Would create GitHub release for $tag"
+        print_warning "[DRY RUN] Would create GitHub release for $tag and move the latest Docker tags to it"
         return
     fi
 
@@ -4026,6 +4039,8 @@ phase_github_release() {
 
     print_success "GitHub release created"
     print_info "Release URL: https://github.com/schjonhaug/canary/releases/tag/$tag"
+
+    publish_latest_docker_tags
 
     print_success "Phase 13 complete: GitHub release published"
 }
@@ -4310,6 +4325,7 @@ echo "  - Draft PR ready for Umbrel"
 echo "  - Umbrel gallery screenshots refreshed and submitted"
 echo "  - Git tag v$NEW_VERSION created"
 echo "  - GitHub release published"
+echo "  - latest Docker tags moved to v$NEW_VERSION"
 echo ""
 echo "Next steps:"
 echo "  - Review and mark the Umbrel draft PR as ready for review"
