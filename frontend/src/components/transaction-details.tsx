@@ -29,6 +29,10 @@ function ProviderIcon({ providerType, className }: ProviderIconProps) {
   }
 }
 
+// What the backend logs for an alert sent while the transaction was still
+// unconfirmed. Rows written before per-contact notifications use "pending".
+const FIRST_SEEN_NOTIFICATION_TYPES = new Set(["pending", "sending", "receiving", "rbf", "cpfp"])
+
 interface TransactionDetailsProps {
   transaction: Transaction
   isExpanded: boolean
@@ -116,7 +120,9 @@ export function TransactionDetails({
   }
 
   const groupedNotifications = resolvedNotifications.reduce((acc, notification) => {
-    const type = notification.notification_type === "pending" ? "pending" : "confirmed"
+    const type = FIRST_SEEN_NOTIFICATION_TYPES.has(notification.notification_type)
+      ? "pending"
+      : "confirmed"
     if (!acc[type]) acc[type] = []
     acc[type].push(notification)
     return acc

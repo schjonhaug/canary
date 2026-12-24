@@ -27,7 +27,10 @@ export interface NotificationStatus {
   notification_target?: string  // Phone number, email, or ntfy topic
   provider_type?: string        // 'sms', 'email', 'ntfy', 'nostr'
   created_at: string
-  notification_type: string     // 'pending' | 'confirmed'
+  // Event the alert was logged as: 'sending' | 'receiving' | 'rbf' | 'cpfp'
+  // while unconfirmed, 'sent' | 'received' once confirmed. Older rows use
+  // 'pending' | 'confirmed'.
+  notification_type: string
 }
 
 export interface Transaction {

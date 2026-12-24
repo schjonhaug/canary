@@ -667,7 +667,7 @@ pub struct NotificationStatus {
     pub notification_target: Option<String>, // Phone number, email, or ntfy topic
     pub provider_type: Option<String>,       // 'sms', 'email', 'ntfy'
     pub created_at: String,                  // When the notification was sent
-    pub notification_type: String,           // "pending" or "confirmed"
+    pub notification_type: String,           // Logged event, see `notification_log_type`
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
