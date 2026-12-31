@@ -9,3 +9,42 @@ reason = "libsqlite3-sys 0.28 (bundled SQLite 3.45) comes in via bdk_chain 0.23,
 id = "RUSTSEC-2026-0543"
 ignoreUntil = 2027-01-16
 reason = "chrono 0.4.45 is unmaintained; the advisory covers all versions and reports no concrete vulnerability or patched release. Canary uses chrono directly for timestamps and serialization. Temporarily accept this maintenance risk while planning migration to a maintained time library; remove this exception when chrono is replaced, and reassess by 2027-01-16. Only this advisory is excluded; future chrono security advisories remain gated."
+
+# heapless 0.8.0 comes in only through faster-hex 0.10.1 (via nostr 0.45), which uses it
+# only when its "alloc" feature is off; nostr enables faster-hex/alloc, so no heapless
+# code is reachable. Drop these once nostr moves to a faster-hex without heapless 0.8.
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0574"
+reason = "heapless 0.8.0 is a dependency of faster-hex 0.10.1 (via nostr 0.45) only; faster-hex uses heapless only under cfg(not(feature = \"alloc\")), and nostr enables faster-hex/alloc, so the affected heapless types are never used. No faster-hex 0.10.x or nostr 0.45.x moves to heapless 0.9.4. Remove when nostr upgrades faster-hex."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0575"
+reason = "heapless 0.8.0 is a dependency of faster-hex 0.10.1 (via nostr 0.45) only; faster-hex uses heapless only under cfg(not(feature = \"alloc\")), and nostr enables faster-hex/alloc, so the affected heapless types are never used. No faster-hex 0.10.x or nostr 0.45.x moves to heapless 0.9.4. Remove when nostr upgrades faster-hex."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0576"
+reason = "heapless 0.8.0 is a dependency of faster-hex 0.10.1 (via nostr 0.45) only; faster-hex uses heapless only under cfg(not(feature = \"alloc\")), and nostr enables faster-hex/alloc, so the affected heapless types are never used. No faster-hex 0.10.x or nostr 0.45.x moves to heapless 0.9.4. Remove when nostr upgrades faster-hex."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0577"
+reason = "heapless 0.8.0 is a dependency of faster-hex 0.10.1 (via nostr 0.45) only; faster-hex uses heapless only under cfg(not(feature = \"alloc\")), and nostr enables faster-hex/alloc, so the affected heapless types are never used. No faster-hex 0.10.x or nostr 0.45.x moves to heapless 0.9.4. Remove when nostr upgrades faster-hex."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0578"
+reason = "heapless 0.8.0 is a dependency of faster-hex 0.10.1 (via nostr 0.45) only; faster-hex uses heapless only under cfg(not(feature = \"alloc\")), and nostr enables faster-hex/alloc, so the affected heapless types are never used. No faster-hex 0.10.x or nostr 0.45.x moves to heapless 0.9.4. Remove when nostr upgrades faster-hex."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0579"
+reason = "heapless 0.8.0 is a dependency of faster-hex 0.10.1 (via nostr 0.45) only; faster-hex uses heapless only under cfg(not(feature = \"alloc\")), and nostr enables faster-hex/alloc, so the affected heapless types are never used. No faster-hex 0.10.x or nostr 0.45.x moves to heapless 0.9.4. Remove when nostr upgrades faster-hex."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0580"
+reason = "heapless 0.8.0 is a dependency of faster-hex 0.10.1 (via nostr 0.45) only; faster-hex uses heapless only under cfg(not(feature = \"alloc\")), and nostr enables faster-hex/alloc, so the affected heapless types are never used. No faster-hex 0.10.x or nostr 0.45.x moves to heapless 0.9.4. Remove when nostr upgrades faster-hex."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0581"
+reason = "heapless 0.8.0 is a dependency of faster-hex 0.10.1 (via nostr 0.45) only; faster-hex uses heapless only under cfg(not(feature = \"alloc\")), and nostr enables faster-hex/alloc, so the affected heapless types are never used. No faster-hex 0.10.x or nostr 0.45.x moves to heapless 0.9.4. Remove when nostr upgrades faster-hex."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0582"
+reason = "heapless 0.8.0 is a dependency of faster-hex 0.10.1 (via nostr 0.45) only; faster-hex uses heapless only under cfg(not(feature = \"alloc\")), and nostr enables faster-hex/alloc, so the affected heapless types are never used. No faster-hex 0.10.x or nostr 0.45.x moves to heapless 0.9.4. Remove when nostr upgrades faster-hex."
